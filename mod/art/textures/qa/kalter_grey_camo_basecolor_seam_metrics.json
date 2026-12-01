@@ -1,0 +1,16 @@
+{
+  "source": "mod/art/textures/kalter_grey_camo_basecolor.png",
+  "width": 1024,
+  "height": 1024,
+  "mode": "RGB8",
+  "alpha_range": null,
+  "edge_mean_absolute_rgb_difference_0_255": {
+    "left_right": 14.210286458333334,
+    "top_bottom": 12.906575520833334
+  },
+  "sampled_interior_adjacent_mean_difference": {
+    "horizontal": 10.401413326816554,
+    "vertical": 14.245804822417726
+  },
+  "note": "Diagnostic only; inspect half-offset center cross and 2x2 repetition visually."
+}
