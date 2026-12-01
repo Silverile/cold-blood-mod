@@ -14,7 +14,11 @@
 | `docs/design/decisions.md` | **Решения человека** — читать первым | Claude |
 | `docs/design/slice-01.md` | Дизайн первого вертикального среза «Гость от Ведомства» | Claude |
 | `docs/design/slice-01-dialogues.md` | Сценарий и все реплики среза с ID для TextTool | Claude |
+| `docs/design/scouting.md` | Что осмотреть в игре, шаблон отчёта, приоритеты мест | Claude |
 | `docs/sessions/` | Журналы прошлых сессий (переписка Claude ↔ Codex) | Claude |
+| `mod/SETUP_WINDOWS.md` | Установка Zone Kit, первый мод, упаковка, логи, чек-лист «Кальтер с первого кадра» — **начинать отсюда на Windows** | Codex |
+| `mod/art/TEXTURES.md` | Как устроены текстуры (UDIM, PBR), официальный конвейер Zone Kit vs опыт сообщества (FModel, UE 5.1, ручной .pak) | Codex |
+| `mod/text/`, `scripts/export_dialogues.py` | Реплики среза в промежуточном CSV для TextTool | Codex |
 | `mod/TECH_NOTES.md` | Что можно моддить в S.T.A.L.K.E.R. 2 / Zone Kit, со ссылками на официальные руководства | Codex |
 | `mod/FEASIBILITY.md` | Реализуемость арок, состав среза, контракт состояний `CB_*`, критерии приёмки | Codex |
 | `mod/PROTAGONIST.md` | Как играть за своего героя (Кальтер / Мракобес), эксперимент «Кальтер с первого кадра» | Codex |
