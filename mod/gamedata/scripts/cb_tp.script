@@ -1,0 +1,263 @@
+-- CoC 1.4.22 / OpenXRay scouting helper. ASCII source; names stored as UTF-8 hex.
+-- Loaded in the cb_tp namespace by the engine (do not use require/module).
+local points, loaded, pending = {}, false, nil
+local defaults = {
+    cordon="l01_escape", agroprom="l03_agroprom", agroprom_u="l03u_agr_underground",
+    darkvalley="l04_darkvalley", bar="l05_bar", wild="l06_rostok",
+    military="l07_military", redforest="l10_red_forest", radar="l10_radar",
+    pripyat_soc="l11_pripyat", pripyat_cop="pripyat", jupiter="jupiter"
+}
+local cp1251 = {
+    1026,1027,8218,1107,8222,8230,8224,8225,8364,8240,1033,8249,1034,1036,1035,1039,
+    1106,8216,8217,8220,8221,8226,8211,8212,0,8482,1113,8250,1114,1116,1115,1119,
+    160,1038,1118,1032,164,1168,166,167,1025,169,1028,171,172,173,174,1031,
+    176,177,1030,1110,1169,181,182,183,1105,8470,1108,187,1112,1029,1109,1111,
+    1040,1041,1042,1043,1044,1045,1046,1047,1048,1049,1050,1051,1052,1053,1054,1055,
+    1056,1057,1058,1059,1060,1061,1062,1063,1064,1065,1066,1067,1068,1069,1070,1071,
+    1072,1073,1074,1075,1076,1077,1078,1079,1080,1081,1082,1083,1084,1085,1086,1087,
+    1088,1089,1090,1091,1092,1093,1094,1095,1096,1097,1098,1099,1100,1101,1102,1103,
+}
+
+local function say(message)
+    printf("%s", "[CB_TP] " .. message)
+end
+local function fail(message)
+    say("ERROR: " .. tostring(message))
+    return false, message
+end
+local function finite(n)
+    return type(n)=="number" and n==n and math.abs(n)<100000000
+end
+local function utf8_valid(s)
+    local i=1
+    while i<=#s do
+        local b=s:byte(i)
+        local count, low, high=0,128,191
+        if b<128 then count=0
+        elseif b>=194 and b<=223 then count=1
+        elseif b>=224 and b<=239 then
+            count=2
+            if b==224 then low=160 elseif b==237 then high=159 end
+        elseif b>=240 and b<=244 then
+            count=3
+            if b==240 then low=144 elseif b==244 then high=143 end
+        else return false end
+        if i+count>#s then return false end
+        for j=1,count do
+            local c=s:byte(i+j)
+            if c<(j==1 and low or 128) or c>(j==1 and high or 191) then return false end
+        end
+        i=i+count+1
+    end
+    return true
+end
+local function encode_utf8(n)
+    if n<128 then return string.char(n) end
+    if n<2048 then return string.char(192+math.floor(n/64),128+n%64) end
+    return string.char(224+math.floor(n/4096),128+math.floor(n/64)%64,128+n%64)
+end
+local function name_utf8(name)
+    if type(name)~="string" or #name==0 or #name>256 or name:find("[%z\1-\31\127]") then
+        return nil,"name must be a nonempty string, <=256 bytes, without control characters"
+    end
+    if utf8_valid(name) then return name end
+    local out={}
+    for i=1,#name do
+        local b=name:byte(i)
+        local n=b<128 and b or cp1251[b-127]
+        if not n or n==0 then return nil,"undefined CP1251 byte in name" end
+        out[#out+1]=encode_utf8(n)
+    end
+    local result=table.concat(out)
+    if #result>256 then return nil,"UTF-8 name exceeds 256 bytes" end
+    return result
+end
+local function hex(s)
+    return (s:gsub(".",function(c) return string.format("%02x",c:byte()) end))
+end
+local function unhex(s)
+    if #s==0 or #s%2~=0 or s:find("[^%x]") then return nil end
+    return (s:gsub("..",function(pair) return string.char(tonumber(pair,16)) end))
+end
+local function storage_path()
+    return getFS():update_path("$app_data_root$","cb_marks.ltx")
+end
+local function copy(t)
+    local result={}
+    for k,v in pairs(t) do result[k]=v end
+    return result
+end
+local function valid_point(p)
+    if type(p.level)~="string" or not p.level:match("^[a-z0-9_]+$") then return false end
+    local coordinates=p.x~=nil or p.y~=nil or p.z~=nil
+    if coordinates and not (finite(p.x) and finite(p.y) and finite(p.z)) then return false end
+    for _,key in ipairs({"game_vertex","level_vertex"}) do
+        local v=p[key]
+        if v~=nil and (type(v)~="number" or v~=math.floor(v) or v<0 or v>4294967295) then return false end
+    end
+    return true
+end
+local function ensure_loaded()
+    if loaded then return true end
+    local result={}
+    for name,map in pairs(defaults) do result[name]={level=map} end
+    local path=storage_path()
+    local file,err,code=io.open(path,"rb")
+    if not file then
+        if code~=2 then return fail("cannot read "..path..": "..tostring(err)) end
+    else
+        local data=file:read("*a")
+        file:close()
+        if not data or #data>1048576 then return fail("invalid/oversized marks file") end
+        local section, current, version, encoding=nil,nil,nil,nil
+        local seen={}
+        for line in (data.."\n"):gmatch("([^\n]*)\n") do
+            line=line:gsub("\r$",""):match("^%s*(.-)%s*$")
+            if line~="" and not line:match("^[;#]") then
+                local heading=line:match("^%[(.-)%]$")
+                if heading then
+                    current=nil;section=heading
+                    if heading~="meta" then
+                        local encoded=heading:match("^point_(%x+)$")
+                        local name=encoded and unhex(encoded)
+                        if not name or not utf8_valid(name) or not name_utf8(name) or seen[name] then
+                            return fail("invalid/duplicate point section")
+                        end
+                        seen[name]=true;current={};result[name]=current
+                    end
+                else
+                    local key,value=line:match("^([a-z_]+)%s*=%s*(.-)$")
+                    if not key then return fail("malformed marks line") end
+                    if section=="meta" and key=="version" then version=value
+                    elseif section=="meta" and key=="names" then encoding=value
+                    elseif current then
+                        if key=="level" then current.level=value
+                        elseif key=="x" or key=="y" or key=="z" or key=="game_vertex" or key=="level_vertex" then
+                            current[key]=tonumber(value)
+                            if current[key]==nil then return fail("invalid numeric field") end
+                        else return fail("unknown point field: "..key) end
+                    elseif section~="meta" then return fail("field outside section") end
+                end
+            end
+        end
+        if version~="1" or encoding~="utf8_hex" then return fail("unsupported marks format/encoding") end
+        for name,p in pairs(result) do
+            if not valid_point(p) then return fail("invalid point: "..hex(name)) end
+        end
+    end
+    points=result;loaded=true
+    return true
+end
+local function keys()
+    local out={}
+    for name in pairs(points) do out[#out+1]=name end
+    table.sort(out)
+    return out
+end
+local function persist()
+    local out={"; CB scouting marks; names are UTF-8 bytes encoded as hex.","[meta]","version = 1","names = utf8_hex"}
+    for _,name in ipairs(keys()) do
+        local p=points[name]
+        out[#out+1]="\n[point_"..hex(name).."]"
+        out[#out+1]="level = "..p.level
+        for _,k in ipairs({"x","y","z","game_vertex","level_vertex"}) do
+            if p[k]~=nil then out[#out+1]=k.." = "..(string.format("%.9f",p[k]):gsub(",",".")) end
+        end
+    end
+    local path=storage_path()
+    local file,err=io.open(path..".tmp","wb")
+    if not file then return false,err end
+    local ok,write_err=file:write(table.concat(out,"\n").."\n")
+    local closed,close_err=file:close()
+    if not ok or not closed then os.remove(path..".tmp");return false,write_err or close_err end
+    local renamed,rename_err=os.rename(path..".tmp",path)
+    if not renamed then os.remove(path..".tmp");return false,rename_err end
+    return true
+end
+local function actor_ready()
+    return db and db.actor and level and level.name()~=nil
+end
+local function place(p)
+    if not p.x then
+        say("arrived at "..p.level.."; automatic level entry, exact position not surveyed")
+        return true
+    end
+    local ok,err=pcall(function() db.actor:set_actor_position(vector():set(p.x,p.y,p.z)) end)
+    if not ok then return fail("actor positioning failed: "..tostring(err)) end
+    say(string.format("positioned at %s (%.3f %.3f %.3f)",p.level,p.x,p.y,p.z))
+    return true
+end
+
+function actor_on_first_update(binder,delta)
+    if not pending or not actor_ready() then return end
+    local target=pending
+    pending=nil -- consume before calling engine functions: never replay on another load
+    if level.name()~=target.level then return fail("jump interrupted; pending position cancelled") end
+    return place(target)
+end
+function on_game_start()
+    RegisterScriptCallback("actor_on_first_update",actor_on_first_update)
+end
+function cancel()
+    pending=nil
+    say("pending jump cancelled")
+    return true
+end
+function go(name)
+    if not actor_ready() then return fail("load a scouting save first") end
+    if pending then return fail("jump already pending; use cb_tp.cancel() to cancel") end
+    local normal,err=name_utf8(name)
+    if not normal then return fail(err) end
+    if not ensure_loaded() then return false end
+    local p=points[normal]
+    if not p then return fail("unknown point: "..hex(normal).."; use cb_tp.list()") end
+    if level.name()==p.level then
+        if not p.x then say("already on "..p.level.."; entry coordinates are not surveyed");return true end
+        return place(p)
+    end
+    on_game_start() -- dictionary registration is idempotent; also supports loading script via run_string
+    pending=copy(p)
+    say("jump requested: "..p.level..(p.x and "; exact position after actor first update" or "; automatic entry only"))
+    local ok,execute_err=pcall(function() get_console():execute("jump_to_level "..p.level) end)
+    if not ok then pending=nil;return fail(tostring(execute_err)) end
+    return true
+end
+function mark(name)
+    if not actor_ready() then return fail("load a scouting save first") end
+    if pending then return fail("cannot mark while a jump is pending") end
+    local normal,err=name_utf8(name)
+    if not normal then return fail(err) end
+    if not ensure_loaded() then return false end
+    local v=db.actor:position()
+    local p={level=level.name(),x=v.x,y=v.y,z=v.z}
+    for key,method in pairs({game_vertex="game_vertex_id",level_vertex="level_vertex_id"}) do
+        local ok,value=pcall(function() return db.actor[method](db.actor) end)
+        if ok then p[key]=value end
+    end
+    if not valid_point(p) then return fail("actor has invalid position/metadata") end
+    local previous=points[normal]
+    points[normal]=p
+    local ok,write_err=persist()
+    if not ok then points[normal]=previous;return fail("marks not saved: "..tostring(write_err)) end
+    say("saved point "..normal.." to "..storage_path())
+    return true
+end
+function list()
+    if not ensure_loaded() then return false end
+    local rows={}
+    for _,name in ipairs(keys()) do
+        local p=points[name]
+        local where=p.x and string.format("(%.3f %.3f %.3f)",p.x,p.y,p.z) or "ENTRY ONLY - coordinates not surveyed"
+        say(name.." -> "..p.level.." "..where)
+        rows[#rows+1]={name=name,point=copy(p)}
+    end
+    say("marks file: "..storage_path())
+    return rows
+end
+function god(enabled)
+    if type(enabled)~="boolean" then return fail("use cb_tp.god(true) or cb_tp.god(false)") end
+    if not actor_ready() then return fail("load a scouting save first") end
+    get_console():execute(enabled and "g_god on" or "g_god off")
+    say(enabled and "god mode ON" or "god mode OFF")
+    return true
+end

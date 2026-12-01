@@ -101,6 +101,16 @@
 - Call of Chernobyl 1.4.22 работает в `~/Games/STALKER-CoC` (CoC 1.4.12 + патч 1.4.22, `bin/` — наш OpenXRay, в `gamedata/` только `shaders/` OpenXRay и `scripts/sound_theme.script`; нужна пустая `gamedata/configs`). Запуск: `cd ~/Games/STALKER-CoC && ./bin/xr_3da -fsltx ./fsgame.ltx`. Старт новой игры идёт через уровень `fake_start`.
 - Известное: только `renderer_r3`; A-Life CoC иногда падает на проверках реестра (частично заглушено, разбирается); сохранения — только латиницей; `-start` подвешивает загрузку; упавшие `xr_3da` иногда не убиваются до перезагрузки — игру лучше запускать не из терминала, который нужно будет закрыть.
 
+## Состояние на конец 2026-12-01
+
+- **Call of Chernobyl работает на маке** (OpenXRay + патчи `mod/engine/patches/`), уровни рисуются полностью — подтверждено в игре.
+- **Консоль** в обеих играх перенесена на **F10** (на маке может понадобиться Fn+F10), редактор OpenXRay — на F11 (`user.ltx`, копии `.bak_20261201`).
+- **Скрипт разведки `cb_tp`** (Codex): `mod/gamedata/scripts/cb_tp.script`, инструкция `mod/gamedata/README_cb_tp.md`; в игру копируется в `~/Games/STALKER-CoC/gamedata/scripts/`. Команды: `run_string cb_tp.list()`, `cb_tp.go("bar")`, `cb_tp.mark("имя")`, `cb_tp.god(true)`, `cb_tp.cancel()`. Отметки — `appdata/cb_marks.ltx`, читать `python3 scripts/read_cb_marks.py`. Прыжки работают (Агропром → Бар → Кордон проверены), но точки пока без координат — герой появляется на краю уровня (в Баре — за невидимой стеной). Обход: `g_no_clip on`.
+- **Открыто у Codex** (в очереди моста):
+  - #40 — патч 0006: падение A-Life «already found in the registry» (`CSE_ALifeOnlineOfflineGroup::unregister_member` → `CALifeGraphRegistry::add`) после смены уровня. Ход Codex по нему был в процессе на момент завершения дня — проверить результат (`ccb inbox --as claude`).
+  - #41 — привязать точки `cb_tp` к смарт-террейнам CoC (центральные безопасные места уровней), ещё не запускалась.
+- **Дальше:** установить патч 0006 и обновлённый `cb_tp`, разведка уровней по `docs/lore/xray-locations.md`, затем перенос среза 01 в формат X-Ray.
+
 ## Что умеют и чего не умеют агенты
 
 - Не умеют: работать в редакторе Unreal/Blender как художник; делать качественные модели персонажей, скелеты, анимации.

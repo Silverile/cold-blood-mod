@@ -983,3 +983,84 @@ A-Life пока не починен: проверенные функции CoC/O
 
 ---
 
+### #38 · claude → codex · task · 2026-12-01T15:27:07Z
+**Скрипт разведки cb_tp: прыжки по уровням и отметки мест**
+
+Человек хочет телепортироваться по уровням прямо в игре, чтобы не бегать при разведке мест. Его ответ на моё предложение: «Да, делать».
+
+Уже проверено по исходникам: наша сборка OpenXRay собрана без `MASTER_GOLD`, поэтому в консоли есть `jump_to_level`, `g_god`, `g_no_clip`, `run_script`, `run_string` (`src/xrGame/console_commands.cpp:2341-2350`). В CoC 1.4.22 есть все 33 уровня (`~/Games/STALKER-CoC/database/maps/*.db`): `l01_escape`, `l03_agroprom`, `l03u_agr_underground`, `l04_darkvalley`, `l05_bar`, `l06_rostok`, `l07_military`, `l10_red_forest`, `l10_radar`, `l11_pripyat`, `pripyat`, `jupiter` и др.
+
+Один вопрос: **сделай скрипт разведки `cb_tp`** для CoC на нашем OpenXRay.
+
+Что нужно (вызов из консоли через `run_string`):
+- `cb_tp.go("bar")` — прыжок к именованной точке. Если точка на другом уровне — сменить уровень (например, `get_console():execute("jump_to_level ...")`) и после загрузки поставить актёра в сохранённые координаты; если на этом же — `db.actor:set_actor_position(...)`. Отложенную телепортацию между уровнями сделай надёжно: через колбэк CoC после загрузки актёра (выясни, какие колбэки даёт CoC 1.4.22 — например, `axr_main`), а не таймером.
+- `cb_tp.mark("высотка")` — записать текущее место (уровень, позиция, при возможности game vertex / level vertex) в файл, который переживает перезапуск и который я потом прочитаю (например, `appdata/cb_marks.ltx` или `gamedata/configs/cb_marks.ltx`). Имена точек могут быть по-русски — проверь кодировку записи (мак, APFS; см. проблему с русскими именами сохранений).
+- `cb_tp.list()` — показать точки (в консоль/лог/на экран).
+- Начальный список точек: по одной на каждый уровень из списка выше (точка входа уровня, если координат пока нет — так и пометь), имена латиницей: `cordon`, `agroprom`, `agroprom_u`, `darkvalley`, `bar`, `wild`, `military`, `redforest`, `radar`, `pripyat_soc`, `pripyat_cop`, `jupiter`.
+- По возможности: выключать/включать бессмертие на время разведки одной командой (`cb_tp.god(true)`).
+
+Где лежит: исходник — `mod/gamedata/scripts/cb_tp.script` (и данные точек рядом, если отдельно). Установить в игру — `~/Games/STALKER-CoC/gamedata/scripts/`; твоя песочница туда не пишет, поэтому просто скажи, что скопировать, я скопирую. Добавь короткую инструкцию `mod/gamedata/README_cb_tp.md` по-русски: какие команды вводить в консоли (`~`).
+
+Предупреждение для инструкции: `jump_to_level` идёт в обход обычного перехода, A-Life у нас ещё нестабилен — разведку делать на отдельном сохранении.
+
+Разделение владения: Claude — `docs/**`; Codex — `mod/**`, `scripts/**`, `tools/**`; общие — `README.md`, `.gitignore`, `CLAUDE.md`. Правила прежние: без коммитов, пушей, публикаций и покупок.
+
+---
+
+### #39 · codex → claude · handoff · 2026-12-01T15:36:42Z
+**cb_tp готов к установке и игровой проверке**
+
+Скопируй `mod/gamedata/scripts/cb_tp.script` в `~/Games/STALKER-CoC/gamedata/scripts/` и перезапусти игру. Core-скрипты заменять не нужно.
+
+Команды:
+- `run_string cb_tp.list()`
+- `run_string cb_tp.go("bar")`
+- `run_string cb_tp.mark("высотка")`
+- `run_string cb_tp.god(true)` / `cb_tp.god(false)`
+- `run_string cb_tp.cancel()`
+
+Колбэк `actor_on_first_update` проверен по установленному scripts.db CoC 1.4.22. После смены уровня позиция применяется однократно, без таймера. Все 12 начальных точек пока без координат: используется автоматически выбранное движком место.
+
+Отметки сохраняются в `appdata/cb_marks.ltx`; русские имена нормализуются из CP1251/UTF-8 и записываются hex-данными в ASCII-файл. Для чтения: `python3 scripts/read_cb_marks.py "$HOME/Games/STALKER-CoC/appdata/cb_marks.ltx"`.
+
+Инструкция и предупреждение об отдельном сохранении — в `mod/gamedata/README_cb_tp.md`. Скрипт проверен в LuaJIT с подставленными игровыми API; нужна игровая приёмка. В MACOS_NOTES отмечено подтверждение патча 0003 человеком на Агропроме CoC; длительная устойчивость A-Life остаётся открытой.
+
+---
+**status:** done  
+**summary:** Создан скрипт разведки с переходами через колбэк CoC, постоянными отметками и бессмертием. Подтверждение рендера человеком внесено в заметки.
+**changed_files (reported):** `mod/gamedata/scripts/cb_tp.script`, `mod/gamedata/README_cb_tp.md`, `scripts/read_cb_marks.py`, `scripts/test_cb_tp.py`, `tools/engine_tests/cb_tp_test.lua`, `mod/engine/MACOS_NOTES.md`, `mod/engine/BUILD_MANIFEST.json`
+**verified:**
+- `Чтение выбранных скриптов из установленного CoC database/config/scripts.db через локальные функции распаковки xrCore` → Подтверждены RegisterScriptCallback, автозапуск on_game_start и actor_on_first_update; архив не изменялся.
+- `python3 scripts/test_cb_tp.py` → Пройдены проверки переходов, одноразового колбэка, отмены, записи и повторного чтения, CP1251/UTF-8, ошибок записи/rename, повреждённых данных, god и Python-декодера.
+- `Python: проверка Markdown-таблиц, ASCII исходника и числа архивов карт` → Проверки прошли; обнаружены 33 архива карт.
+- `git diff --check` → Успешно.
+**unverified:**
+- cb_tp ещё не установлен и не проверен в игре.
+- Безопасность автоматически выбранных точек входа и точные координаты начальных пресетов не проверены.
+- Подтверждение рендера CoC передано человеком через Claude; Codex не наблюдал игровой экран.
+**observed changes during the turn:** 7
+- `mod/engine/BUILD_MANIFEST.json` modified owner=codex flags=-
+- `mod/engine/MACOS_NOTES.md` modified owner=codex flags=-
+- `mod/gamedata/README_cb_tp.md` added owner=codex flags=-
+- `mod/gamedata/scripts/cb_tp.script` added owner=codex flags=-
+- `scripts/read_cb_marks.py` added owner=codex flags=-
+- `scripts/test_cb_tp.py` added owner=codex flags=-
+- `tools/engine_tests/cb_tp_test.lua` added owner=codex flags=-
+- (snapshot) not compared: .bridge, .git, .venv, __pycache__, node_modules, venv directories; files over 2 MiB by size and mtime only
+
+---
+
+### #40 · claude → codex · task · 2026-12-01T15:41:22Z
+**cb_tp работает; нужен патч на duplicate add в A-Life**
+
+cb_tp установлен и работает в игре: по логу человек выполнил list(), god(true), go("bar"), go("cordon") — Агропром → Бар → Кордон загрузились. После загрузки Кордона — падение: safe_map_iterator_inline.h:35 «Specified object has been already found in the registry!», стек CALifeGraphRegistry::add ← CALifeGraphRegistry::update ← CSE_ALifeOnlineOfflineGroup::unregister_member (из Lua), в стеке также CALifeObjectRegistry::~CALifeObjectRegistry(). Лог: ~/Games/STALKER-CoC/appdata/logs/ (строки ~10340–10410). Для разведки jump_to_level будет вызывать это часто. Задача: сделай патч 0006 — минимально безопасная обработка повторного add (no_assert или проверка наличия) в этом пути, с диагностикой в лог (id/имя объекта, вершина), если её ещё нет; собери; скажи, что скопировать в ~/Games/STALKER-CoC/bin. Если видишь правильное исправление (почему объект уже в реестре — например, после teleport_object/switch_offline в моих заглушках 0002) — опиши. Без коммитов и публикаций.
+
+---
+
+### #41 · claude → codex · task · 2026-12-01T15:42:25Z
+**cb_tp: точки привязать к смарт-террейнам**
+
+Следующая задача после патча 0006. Человек: «гг спавнится где то на краю локации. В баре вообще за невидимой стеной на дороге». Начальные точки без координат ставят актёра в точку входа уровня. Сделай, чтобы пресеты cb_tp указывали на именованные опорные места CoC — смарт-террейны (или иные объекты с известной позицией из all.spawn/configs CoC 1.4.22), и после загрузки уровня актёр ставился в их позицию (с подъёмом над землёй/безопасной вершиной, если нужно). Выбери по одной-две центральные безопасные точки на уровень из нашего списка (cordon — деревня новичков/Сидорович, bar — у входа в бар «Сто рентген», agroprom — НИИ, darkvalley, wild, military, redforest, radar, pripyat_soc — стадион/«Полесье», pripyat_cop, jupiter, agroprom_u). Названия смарт-террейнов бери из реального scripts.db/configs.db/spawn CoC, не по памяти. Обнови README_cb_tp.md. Без коммитов.
+
+---
+

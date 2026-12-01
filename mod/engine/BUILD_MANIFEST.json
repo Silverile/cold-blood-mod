@@ -1,6 +1,6 @@
 {
   "base_commit": "e973013044fd9afcfa4eb214a811988d14b71a0d",
-  "deployment": "blocked by filesystem sandbox; game binaries not replaced",
+  "deployment": "Claude reported installation in CoC and CoP; previous bin directories backed up as bin_backup_20261201; not independently rechecked by Codex",
   "patches": [
     {
       "file": "mod/engine/patches/0001-existing-luajit-sysroot.patch",
@@ -193,5 +193,13 @@
     "oblique_rays_after_patch_mismatches": 0,
     "exclusive_writer_mode": "0644",
     "exclusive_writer_readback": true
+  },
+  "human_verification": {
+    "source": "bridge message #37, 2026-12-01",
+    "game": "Call of Chernobyl",
+    "location": "Agroprom",
+    "result": "Теперь всё прогружается",
+    "alife": "No crash in short session; long-term stability unverified",
+    "cop_render": "No human test result supplied"
   }
 }
