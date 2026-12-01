@@ -1,6 +1,6 @@
 {
   "base_commit": "e973013044fd9afcfa4eb214a811988d14b71a0d",
-  "deployment": "Claude reported installation in CoC and CoP; previous bin directories backed up as bin_backup_20261201; not independently rechecked by Codex",
+  "deployment": "Claude reported 0007 installed in both games (#46); 0008 built locally, not deployed by Codex. Copy the full matching Release bundle while both games are closed: Reset signature/new cross-DLL calls changed.",
   "patches": [
     {
       "file": "mod/engine/patches/0001-existing-luajit-sysroot.patch",
@@ -21,6 +21,22 @@
     {
       "file": "mod/engine/patches/0005-portal-diagnostics.patch",
       "sha256": "c5dd0b5423ab1bc0c859b2b861801543e64a36559716a7ad037e6b67dc6affee"
+    },
+    {
+      "file": "mod/engine/patches/0006-coc-group-duplicate-add.patch",
+      "sha256": "3fff1f6597b09d85f1a7da941b39d9ded79a658f9fdca1525a1c48b25c4abdac",
+      "includes_and_supersedes": "0002-existing-coc-registry-workaround.patch"
+    },
+    {
+      "file": "mod/engine/patches/0007-macos-hidpi.patch",
+      "sha256": "70c7bdbfc6e4ee35dcf7f2405900ea6f299b653817f7dd8ed66c3b92235cd4be",
+      "base": "e97301304; disjoint from 0001,0003,0004,0005,0006"
+    },
+    {
+      "file": "mod/engine/patches/0008-macos-focus-resize.patch",
+      "sha256": "b0cb3fe1ac4b0b29ebb00fe2c4fe953b1b22428202037e04778db4663405003f",
+      "base": "e97301304",
+      "includes_and_supersedes": "0007-macos-hidpi.patch"
     }
   ],
   "binaries": [
@@ -42,11 +58,11 @@
     },
     {
       "file": "tools/xray-16/bin/arm64/Release/xrEngine.dylib",
-      "sha256": "457faa5d06e7896afba119d807b2d993505467e789a6d4f92c3f4bdaafa1f6c6"
+      "sha256": "bf32ca135a61b4b8d82b9e3370ea89bf127917b96bfd5f3e6d14d00e519c1e58"
     },
     {
       "file": "tools/xray-16/bin/arm64/Release/xrGame.dylib",
-      "sha256": "beaee641af9524d717dd37a306cd21c85bd7158ed5bb7be9e76e2255185f2da1"
+      "sha256": "e54cfde5dea0ccd252198edf2f99d1f0a950cd1bc5e3730c7fa6406e97cefbe3"
     },
     {
       "file": "tools/xray-16/bin/arm64/Release/xrGameSpy.dylib",
@@ -86,7 +102,7 @@
     },
     {
       "file": "tools/xray-16/bin/arm64/Release/xrRender_GL.dylib",
-      "sha256": "0e32c360b353a3bd4300d390b5474fb319abc212685521dd2ff7bcc2136492ed"
+      "sha256": "8c6101d639b0d888a84d1fc4fb6d443a1ffea3a1f75c7443d9aa95177c89d302"
     },
     {
       "file": "tools/xray-16/bin/arm64/Release/xrScriptEngine.dylib",
@@ -98,7 +114,7 @@
     },
     {
       "file": "tools/xray-16/bin/arm64/Release/xrUICore.dylib",
-      "sha256": "30aba567e79e3ef60d0b68031427f90a3ff6fe2762c4fe11631f2bcf24151052"
+      "sha256": "9afb25402a60d44a4ec856b285423c8450eca45d7ce3dbd25f388219c4892fac"
     },
     {
       "file": "tools/xray-16/bin/arm64/Release/xr_3da",
@@ -199,7 +215,99 @@
     "game": "Call of Chernobyl",
     "location": "Agroprom",
     "result": "Теперь всё прогружается",
-    "alife": "No crash in short session; long-term stability unverified",
-    "cop_render": "No human test result supplied"
+    "alife": "Message #40: duplicate add crash during Disconnect / CALifeObjectRegistry destructor after cb_tp level jumps; 0006 game test pending",
+    "cop_render": "No human test result supplied",
+    "cb_tp": "Message #40: list(), god(true), Agroprom -> Bar -> Cordon reported successful; mark and restart persistence unverified",
+    "hidpi_0007": {
+      "source": "bridge #46 and inspected CoC log/F12 screenshot",
+      "result": "Human reported sharp image and correct cursor, but Cmd+Tab returns focus, Options reopens, logo clipped at top",
+      "observed_window": "1512x982 / 1512x949, also transient 1512x827",
+      "observed_drawable": "3024x1964 / 3024x1898, also transient 3024x1654",
+      "status": "Partial; not a successful fullscreen/focus test"
+    }
+  },
+  "fresh_tree_patch_order": [
+    "0001",
+    "0003",
+    "0004",
+    "0005",
+    "0006",
+    "0008"
+  ],
+  "generated_build_files_updated_for_0006": [
+    "tools/xray-16/bin/arm64/Release/xrGame.dylib",
+    "tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_anomalous_zone.cpp.o",
+    "tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_combat_manager.cpp.o",
+    "tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_dynamic_object.cpp.o",
+    "tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_graph_registry.cpp.o",
+    "tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_group_abstract.cpp.o",
+    "tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_monster_detail_path_manager.cpp.o",
+    "tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_online_offline_group.cpp.o",
+    "tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_simulator_base2.cpp.o",
+    "tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_trader_abstract.cpp.o",
+    "tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_update_manager.cpp.o"
+  ],
+  "patch_0006_verification": {
+    "build": "Release arm64 incremental all targets, exit 0; tools/engine_tests/build-0006-final.log",
+    "patch_series": "0001,0003,0004,0005,0006 applied to temporary base files and reconstructed all 8 modified engine source files byte-for-byte",
+    "runtime": "Not tested in game; no headless A-Life integration test"
+  },
+  "generated_build_files_updated_for_0007": [
+    "tools/xray-16/bin/arm64/Release/xrEngine.dylib",
+    "tools/xray-16/bin/arm64/Release/xrRender_GL.dylib",
+    "tools/xray-16/bin/arm64/Release/xrUICore.dylib",
+    "tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/dxImGuiRender.cpp.o",
+    "tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRenderGL/glHW.cpp.o",
+    "tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRenderGL/glHW.cpp.o.d",
+    "tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/compiler_depend.internal",
+    "tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/compiler_depend.make",
+    "tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/Device_Initialize.cpp.o",
+    "tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/Device_mode.cpp.o",
+    "tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/Device_mode.cpp.o.d",
+    "tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/compiler_depend.internal",
+    "tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/compiler_depend.make",
+    "tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/device.cpp.o",
+    "tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/device.cpp.o.d",
+    "tools/xray-16/bin/src/xrUICore/CMakeFiles/xrUICore.dir/Cursor/UICursor.cpp.o"
+  ],
+  "patch_0007_verification": {
+    "build": "Incremental Release arm64 all targets, exit 0; tools/engine_tests/build-0007-complete.log",
+    "patch_series": "0001,0003,0004,0005,0006,0007 reconstructed all 16 modified/new engine sources from base byte-for-byte in a temporary directory",
+    "headless_test": "Production WindowMetrics.h with stubbed SDL functions: 1x, 2x, fractional, anisotropic, zero window/drawable, non-GL fallback passed",
+    "sdl_version": "2.32.74 (SDL_GetVersion from native probe)",
+    "native_display_probe": "Failed: exit 1, SDL_Init: The video driver did not add any displays; macOS LaunchServices/hiservices connection unavailable. Earlier Python ctypes attempt exited 134. No actual display mode list acquired.",
+    "runtime": "Game/fullscreen/GL presentation/UI input unverified; collect [CB_HIDPI] logs in an interactive session"
+  },
+  "generated_build_files_updated_for_0008": [
+    "tools/xray-16/bin/arm64/Release/xrEngine.dylib",
+    "tools/xray-16/bin/arm64/Release/xrGame.dylib",
+    "tools/xray-16/bin/arm64/Release/xrRender_GL.dylib",
+    "tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRenderGL/glHW.cpp.o",
+    "tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/cmake_pch.hxx.pch",
+    "tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/Device_destroy.cpp.o",
+    "tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/Device_destroy.cpp.o.d",
+    "tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/FDemoRecord.cpp.o",
+    "tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/IGame_Persistent.cpp.o",
+    "tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/cmake_pch.hxx.pch",
+    "tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/compiler_depend.internal",
+    "tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/compiler_depend.make",
+    "tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/device.cpp.o",
+    "tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/device.cpp.o.d",
+    "tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/x_ray.cpp.o",
+    "tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/x_ray.cpp.o.d",
+    "tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/xr_input.cpp.o",
+    "tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/xr_input.cpp.o.d",
+    "tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/xr_ioc_cmd.cpp.o",
+    "tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/MainMenu.cpp.o",
+    "tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/cmake_pch.hxx.pch",
+    "tools/xray-16/bin/src/xrUICore/CMakeFiles/xrUICore.dir/cmake_pch.hxx.pch"
+  ],
+  "patch_0008_verification": {
+    "build": "Incremental Release arm64 all targets, exit 0; tools/engine_tests/build-0008-complete.log",
+    "patch_series": "0001,0003,0004,0005,0006,0008 reconstructed all 22 modified/new engine sources byte-for-byte from base in a temporary directory; 0008 includes 0007",
+    "tests": "Production MacWindowPolicy header: focus flags, minimized/hidden, Cmd+Tab, plain Tab, orphan/held key releases; existing production WindowMetrics header test also passed (SDL calls stubbed)",
+    "mode_list": "Read from installed CoC 0007 log: 132 SDL records, 88 unique labels, 22 sizes; tools/engine_tests/macos_display_modes.json",
+    "options_root_cause": "Installed ui_main_menu.script OnMenuReloaded opens Options unconditionally; triggered by passive resize UI reload, not proven to be Tab",
+    "runtime": "0008 not tested in game; focus/Options/cropping results pending. Logo cropping cause remains unconfirmed."
   }
 }

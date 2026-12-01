@@ -1,11 +1,24 @@
 -- CoC 1.4.22 / OpenXRay scouting helper. ASCII source; names stored as UTF-8 hex.
 -- Loaded in the cb_tp namespace by the engine (do not use require/module).
 local points, loaded, pending = {}, false, nil
+-- Names verified against installed CoC configs.db and all.spawn; see README_cb_tp.md.
 local defaults = {
-    cordon="l01_escape", agroprom="l03_agroprom", agroprom_u="l03u_agr_underground",
-    darkvalley="l04_darkvalley", bar="l05_bar", wild="l06_rostok",
-    military="l07_military", redforest="l10_red_forest", radar="l10_radar",
-    pripyat_soc="l11_pripyat", pripyat_cop="pripyat", jupiter="jupiter"
+    cordon={level="l01_escape",smart="esc_smart_terrain_2_12"},
+    agroprom={level="l03_agroprom",smart="agr_smart_terrain_1_6"},
+    agroprom_loners={level="l03_agroprom",smart="agr_smart_terrain_4_4"},
+    agroprom_u={level="l03u_agr_underground",smart="agr_u_bandits"},
+    darkvalley={level="l04_darkvalley",smart="val_smart_terrain_7_3"},
+    bar={level="l05_bar",path="bar_visitors_guard_door_walk"},
+    bar_camp={level="l05_bar",smart="bar_visitors"},
+    wild={level="l06_rostok",smart="ros_smart_stalker1"},
+    military={level="l07_military",smart="mil_smart_terrain_7_7"},
+    redforest={level="l10_red_forest",smart="red_smart_terrain_4_2"},
+    redforest_bridge={level="l10_red_forest",smart="red_smart_terrain_bridge"},
+    radar={level="l10_radar",smart="rad_antenna_patrol"},
+    pripyat_soc={level="l11_pripyat",path="pri_stadium_help_guard_1_walk"},
+    pripyat_soc_camp={level="l11_pripyat",smart="pri_smart_neutral_stalker1"},
+    pripyat_cop={level="pripyat",smart="pri_a16"},
+    jupiter={level="jupiter",smart="jup_a6"}
 }
 local cp1251 = {
     1026,1027,8218,1107,8222,8230,8224,8225,8364,8240,1033,8249,1034,1036,1035,1039,
@@ -100,7 +113,7 @@ end
 local function ensure_loaded()
     if loaded then return true end
     local result={}
-    for name,map in pairs(defaults) do result[name]={level=map} end
+    for name,p in pairs(defaults) do result[name]=copy(p) end
     local path=storage_path()
     local file,err,code=io.open(path,"rb")
     if not file then
@@ -143,6 +156,10 @@ local function ensure_loaded()
         if version~="1" or encoding~="utf8_hex" then return fail("unsupported marks format/encoding") end
         for name,p in pairs(result) do
             if not valid_point(p) then return fail("invalid point: "..hex(name)) end
+            -- Upgrade old ENTRY ONLY rows; explicit user coordinates still win.
+            if not p.x and defaults[name] and p.level==defaults[name].level then
+                result[name]=copy(defaults[name])
+            end
         end
     end
     points=result;loaded=true
@@ -158,10 +175,12 @@ local function persist()
     local out={"; CB scouting marks; names are UTF-8 bytes encoded as hex.","[meta]","version = 1","names = utf8_hex"}
     for _,name in ipairs(keys()) do
         local p=points[name]
-        out[#out+1]="\n[point_"..hex(name).."]"
-        out[#out+1]="level = "..p.level
-        for _,k in ipairs({"x","y","z","game_vertex","level_vertex"}) do
-            if p[k]~=nil then out[#out+1]=k.." = "..(string.format("%.9f",p[k]):gsub(",",".")) end
+        if p.x then -- Presets are resolved live, never freeze their coordinates in the marks file.
+            out[#out+1]="\n[point_"..hex(name).."]"
+            out[#out+1]="level = "..p.level
+            for _,k in ipairs({"x","y","z","game_vertex","level_vertex"}) do
+                if p[k]~=nil then out[#out+1]=k.." = "..(string.format("%.9f",p[k]):gsub(",",".")) end
+            end
         end
     end
     local path=storage_path()
@@ -177,10 +196,43 @@ end
 local function actor_ready()
     return db and db.actor and level and level.name()~=nil
 end
+local function resolve_anchor(p)
+    local lvid, gvid
+    if p.smart then
+        -- CoC registers server smart terrains here, including offline ones.
+        local board=SIMBOARD
+        local smart=board and board.smarts_by_names and board.smarts_by_names[p.smart]
+        if not smart then return nil,"smart not registered: "..p.smart end
+        lvid,gvid=smart.m_level_vertex_id,smart.m_game_vertex_id
+    elseif p.path then
+        if not level.patrol_path_exists(p.path) then return nil,"patrol not found: "..p.path end
+        local route=patrol(p.path)
+        if route:count()<1 then return nil,"empty patrol: "..p.path end
+        lvid,gvid=route:level_vertex_id(0),route:game_vertex_id(0)
+    else
+        return nil,"point has neither coordinates nor a verified anchor"
+    end
+    local graph=game_graph()
+    if not finite(gvid) or not graph:valid_vertex_id(gvid) then return nil,"invalid anchor game vertex" end
+    if alife():level_name(graph:vertex(gvid):level_id())~=p.level then
+        return nil,"anchor belongs to a different level"
+    end
+    if not finite(lvid) or not level.valid_vertex(lvid) then return nil,"invalid anchor level vertex" end
+    -- Use the centre/height of a walkable AI cell rather than the smart's raw centre.
+    -- This does not certify collision clearance, faction relations or absence of anomalies.
+    local v=level.vertex_position(lvid)
+    local target={level=p.level,x=v.x,y=v.y+0.20,z=v.z,level_vertex=lvid,game_vertex=gvid}
+    if not valid_point(target) then return nil,"invalid anchor coordinates" end
+    say(string.format("anchor %s resolved: level_vertex=%u game_vertex=%u",p.smart or p.path,lvid,gvid))
+    return target
+end
 local function place(p)
+    if level.name()~=p.level then return fail("refusing positioning on the wrong level") end
     if not p.x then
-        say("arrived at "..p.level.."; automatic level entry, exact position not surveyed")
-        return true
+        local ok,target,err=pcall(resolve_anchor,p)
+        if not ok then return fail("anchor resolution failed: "..tostring(target)) end
+        if not target then return fail(err.."; automatic entry is NOT the requested anchor") end
+        p=target
     end
     local ok,err=pcall(function() db.actor:set_actor_position(vector():set(p.x,p.y,p.z)) end)
     if not ok then return fail("actor positioning failed: "..tostring(err)) end
@@ -212,12 +264,11 @@ function go(name)
     local p=points[normal]
     if not p then return fail("unknown point: "..hex(normal).."; use cb_tp.list()") end
     if level.name()==p.level then
-        if not p.x then say("already on "..p.level.."; entry coordinates are not surveyed");return true end
         return place(p)
     end
     on_game_start() -- dictionary registration is idempotent; also supports loading script via run_string
     pending=copy(p)
-    say("jump requested: "..p.level..(p.x and "; exact position after actor first update" or "; automatic entry only"))
+    say("jump requested: "..p.level..(p.x and "; saved position after actor first update" or "; resolve anchor after actor first update"))
     local ok,execute_err=pcall(function() get_console():execute("jump_to_level "..p.level) end)
     if not ok then pending=nil;return fail(tostring(execute_err)) end
     return true
@@ -242,12 +293,26 @@ function mark(name)
     say("saved point "..normal.." to "..storage_path())
     return true
 end
+function reset(name)
+    if pending then return fail("cannot reset while a jump is pending") end
+    local normal,err=name_utf8(name)
+    if not normal then return fail(err) end
+    if not defaults[normal] then return fail("reset requires a built-in preset name") end
+    if not ensure_loaded() then return false end
+    local previous=points[normal]
+    points[normal]=copy(defaults[normal])
+    local ok,write_err=persist()
+    if not ok then points[normal]=previous;return fail("reset not saved: "..tostring(write_err)) end
+    say("restored live anchor for "..normal)
+    return true
+end
+
 function list()
     if not ensure_loaded() then return false end
     local rows={}
     for _,name in ipairs(keys()) do
         local p=points[name]
-        local where=p.x and string.format("(%.3f %.3f %.3f)",p.x,p.y,p.z) or "ENTRY ONLY - coordinates not surveyed"
+        local where=p.x and string.format("(%.3f %.3f %.3f)",p.x,p.y,p.z) or (p.smart and "SMART "..p.smart or p.path and "PATROL "..p.path or "UNRESOLVED")
         say(name.." -> "..p.level.." "..where)
         rows[#rows+1]={name=name,point=copy(p)}
     end

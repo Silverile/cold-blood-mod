@@ -1,0 +1,692 @@
+diff --git a/src/Layers/xrRender/dxImGuiRender.cpp b/src/Layers/xrRender/dxImGuiRender.cpp
+index 66af84442..e4fa38d12 100644
+--- a/src/Layers/xrRender/dxImGuiRender.cpp
++++ b/src/Layers/xrRender/dxImGuiRender.cpp
+@@ -17,7 +17,8 @@ void dxImGuiRender::Copy(IImGuiRender& _in)
+ 
+ void dxImGuiRender::SetState(ImDrawData* data)
+ {
+-    RCache.SetViewport({ 0.f, 0.f, data->DisplaySize.x, data->DisplaySize.y, 0.f, 1.f });
++    RCache.SetViewport({ 0.f, 0.f, data->DisplaySize.x * data->FramebufferScale.x,
++        data->DisplaySize.y * data->FramebufferScale.y, 0.f, 1.f });
+ 
+     // Setup shader and vertex buffers
+     /*unsigned int stride = sizeof(ImDrawVert);
+diff --git a/src/Layers/xrRenderGL/glHW.cpp b/src/Layers/xrRenderGL/glHW.cpp
+index 4b52ce874..7d6cda9d6 100644
+--- a/src/Layers/xrRenderGL/glHW.cpp
++++ b/src/Layers/xrRenderGL/glHW.cpp
+@@ -6,6 +6,7 @@
+ 
+ #include "glHW.h"
+ #include "xrEngine/XR_IOConsole.h"
++#include "xrEngine/WindowMetrics.h"
+ 
+ namespace xray::render::RENDER_NAMESPACE
+ {
+@@ -57,19 +58,21 @@ CHW::~CHW()
+ 
+ void CHW::OnAppActivate()
+ {
++#ifndef XR_PLATFORM_APPLE
+     if (m_window)
+-    {
+         SDL_RestoreWindow(m_window);
+-    }
++#endif // Cocoa manages application activation and fullscreen Spaces.
+ }
+ 
+ void CHW::OnAppDeactivate()
+ {
++#ifndef XR_PLATFORM_APPLE
+     if (m_window)
+     {
+         if (psDeviceMode.WindowStyle == rsFullscreen || psDeviceMode.WindowStyle == rsFullscreenBorderless)
+             SDL_MinimizeWindow(m_window);
+     }
++#endif // Do not start a minimize/restore cycle when Cmd+Tab leaves a fullscreen Space.
+ }
+ 
+ //////////////////////////////////////////////////////////////////////
+@@ -305,11 +308,28 @@ void CHW::Present()
+ #if 0 // kept for historical reasons
+     RImplementation.Target->phase_flip();
+ #else
++#ifdef XR_PLATFORM_APPLE
++    const auto metrics = xray::WindowMetrics::Query(m_window);
++    if (!metrics.HasDrawable())
++        return; // A minimized/transitioning Cocoa view may have a zero-sized drawable.
++    if (strstr(Core.Params, "-hidpi_diag") && Device.dwFrame % 120 == 0)
++    {
++        GLint viewport[4]{};
++        glGetIntegerv(GL_VIEWPORT, viewport);
++        Msg("[CB_PRESENT] render=%ux%u drawable=%dx%d viewport=%d,%d,%d,%d half=%.1f,%.1f",
++            Device.dwWidth, Device.dwHeight, metrics.pixelWidth, metrics.pixelHeight,
++            viewport[0], viewport[1], viewport[2], viewport[3], Device.fWidth_2, Device.fHeight_2);
++    }
++#endif
+     glBindFramebuffer(GL_READ_FRAMEBUFFER, pFB);
+     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+     glBlitFramebuffer(
+         0, 0, Device.dwWidth, Device.dwHeight,
++#ifdef XR_PLATFORM_APPLE
++        0, 0, metrics.pixelWidth, metrics.pixelHeight,
++#else
+         0, 0, Device.dwWidth, Device.dwHeight,
++#endif
+         GL_COLOR_BUFFER_BIT, GL_NEAREST);
+ #endif
+ 
+@@ -327,6 +347,11 @@ DeviceState CHW::GetDeviceState() const
+ 
+ std::pair<u32, u32> CHW::GetSurfaceSize()
+ {
++#ifdef XR_PLATFORM_APPLE
++    const auto metrics = xray::WindowMetrics::Query(Device.m_sdlWnd);
++    if (metrics.HasDrawable())
++        return { u32(metrics.pixelWidth), u32(metrics.pixelHeight) };
++#endif
+     return
+     {
+         psDeviceMode.Width,
+diff --git a/src/xrEngine/Device_Initialize.cpp b/src/xrEngine/Device_Initialize.cpp
+index 864a67297..a025f21fe 100644
+--- a/src/xrEngine/Device_Initialize.cpp
++++ b/src/xrEngine/Device_Initialize.cpp
+@@ -49,6 +49,9 @@ void CRenderDevice::Initialize()
+             SDL_WINDOW_RESIZABLE;
+ 
+         GEnv.Render->ObtainRequiredWindowFlags(flags);
++#ifdef XR_PLATFORM_APPLE
++        flags |= SDL_WINDOW_ALLOW_HIGHDPI;
++#endif
+ 
+         int icon = IDI_ICON_COP;
+         pcstr title = "S.T.A.L.K.E.R.: Call of Pripyat";
+diff --git a/src/xrEngine/Device_destroy.cpp b/src/xrEngine/Device_destroy.cpp
+index b2b51cd5f..a536697c2 100644
+--- a/src/xrEngine/Device_destroy.cpp
++++ b/src/xrEngine/Device_destroy.cpp
+@@ -2,6 +2,7 @@
+ 
+ #include "Render.h"
+ #include "xr_input.h"
++#include "WindowMetrics.h"
+ 
+ void CRenderDevice::Destroy()
+ {
+@@ -28,10 +29,21 @@ void CRenderDevice::Destroy()
+     SDL_DestroyWindow(m_sdlWnd);
+ }
+ 
+-void CRenderDevice::Reset(bool precache /*= true*/)
++namespace
++{
++// Reset/UI callbacks run on the main thread. Avoid changing CRenderDevice's data layout.
++thread_local bool windowResizeInProgress = false;
++}
++
++bool CRenderDevice::IsWindowResizeInProgress() const { return windowResizeInProgress; }
++
++void CRenderDevice::Reset(bool precache /*= true*/, bool updateWindow /*= true*/)
+ {
+     ZoneScoped;
+ 
++    const bool previousResize = windowResizeInProgress;
++    windowResizeInProgress = !updateWindow;
++    const bool restoreInput = pInput->InputIsGrabbed();
+     const auto dwWidth_before = dwWidth;
+     const auto dwHeight_before = dwHeight;
+     pInput->GrabInput(false);
+@@ -40,12 +52,22 @@ void CRenderDevice::Reset(bool precache /*= true*/)
+ 
+     m_imgui_render->OnDeviceResetBegin();
+ 
+-    UpdateWindowProps();
++    if (updateWindow)
++        UpdateWindowProps();
++    else
++        UpdateWindowRects();
+     GEnv.Render->Reset(m_sdlWnd, dwWidth, dwHeight, fWidth_2, fHeight_2);
+ 
++#ifdef XR_PLATFORM_APPLE
++    const auto metrics = xray::WindowMetrics::Query(m_sdlWnd);
++    Msg("[CB_HIDPI] reset apply_window=%u focus=%u window=%dx%d drawable=%dx%d render=%ux%u",
++        unsigned(updateWindow), unsigned((SDL_GetWindowFlags(m_sdlWnd) & SDL_WINDOW_INPUT_FOCUS) != 0),
++        metrics.width, metrics.height, metrics.pixelWidth, metrics.pixelHeight, dwWidth, dwHeight);
++#endif
+     m_imgui_render->OnDeviceResetEnd();
+ 
+-    UpdateWindowProps(); // hack
++    if (updateWindow)
++        UpdateWindowProps(); // explicit mode change only
+ 
+     SetupStates();
+ 
+@@ -62,6 +84,7 @@ void CRenderDevice::Reset(bool precache /*= true*/)
+     if (dwWidth_before != dwWidth || dwHeight_before != dwHeight)
+         seqUIReset.Process();
+ 
+-    if (!GEnv.isDedicatedServer)
+-        pInput->GrabInput(true);
++    windowResizeInProgress = previousResize;
++    if (!GEnv.isDedicatedServer && restoreInput)
++        pInput->GrabInput(true); // GrabInput also checks actual Cocoa keyboard focus.
+ }
+diff --git a/src/xrEngine/Device_imgui.cpp b/src/xrEngine/Device_imgui.cpp
+index d4ad7842c..644fb727e 100644
+--- a/src/xrEngine/Device_imgui.cpp
++++ b/src/xrEngine/Device_imgui.cpp
+@@ -99,7 +99,9 @@ void CRenderDevice::InitializeImGui()
+         Uint32 sdl_flags{};
+         GEnv.Render->ObtainRequiredWindowFlags(sdl_flags);
+ 
+-        //sdl_flags |= SDL_GetWindowFlags(bd->Window) & SDL_WINDOW_ALLOW_HIGHDPI; // XXX: high DPI
++        #ifdef XR_PLATFORM_APPLE
++        sdl_flags |= SDL_WINDOW_ALLOW_HIGHDPI;
++#endif
+         sdl_flags |= SDL_WINDOW_HIDDEN;
+         sdl_flags |= (viewport->Flags & ImGuiViewportFlags_NoDecoration) ? SDL_WINDOW_BORDERLESS : 0;
+         sdl_flags |= (viewport->Flags & ImGuiViewportFlags_NoDecoration) ? 0 : SDL_WINDOW_RESIZABLE;
+diff --git a/src/xrEngine/Device_mode.cpp b/src/xrEngine/Device_mode.cpp
+index 7ef06408f..8dba2d7eb 100644
+--- a/src/xrEngine/Device_mode.cpp
++++ b/src/xrEngine/Device_mode.cpp
+@@ -2,6 +2,7 @@
+ 
+ #include "xrCore/xr_token.h"
+ #include "xr_input.h"
++#include "WindowMetrics.h"
+ 
+ xr_vector<xr_token> vid_monitor_token;
+ xr_map<u32, xr_vector<xr_token>> vid_mode_token;
+@@ -20,6 +21,9 @@ void FillResolutionsForMonitor(const int monitorID)
+         string256 buf;
+         xr_sprintf(buf, sizeof(buf), "%ux%u (%dHz)", mode.w, mode.h, mode.refresh_rate);
+         vid_mode_token[monitorID].emplace_back(xr_strdup(buf), i);
++#ifdef XR_PLATFORM_APPLE
++        Msg("[CB_HIDPI] vid_mode display=%d index=%d %s", monitorID, i, buf);
++#endif
+     }
+ 
+     vid_mode_token[monitorID].emplace_back(nullptr, -1);
+@@ -42,11 +46,15 @@ void FillImGuiMonitorData(const int monitorID)
+     monitor.WorkPos = ImVec2((float)r.x, (float)r.y);
+     monitor.WorkSize = ImVec2((float)r.w, (float)r.h);
+ 
+-    // FIXME-VIEWPORT: On MacOS SDL reports actual monitor DPI scale, ignoring OS configuration. We may want to set
+-    //  DpiScale to cocoa_window.backingScaleFactor here.
++#ifndef XR_PLATFORM_APPLE
+     float dpi = 0.0f;
+     if (!SDL_GetDisplayDPI(monitorID, &dpi, nullptr, nullptr))
+         monitor.DpiScale = dpi / 96.0f;
++#else
++    // Physical panel DPI is not Cocoa's configured backing scale.
++    // The active monitor is updated from its real drawable before ImGui::NewFrame.
++    monitor.DpiScale = 1.f;
++#endif
+ 
+     monitor.PlatformHandle = (void*)(intptr_t)monitorID;
+     platform_io.Monitors.push_back(monitor);
+@@ -124,14 +132,25 @@ void CRenderDevice::UpdateWindowProps()
+         SDL_SetWindowPosition(m_sdlWnd, rect.x, rect.y);
+     }
+ 
+-    if (psDeviceMode.WindowStyle != rsFullscreenBorderless)
+-        SDL_SetWindowSize(m_sdlWnd, psDeviceMode.Width, psDeviceMode.Height);
+-    else
++    // Do not resize an active Cocoa fullscreen window back to the requested point size.
++    bool resizeWindow = true;
++#ifdef XR_PLATFORM_APPLE
++    if (psDeviceMode.WindowStyle == rsWindowed || psDeviceMode.WindowStyle == rsWindowedBorderless)
++        SDL_SetWindowFullscreen(m_sdlWnd, SDL_DISABLE);
++    const bool alreadyFullscreen = (SDL_GetWindowFlags(m_sdlWnd) & SDL_WINDOW_FULLSCREEN) != 0;
++    resizeWindow = !alreadyFullscreen || (psDeviceMode.WindowStyle != rsFullscreen &&
++        psDeviceMode.WindowStyle != rsFullscreenBorderless);
++#endif
++    if (resizeWindow)
+     {
+-        SDL_DisplayMode current;
+-        SDL_GetCurrentDisplayMode(psDeviceMode.Monitor, &current);
+-
+-        SDL_SetWindowSize(m_sdlWnd, current.w, current.h);
++        if (psDeviceMode.WindowStyle != rsFullscreenBorderless)
++            SDL_SetWindowSize(m_sdlWnd, psDeviceMode.Width, psDeviceMode.Height);
++        else
++        {
++            SDL_DisplayMode current;
++            SDL_GetCurrentDisplayMode(psDeviceMode.Monitor, &current);
++            SDL_SetWindowSize(m_sdlWnd, current.w, current.h);
++        }
+     }
+ 
+     if (windowed)
+@@ -141,19 +160,28 @@ void CRenderDevice::UpdateWindowProps()
+ 
+         SDL_SetWindowBordered(m_sdlWnd, drawBorders ? SDL_TRUE : SDL_FALSE);
+         SDL_SetWindowResizable(m_sdlWnd, !useDesktopFullscreen ? SDL_TRUE : SDL_FALSE);
+-        SDL_SetWindowFullscreen(m_sdlWnd, useDesktopFullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : SDL_DISABLE);
++        if (SDL_SetWindowFullscreen(m_sdlWnd, useDesktopFullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : SDL_DISABLE) != 0)
++            Msg("! SDL_SetWindowFullscreen: %s", SDL_GetError());
+     }
+     else if (b_is_Ready)
+     {
+         SDL_SetWindowResizable(m_sdlWnd, SDL_FALSE);
++#ifndef XR_PLATFORM_APPLE
+         SDL_SetWindowFullscreen(m_sdlWnd, SDL_WINDOW_FULLSCREEN);
++#endif
+ 
+-        SDL_DisplayMode mode;
++        SDL_DisplayMode mode{};
+         SDL_GetWindowDisplayMode(m_sdlWnd, &mode);
+         mode.w = psDeviceMode.Width;
+         mode.h = psDeviceMode.Height;
+         mode.refresh_rate = psDeviceMode.RefreshRate;
+-        SDL_SetWindowDisplayMode(m_sdlWnd, &mode);
++        if (SDL_SetWindowDisplayMode(m_sdlWnd, &mode) != 0)
++            Msg("! SDL_SetWindowDisplayMode: %s", SDL_GetError());
++#ifdef XR_PLATFORM_APPLE
++        // Select the mode before entering fullscreen, not after Cocoa changes the view.
++        if (SDL_SetWindowFullscreen(m_sdlWnd, SDL_WINDOW_FULLSCREEN) != 0)
++            Msg("! SDL_SetWindowFullscreen: %s", SDL_GetError());
++#endif
+     }
+ 
+     SDL_PumpEvents();
+@@ -161,8 +189,17 @@ void CRenderDevice::UpdateWindowProps()
+ 
+     ImGuiIO& io = ImGui::GetIO();
+ 
+-    io.DisplaySize = { static_cast<float>(psDeviceMode.Width), static_cast<float>(psDeviceMode.Height) };
+-    io.DisplayFramebufferScale = ImVec2{ float(dwWidth / m_rcWindowClient.w), float(dwHeight / m_rcWindowClient.h) };
++    io.DisplaySize = { float(m_rcWindowClient.w), float(m_rcWindowClient.h) };
++    io.DisplayFramebufferScale = ImVec2{
++        m_rcWindowClient.w > 0 ? float(dwWidth) / float(m_rcWindowClient.w) : 1.f,
++        m_rcWindowClient.h > 0 ? float(dwHeight) / float(m_rcWindowClient.h) : 1.f };
++#ifdef XR_PLATFORM_APPLE
++    const auto metrics = xray::WindowMetrics::Query(m_sdlWnd);
++    Msg("[CB_HIDPI] requested=%ux%u style=%u window=%dx%d drawable=%dx%d render=%ux%u scale=%.4fx%.4f flags=%x",
++        psDeviceMode.Width, psDeviceMode.Height, unsigned(psDeviceMode.WindowStyle),
++        metrics.width, metrics.height, metrics.pixelWidth, metrics.pixelHeight,
++        dwWidth, dwHeight, metrics.ScaleX(), metrics.ScaleY(), SDL_GetWindowFlags(m_sdlWnd));
++#endif
+ }
+ 
+ void CRenderDevice::UpdateWindowRects()
+@@ -174,7 +211,7 @@ void CRenderDevice::UpdateWindowRects()
+     SDL_GetWindowPosition(m_sdlWnd, &m_rcWindowBounds.x, &m_rcWindowBounds.y);
+     SDL_GetWindowSize(m_sdlWnd, &m_rcWindowBounds.w, &m_rcWindowBounds.h);
+ 
+-    int top, left, bottom, right;
++    int top = 0, left = 0, bottom = 0, right = 0;
+     SDL_GetWindowBordersSize(m_sdlWnd, &top, &left, &bottom, &right);
+     m_rcWindowBounds.x -= left;
+     m_rcWindowBounds.y -= top;
+@@ -233,8 +270,18 @@ void CRenderDevice::SelectResolution(const bool windowed)
+         }
+     }
+ 
++#ifndef XR_PLATFORM_APPLE
+     dwWidth = psDeviceMode.Width;
+     dwHeight = psDeviceMode.Height;
++#else
++    // Once created, the renderer owns dwWidth/dwHeight (drawable pixels).
++    // UpdateWindowProps is called again after Reset and must not overwrite them.
++    if (!b_is_Ready)
++    {
++        dwWidth = psDeviceMode.Width;
++        dwHeight = psDeviceMode.Height;
++    }
++#endif
+ }
+ 
+ SDL_Window* CRenderDevice::GetApplicationWindow()
+diff --git a/src/xrEngine/device.cpp b/src/xrEngine/device.cpp
+index 01a427c0d..0f8570ce5 100644
+--- a/src/xrEngine/device.cpp
++++ b/src/xrEngine/device.cpp
+@@ -1,4 +1,6 @@
+ #include "stdafx.h"
++#include "WindowMetrics.h"
++#include "MacWindowPolicy.h"
+ 
+ #include "Render.h"
+ 
+@@ -348,7 +350,8 @@ void CRenderDevice::ProcessEvent(const SDL_Event& event)
+         }
+ 
+         case SDL_WINDOWEVENT_DISPLAY_CHANGED:
+-            psDeviceMode.Monitor = event.window.data1;
++            if (window == m_sdlWnd)
++                psDeviceMode.Monitor = event.window.data1;
+             break;
+ 
+         case SDL_WINDOWEVENT_RESIZED:
+@@ -362,6 +365,20 @@ void CRenderDevice::ProcessEvent(const SDL_Event& event)
+             {
+                 UpdateWindowRects();
+ 
++#ifdef XR_PLATFORM_APPLE
++                // Fullscreen display mode and window points are different quantities.
++                if (psDeviceMode.WindowStyle == rsWindowed || psDeviceMode.WindowStyle == rsWindowedBorderless)
++                {
++                    psDeviceMode.Width = m_rcWindowClient.w;
++                    psDeviceMode.Height = m_rcWindowClient.h;
++                }
++                const auto metrics = xray::WindowMetrics::Query(m_sdlWnd);
++                const auto& io = ImGui::GetIO();
++                if (b_is_Ready && xray::MacWindowPolicy::Focused(SDL_GetWindowFlags(m_sdlWnd)) && metrics.HasDrawable() &&
++                    (dwWidth != u32(metrics.pixelWidth) || dwHeight != u32(metrics.pixelHeight) ||
++                        io.DisplaySize.x != float(metrics.width) || io.DisplaySize.y != float(metrics.height)))
++                    Reset(false, false); // Also refresh UI input mapping if only the point size changed.
++#else
+                 if (static_cast<int>(psDeviceMode.Width) == event.window.data1 &&
+                     static_cast<int>(psDeviceMode.Height) == event.window.data2)
+                     break; // we don't need to reset device if resolution wasn't really changed
+@@ -370,6 +387,7 @@ void CRenderDevice::ProcessEvent(const SDL_Event& event)
+                 psDeviceMode.Height = event.window.data2;
+ 
+                 Reset();
++#endif
+             }
+             if (viewport)
+                 viewport->PlatformRequestResize = true;
+@@ -472,6 +490,25 @@ void CRenderDevice::FrameMove()
+     }
+     ImGui::GetIO().DeltaTime = fTimeDeltaReal;
+ 
++#ifdef XR_PLATFORM_APPLE
++    // Moving between displays or a backing-scale change need not resize the window in points.
++    auto metrics = xray::WindowMetrics::Query(m_sdlWnd);
++    if (b_is_Ready && xray::MacWindowPolicy::Focused(SDL_GetWindowFlags(m_sdlWnd)) && metrics.HasDrawable() &&
++        (dwWidth != u32(metrics.pixelWidth) || dwHeight != u32(metrics.pixelHeight)))
++    {
++        Reset(false, false);
++        metrics = xray::WindowMetrics::Query(m_sdlWnd);
++    }
++    auto& monitors = ImGui::GetPlatformIO().Monitors;
++    const int monitor = SDL_GetWindowDisplayIndex(m_sdlWnd);
++    if (monitor >= 0 && monitor < monitors.Size && metrics.HasDrawable())
++        monitors[monitor].DpiScale = metrics.ScaleX();
++    ImGuiIO& io = ImGui::GetIO();
++    io.DisplaySize = { float(metrics.width), float(metrics.height) };
++    io.DisplayFramebufferScale = {
++        metrics.width > 0 ? float(dwWidth) / float(metrics.width) : 1.f,
++        metrics.height > 0 ? float(dwHeight) / float(metrics.height) : 1.f };
++#endif
+     m_imgui_render->Frame();
+     ImGui::NewFrame();
+ 
+@@ -551,6 +588,10 @@ void CRenderDevice::OnWindowActivate(SDL_Window* window, bool activated)
+ {
+     ZoneScoped;
+ 
++#ifdef XR_PLATFORM_APPLE
++    if (window == m_sdlWnd)
++        activated = xray::MacWindowPolicy::Focused(SDL_GetWindowFlags(window));
++#endif
+     if (editor().GetState() == editor::ide::visible_state::full)
+     {
+         if (window != m_sdlWnd)
+@@ -563,6 +604,10 @@ void CRenderDevice::OnWindowActivate(SDL_Window* window, bool activated)
+         return;
+     }
+ 
++#ifdef XR_PLATFORM_APPLE
++    Msg("[CB_FOCUS] active=%u flags=%x grabbed=%u", unsigned(activated),
++        SDL_GetWindowFlags(m_sdlWnd), unsigned(pInput->InputIsGrabbed()));
++#endif
+     if (!GEnv.isDedicatedServer && activated)
+         pInput->GrabInput(true);
+     else
+diff --git a/src/xrEngine/device.h b/src/xrEngine/device.h
+index 718d1a2d1..6c97dad39 100644
+--- a/src/xrEngine/device.h
++++ b/src/xrEngine/device.h
+@@ -193,7 +193,8 @@ public:
+     void Create();
+     void Destroy();
+ 
+-    void Reset(bool precache = true);
++    void Reset(bool precache = true, bool updateWindow = true);
++    bool IsWindowResizeInProgress() const;
+ 
+     void Run();
+     void Shutdown();
+diff --git a/src/xrEngine/x_ray.cpp b/src/xrEngine/x_ray.cpp
+index 20d2e576e..8294bb7de 100644
+--- a/src/xrEngine/x_ray.cpp
++++ b/src/xrEngine/x_ray.cpp
+@@ -6,6 +6,7 @@
+ // AlexMX - Alexander Maksimchuk
+ //-----------------------------------------------------------------------------
+ #include "stdafx.h"
++#include "MacWindowPolicy.h"
+ 
+ #include "x_ray.h"
+ 
+@@ -427,6 +428,10 @@ int CApplication::Run()
+         // Workaround for screen blinking when there's too much timeouts
+         if (canCallActivate)
+         {
++#ifdef XR_PLATFORM_APPLE
++            // SHOWN/RESTORED describe visibility, not keyboard focus. Ignore stale event ordering.
++            shouldActivate = xray::MacWindowPolicy::Focused(SDL_GetWindowFlags(Device.m_sdlWnd));
++#endif
+             Device.OnWindowActivate(Device.m_sdlWnd, shouldActivate);
+         }
+ 
+diff --git a/src/xrEngine/xr_input.cpp b/src/xrEngine/xr_input.cpp
+index b8caddd9a..9044d99b8 100644
+--- a/src/xrEngine/xr_input.cpp
++++ b/src/xrEngine/xr_input.cpp
+@@ -2,6 +2,7 @@
+ #pragma hdrstop
+ 
+ #include "xr_input.h"
++#include "MacWindowPolicy.h"
+ #include "IInputReceiver.h"
+ #include "GameFont.h"
+ #include "XR_IOConsole.h"
+@@ -250,8 +251,29 @@ void CInput::KeyUpdate()
+     ZoneScoped;
+ 
+     SDL_Event events[MAX_KEYBOARD_EVENTS];
+-    const auto count = SDL_PeepEvents(events, MAX_KEYBOARD_EVENTS,
++    auto count = SDL_PeepEvents(events, MAX_KEYBOARD_EVENTS,
+         SDL_GETEVENT, SDL_KEYDOWN, SDL_KEYMAPCHANGED);
++#ifdef XR_PLATFORM_APPLE
++    auto pressed = keyboardState;
++    int accepted = 0;
++    for (int i = 0; i < count; ++i)
++    {
++        const auto& event = events[i];
++        if (event.type == SDL_KEYDOWN || event.type == SDL_KEYUP)
++        {
++            const auto key = event.key.keysym.scancode;
++            if (event.type == SDL_KEYDOWN && event.key.repeat)
++                continue;
++            if (!xray::MacWindowPolicy::DispatchKey(event.key, pressed[key]))
++                continue;
++            pressed[key] = event.type == SDL_KEYDOWN;
++        }
++        if (event.type == SDL_TEXTINPUT && (SDL_GetModState() & KMOD_GUI))
++            continue;
++        events[accepted++] = event;
++    }
++    count = accepted;
++#endif
+ 
+     // Let iGetAsyncKeyState work correctly during this frame immediately
+     for (int i = 0; i < count; ++i)
+@@ -628,19 +650,29 @@ bool CInput::iSetMousePos(const Ivector2& p, bool global /*= false*/) const
+ 
+ void CInput::GrabInput(const bool grab)
+ {
++#ifdef XR_PLATFORM_APPLE
++    const bool effectiveGrab = grab && xray::MacWindowPolicy::Focused(SDL_GetWindowFlags(Device.m_sdlWnd));
++#else
++    const bool effectiveGrab = grab;
++#endif
+     // Self descriptive
+-    ShowCursor(!grab);
++    ShowCursor(!effectiveGrab);
+ 
+     // Clip cursor to the current window
+     // If SDL_HINT_GRAB_KEYBOARD is set then the keyboard will be grabbed too
+-    SDL_SetWindowGrab(Device.m_sdlWnd, grab ? SDL_TRUE : SDL_FALSE);
++#if defined(XR_PLATFORM_APPLE) && SDL_VERSION_ATLEAST(2, 0, 16)
++    SDL_SetWindowKeyboardGrab(Device.m_sdlWnd, SDL_FALSE); // Cmd+Tab belongs to macOS.
++    SDL_SetWindowMouseGrab(Device.m_sdlWnd, effectiveGrab ? SDL_TRUE : SDL_FALSE);
++#else
++    SDL_SetWindowGrab(Device.m_sdlWnd, effectiveGrab ? SDL_TRUE : SDL_FALSE);
++#endif
+ 
+     // Grab the mouse
+     if (exclusiveInput)
+-        SDL_SetRelativeMouseMode(grab ? SDL_TRUE : SDL_FALSE);
++        SDL_SetRelativeMouseMode(effectiveGrab ? SDL_TRUE : SDL_FALSE);
+ 
+     // We're done here.
+-    inputGrabbed = grab;
++    inputGrabbed = effectiveGrab;
+ }
+ 
+ bool CInput::InputIsGrabbed() const
+@@ -768,6 +800,21 @@ void CInput::OnFrame(void)
+     stats.FrameStart();
+     stats.FrameTime.Begin();
+ 
++#ifdef XR_PLATFORM_APPLE
++    const auto focusedWindow = SDL_GetKeyboardFocus();
++    const bool ownWindowFocused = focusedWindow &&
++        xray::MacWindowPolicy::Focused(SDL_GetWindowFlags(focusedWindow)) &&
++        (focusedWindow == Device.m_sdlWnd || ImGui::FindViewportByPlatformHandle(focusedWindow));
++    if (!ownWindowFocused)
++    {
++        // Do not replay queued input when the user returns from another application.
++        SDL_FlushEvents(SDL_KEYDOWN, SDL_KEYMAPCHANGED);
++        SDL_FlushEvents(SDL_MOUSEMOTION, SDL_MOUSEWHEEL);
++        keyboardState.reset(); mouseState.reset(); controllerState = {};
++        stats.FrameTime.End(); stats.FrameEnd();
++        return;
++    }
++#endif
+     if (Device.dwPrecacheFrame == 0 && !Device.IsAnselActive)
+     {
+         ControllerUpdate();
+diff --git a/src/xrGame/MainMenu.cpp b/src/xrGame/MainMenu.cpp
+index 220287563..8616521bc 100644
+--- a/src/xrGame/MainMenu.cpp
++++ b/src/xrGame/MainMenu.cpp
+@@ -709,12 +709,18 @@ void CMainMenu::CancelDownload()
+ void CMainMenu::SetNeedVidRestart() { m_Flags.set(flNeedVidRestart, TRUE); }
+ void CMainMenu::OnDeviceReset()
+ {
++    if (Device.IsWindowResizeInProgress())
++        return;
+     if (IsActive() && g_pGameLevel)
+         SetNeedVidRestart();
+ }
+ 
+ void CMainMenu::OnUIReset()
+ {
++    // CoC's MAIN_MENU_RELOADED handler opens Options unconditionally.
++    // Passive drawable changes must preserve the current dialog; UICore still rescales it.
++    if (Device.IsWindowResizeInProgress())
++        return;
+     // At this point, we may still be executing Lua script.
+     // It is not safe to recreate the menu here.
+     m_Flags.set(flNeedUIRestart, true);
+diff --git a/src/xrUICore/Cursor/UICursor.cpp b/src/xrUICore/Cursor/UICursor.cpp
+index 6c5cf5c86..710589e0c 100644
+--- a/src/xrUICore/Cursor/UICursor.cpp
++++ b/src/xrUICore/Cursor/UICursor.cpp
+@@ -25,15 +25,16 @@ void CUICursor::InitInternal()
+ 
+ void CUICursor::OnDeviceReset()
+ {
+-    correction.x = UI_BASE_WIDTH  / (float)Device.m_rcWindowClient.w;
+-    correction.y = UI_BASE_HEIGHT / (float)Device.m_rcWindowClient.h;
++    Device.UpdateWindowRects();
++    correction.x = UI_BASE_WIDTH  / float(std::max(1, Device.m_rcWindowClient.w));
++    correction.y = UI_BASE_HEIGHT / float(std::max(1, Device.m_rcWindowClient.h));
+ 
+     SDL_Rect display;
+-    if (0 == SDL_GetDisplayBounds(0, &display))
++    if (0 == SDL_GetDisplayBounds(SDL_GetWindowDisplayIndex(Device.m_sdlWnd), &display))
+     {
+-        const u32 screen_size_x = display.w - display.x;
+-        const u32 screen_size_y = display.h - display.y;
+-        m_bound_to_system_cursor = screen_size_y >= Device.dwHeight && screen_size_x >= Device.dwWidth;
++        // Compare screen points with screen points, not with Retina render pixels.
++        m_bound_to_system_cursor = display.h >= Device.m_rcWindowClient.h &&
++            display.w >= Device.m_rcWindowClient.w;
+     }
+     if (m_bound_to_system_cursor) // sanity
+         Device.UpdateWindowRects();
+diff --git a/src/xrEngine/WindowMetrics.h b/src/xrEngine/WindowMetrics.h
+new file mode 100644
+index 000000000..e4f7b0161
+--- /dev/null
++++ b/src/xrEngine/WindowMetrics.h
+@@ -0,0 +1,31 @@
++#pragma once
++
++#include <SDL_video.h>
++
++namespace xray
++{
++// SDL window/mouse coordinates are screen points; GL targets are drawable pixels.
++// Cocoa's backing size must be queried, not inferred from the panel resolution.
++struct WindowMetrics
++{
++    int width{}, height{}, pixelWidth{}, pixelHeight{};
++
++    static WindowMetrics Query(SDL_Window* window)
++    {
++        WindowMetrics result;
++        SDL_GetWindowSize(window, &result.width, &result.height);
++        if (SDL_GetWindowFlags(window) & SDL_WINDOW_OPENGL)
++            SDL_GL_GetDrawableSize(window, &result.pixelWidth, &result.pixelHeight);
++        else
++        {
++            result.pixelWidth = result.width;
++            result.pixelHeight = result.height;
++        }
++        return result;
++    }
++
++    bool HasDrawable() const { return width > 0 && height > 0 && pixelWidth > 0 && pixelHeight > 0; }
++    float ScaleX() const { return width > 0 && HasDrawable() ? float(pixelWidth) / float(width) : 1.f; }
++    float ScaleY() const { return height > 0 && HasDrawable() ? float(pixelHeight) / float(height) : 1.f; }
++};
++}
+diff --git a/src/xrEngine/MacWindowPolicy.h b/src/xrEngine/MacWindowPolicy.h
+new file mode 100644
+index 000000000..8fc7180b7
+--- /dev/null
++++ b/src/xrEngine/MacWindowPolicy.h
+@@ -0,0 +1,22 @@
++#pragma once
++#include <SDL_events.h>
++#include <SDL_video.h>
++namespace xray
++{
++struct MacWindowPolicy
++{
++    static bool Focused(Uint32 flags)
++    {
++        return (flags & SDL_WINDOW_INPUT_FOCUS) && !(flags & (SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED));
++    }
++    static bool DispatchKey(const SDL_KeyboardEvent& event, bool pressed)
++    {
++        const auto key = event.keysym.scancode;
++        if (key == SDL_SCANCODE_LGUI || key == SDL_SCANCODE_RGUI)
++            return false;
++        if (event.type == SDL_KEYUP)
++            return pressed; // Never deliver an orphan release for a suppressed shortcut.
++        return (event.keysym.mod & KMOD_GUI) == 0;
++    }
++};
++}

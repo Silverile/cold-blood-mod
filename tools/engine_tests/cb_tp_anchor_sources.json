@@ -1,0 +1,229 @@
+{
+  "source": "Read-only inspection of installed CoC archives, 2026-12-01; no in-game verification of anchor clearance. Runtime resolves current navigation vertices, not these raw coordinates.",
+  "archives": [
+    {
+      "file": "database/config/configs.db",
+      "sha256": "aa3b9a66b1607487b3f4b4c01453a1bd650ab0018d62b4c8b0484c1cb15daf88"
+    },
+    {
+      "file": "database/config/scripts.db",
+      "sha256": "ef7db90e3363022867c83f1171a65df5e484ab05017a3d0e7639b601b86bc1a8"
+    },
+    {
+      "file": "database/config/spawns.db",
+      "sha256": "177977a931e6e3b9915d1d4445708beb3e24c8001f3e7746b4d87ad226301323"
+    }
+  ],
+  "anchors": [
+    {
+      "alias": "cordon",
+      "expected_level": "l01_escape",
+      "kind": "smart",
+      "anchor": "esc_smart_terrain_2_12",
+      "config": "configs\\scripts\\escape\\smart\\esc_smart_terrain_2_12.ltx",
+      "spawn_name_offset": 258236,
+      "raw_position": [
+        -193.94796752929688,
+        -20.09157943725586,
+        -146.81629943847656
+      ]
+    },
+    {
+      "alias": "agroprom",
+      "expected_level": "l03_agroprom",
+      "kind": "smart",
+      "anchor": "agr_smart_terrain_1_6",
+      "config": "configs\\scripts\\agroprom\\smart\\agr_smart_terrain_1_6.ltx",
+      "spawn_name_offset": 647082,
+      "raw_position": [
+        -162.49154663085938,
+        -0.20022599399089813,
+        -187.88336181640625
+      ]
+    },
+    {
+      "alias": "agroprom_loners",
+      "expected_level": "l03_agroprom",
+      "kind": "smart",
+      "anchor": "agr_smart_terrain_4_4",
+      "config": "configs\\scripts\\agroprom\\smart\\agr_smart_terrain_4_4.ltx",
+      "spawn_name_offset": 646562,
+      "raw_position": [
+        -1.3902100324630737,
+        7.5,
+        15.261841773986816
+      ]
+    },
+    {
+      "alias": "agroprom_u",
+      "expected_level": "l03u_agr_underground",
+      "kind": "smart",
+      "anchor": "agr_u_bandits",
+      "config": "configs\\scripts\\agroprom_underground\\smart\\agr_u_bandits.ltx",
+      "spawn_name_offset": 2574849,
+      "raw_position": [
+        62.30803680419922,
+        1.6274000406265259,
+        158.22592163085938
+      ]
+    },
+    {
+      "alias": "darkvalley",
+      "expected_level": "l04_darkvalley",
+      "kind": "smart",
+      "anchor": "val_smart_terrain_7_3",
+      "config": "configs\\scripts\\darkvalley\\smart\\val_smart_terrain_7_3.ltx",
+      "spawn_name_offset": 865027,
+      "raw_position": [
+        0.7087399959564209,
+        0.09350799769163132,
+        35.668033599853516
+      ]
+    },
+    {
+      "alias": "bar",
+      "expected_level": "l05_bar",
+      "kind": "path",
+      "anchor": "bar_visitors_guard_door_walk",
+      "point": 0,
+      "raw_position": [
+        126.87349700927734,
+        -4.814527988433838,
+        23.792987823486328
+      ],
+      "level_vertex": 35573,
+      "game_vertex": 1741
+    },
+    {
+      "alias": "bar_camp",
+      "expected_level": "l05_bar",
+      "kind": "smart",
+      "anchor": "bar_visitors",
+      "config": "configs\\scripts\\bar\\smart\\bar_visitors.ltx",
+      "spawn_name_offset": 951088,
+      "raw_position": [
+        145.45864868164062,
+        -2.099999983329326e-05,
+        59.26853561401367
+      ]
+    },
+    {
+      "alias": "wild",
+      "expected_level": "l06_rostok",
+      "kind": "smart",
+      "anchor": "ros_smart_stalker1",
+      "config": "configs\\scripts\\rostok\\smart\\ros_smart_stalker1.ltx",
+      "spawn_name_offset": 1118752,
+      "raw_position": [
+        -29.795089721679688,
+        0.0703980028629303,
+        148.58914184570312
+      ]
+    },
+    {
+      "alias": "military",
+      "expected_level": "l07_military",
+      "kind": "smart",
+      "anchor": "mil_smart_terrain_7_7",
+      "config": "configs\\scripts\\military\\smart\\mil_smart_terrain_7_7.ltx",
+      "spawn_name_offset": 1330765,
+      "raw_position": [
+        -35.423622131347656,
+        -6.722117900848389,
+        -23.36313819885254
+      ]
+    },
+    {
+      "alias": "redforest",
+      "expected_level": "l10_red_forest",
+      "kind": "smart",
+      "anchor": "red_smart_terrain_4_2",
+      "config": "configs\\scripts\\red_forest\\smart\\red_smart_terrain_4_2.ltx",
+      "spawn_name_offset": 1926926,
+      "raw_position": [
+        4.418024063110352,
+        -0.021421000361442566,
+        -42.951133728027344
+      ]
+    },
+    {
+      "alias": "redforest_bridge",
+      "expected_level": "l10_red_forest",
+      "kind": "smart",
+      "anchor": "red_smart_terrain_bridge",
+      "config": "configs\\scripts\\red_forest\\smart\\red_smart_terrain_bridge.ltx",
+      "spawn_name_offset": 1926137,
+      "raw_position": [
+        -116.86814880371094,
+        0.2757990062236786,
+        -270.3547058105469
+      ]
+    },
+    {
+      "alias": "radar",
+      "expected_level": "l10_radar",
+      "kind": "smart",
+      "anchor": "rad_antenna_patrol",
+      "config": "configs\\scripts\\radar\\smart\\rad_antenna_patrol.ltx",
+      "spawn_name_offset": 1704322,
+      "raw_position": [
+        59.72193908691406,
+        -5.857110977172852,
+        -16.514448165893555
+      ]
+    },
+    {
+      "alias": "pripyat_soc",
+      "expected_level": "l11_pripyat",
+      "kind": "path",
+      "anchor": "pri_stadium_help_guard_1_walk",
+      "point": 0,
+      "raw_position": [
+        30.40379524230957,
+        1.306581974029541,
+        358.5030212402344
+      ],
+      "level_vertex": 140229,
+      "game_vertex": 3050
+    },
+    {
+      "alias": "pripyat_soc_camp",
+      "expected_level": "l11_pripyat",
+      "kind": "smart",
+      "anchor": "pri_smart_neutral_stalker1",
+      "config": "configs\\scripts\\pripyat\\smart\\pri_smart_neutral_stalker1.ltx",
+      "spawn_name_offset": 2138831,
+      "raw_position": [
+        13.98476505279541,
+        -2.451482057571411,
+        -230.17391967773438
+      ]
+    },
+    {
+      "alias": "pripyat_cop",
+      "expected_level": "pripyat",
+      "kind": "smart",
+      "anchor": "pri_a16",
+      "config": "configs\\scripts\\pripyat\\smart\\pri_a16.ltx",
+      "spawn_name_offset": 4199134,
+      "raw_position": [
+        154.75302124023438,
+        -0.0955979973077774,
+        -185.39170837402344
+      ]
+    },
+    {
+      "alias": "jupiter",
+      "expected_level": "jupiter",
+      "kind": "smart",
+      "anchor": "jup_a6",
+      "config": "configs\\scripts\\jupiter\\smart\\jup_a6.ltx",
+      "spawn_name_offset": 3697600,
+      "raw_position": [
+        -51.00592041015625,
+        3.488476037979126,
+        199.25091552734375
+      ]
+    }
+  ]
+}

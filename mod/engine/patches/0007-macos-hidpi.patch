@@ -1,0 +1,380 @@
+diff --git a/src/Layers/xrRender/dxImGuiRender.cpp b/src/Layers/xrRender/dxImGuiRender.cpp
+index 66af84442..e4fa38d12 100644
+--- a/src/Layers/xrRender/dxImGuiRender.cpp
++++ b/src/Layers/xrRender/dxImGuiRender.cpp
+@@ -17,7 +17,8 @@ void dxImGuiRender::Copy(IImGuiRender& _in)
+ 
+ void dxImGuiRender::SetState(ImDrawData* data)
+ {
+-    RCache.SetViewport({ 0.f, 0.f, data->DisplaySize.x, data->DisplaySize.y, 0.f, 1.f });
++    RCache.SetViewport({ 0.f, 0.f, data->DisplaySize.x * data->FramebufferScale.x,
++        data->DisplaySize.y * data->FramebufferScale.y, 0.f, 1.f });
+ 
+     // Setup shader and vertex buffers
+     /*unsigned int stride = sizeof(ImDrawVert);
+diff --git a/src/Layers/xrRenderGL/glHW.cpp b/src/Layers/xrRenderGL/glHW.cpp
+index 4b52ce874..3775bb13f 100644
+--- a/src/Layers/xrRenderGL/glHW.cpp
++++ b/src/Layers/xrRenderGL/glHW.cpp
+@@ -6,6 +6,7 @@
+ 
+ #include "glHW.h"
+ #include "xrEngine/XR_IOConsole.h"
++#include "xrEngine/WindowMetrics.h"
+ 
+ namespace xray::render::RENDER_NAMESPACE
+ {
+@@ -305,11 +306,20 @@ void CHW::Present()
+ #if 0 // kept for historical reasons
+     RImplementation.Target->phase_flip();
+ #else
++#ifdef XR_PLATFORM_APPLE
++    const auto metrics = xray::WindowMetrics::Query(m_window);
++    if (!metrics.HasDrawable())
++        return; // A minimized/transitioning Cocoa view may have a zero-sized drawable.
++#endif
+     glBindFramebuffer(GL_READ_FRAMEBUFFER, pFB);
+     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+     glBlitFramebuffer(
+         0, 0, Device.dwWidth, Device.dwHeight,
++#ifdef XR_PLATFORM_APPLE
++        0, 0, metrics.pixelWidth, metrics.pixelHeight,
++#else
+         0, 0, Device.dwWidth, Device.dwHeight,
++#endif
+         GL_COLOR_BUFFER_BIT, GL_NEAREST);
+ #endif
+ 
+@@ -327,6 +337,11 @@ DeviceState CHW::GetDeviceState() const
+ 
+ std::pair<u32, u32> CHW::GetSurfaceSize()
+ {
++#ifdef XR_PLATFORM_APPLE
++    const auto metrics = xray::WindowMetrics::Query(Device.m_sdlWnd);
++    if (metrics.HasDrawable())
++        return { u32(metrics.pixelWidth), u32(metrics.pixelHeight) };
++#endif
+     return
+     {
+         psDeviceMode.Width,
+diff --git a/src/xrEngine/Device_Initialize.cpp b/src/xrEngine/Device_Initialize.cpp
+index 864a67297..a025f21fe 100644
+--- a/src/xrEngine/Device_Initialize.cpp
++++ b/src/xrEngine/Device_Initialize.cpp
+@@ -49,6 +49,9 @@ void CRenderDevice::Initialize()
+             SDL_WINDOW_RESIZABLE;
+ 
+         GEnv.Render->ObtainRequiredWindowFlags(flags);
++#ifdef XR_PLATFORM_APPLE
++        flags |= SDL_WINDOW_ALLOW_HIGHDPI;
++#endif
+ 
+         int icon = IDI_ICON_COP;
+         pcstr title = "S.T.A.L.K.E.R.: Call of Pripyat";
+diff --git a/src/xrEngine/Device_imgui.cpp b/src/xrEngine/Device_imgui.cpp
+index d4ad7842c..644fb727e 100644
+--- a/src/xrEngine/Device_imgui.cpp
++++ b/src/xrEngine/Device_imgui.cpp
+@@ -99,7 +99,9 @@ void CRenderDevice::InitializeImGui()
+         Uint32 sdl_flags{};
+         GEnv.Render->ObtainRequiredWindowFlags(sdl_flags);
+ 
+-        //sdl_flags |= SDL_GetWindowFlags(bd->Window) & SDL_WINDOW_ALLOW_HIGHDPI; // XXX: high DPI
++        #ifdef XR_PLATFORM_APPLE
++        sdl_flags |= SDL_WINDOW_ALLOW_HIGHDPI;
++#endif
+         sdl_flags |= SDL_WINDOW_HIDDEN;
+         sdl_flags |= (viewport->Flags & ImGuiViewportFlags_NoDecoration) ? SDL_WINDOW_BORDERLESS : 0;
+         sdl_flags |= (viewport->Flags & ImGuiViewportFlags_NoDecoration) ? 0 : SDL_WINDOW_RESIZABLE;
+diff --git a/src/xrEngine/Device_mode.cpp b/src/xrEngine/Device_mode.cpp
+index 7ef06408f..8dba2d7eb 100644
+--- a/src/xrEngine/Device_mode.cpp
++++ b/src/xrEngine/Device_mode.cpp
+@@ -2,6 +2,7 @@
+ 
+ #include "xrCore/xr_token.h"
+ #include "xr_input.h"
++#include "WindowMetrics.h"
+ 
+ xr_vector<xr_token> vid_monitor_token;
+ xr_map<u32, xr_vector<xr_token>> vid_mode_token;
+@@ -20,6 +21,9 @@ void FillResolutionsForMonitor(const int monitorID)
+         string256 buf;
+         xr_sprintf(buf, sizeof(buf), "%ux%u (%dHz)", mode.w, mode.h, mode.refresh_rate);
+         vid_mode_token[monitorID].emplace_back(xr_strdup(buf), i);
++#ifdef XR_PLATFORM_APPLE
++        Msg("[CB_HIDPI] vid_mode display=%d index=%d %s", monitorID, i, buf);
++#endif
+     }
+ 
+     vid_mode_token[monitorID].emplace_back(nullptr, -1);
+@@ -42,11 +46,15 @@ void FillImGuiMonitorData(const int monitorID)
+     monitor.WorkPos = ImVec2((float)r.x, (float)r.y);
+     monitor.WorkSize = ImVec2((float)r.w, (float)r.h);
+ 
+-    // FIXME-VIEWPORT: On MacOS SDL reports actual monitor DPI scale, ignoring OS configuration. We may want to set
+-    //  DpiScale to cocoa_window.backingScaleFactor here.
++#ifndef XR_PLATFORM_APPLE
+     float dpi = 0.0f;
+     if (!SDL_GetDisplayDPI(monitorID, &dpi, nullptr, nullptr))
+         monitor.DpiScale = dpi / 96.0f;
++#else
++    // Physical panel DPI is not Cocoa's configured backing scale.
++    // The active monitor is updated from its real drawable before ImGui::NewFrame.
++    monitor.DpiScale = 1.f;
++#endif
+ 
+     monitor.PlatformHandle = (void*)(intptr_t)monitorID;
+     platform_io.Monitors.push_back(monitor);
+@@ -124,14 +132,25 @@ void CRenderDevice::UpdateWindowProps()
+         SDL_SetWindowPosition(m_sdlWnd, rect.x, rect.y);
+     }
+ 
+-    if (psDeviceMode.WindowStyle != rsFullscreenBorderless)
+-        SDL_SetWindowSize(m_sdlWnd, psDeviceMode.Width, psDeviceMode.Height);
+-    else
++    // Do not resize an active Cocoa fullscreen window back to the requested point size.
++    bool resizeWindow = true;
++#ifdef XR_PLATFORM_APPLE
++    if (psDeviceMode.WindowStyle == rsWindowed || psDeviceMode.WindowStyle == rsWindowedBorderless)
++        SDL_SetWindowFullscreen(m_sdlWnd, SDL_DISABLE);
++    const bool alreadyFullscreen = (SDL_GetWindowFlags(m_sdlWnd) & SDL_WINDOW_FULLSCREEN) != 0;
++    resizeWindow = !alreadyFullscreen || (psDeviceMode.WindowStyle != rsFullscreen &&
++        psDeviceMode.WindowStyle != rsFullscreenBorderless);
++#endif
++    if (resizeWindow)
+     {
+-        SDL_DisplayMode current;
+-        SDL_GetCurrentDisplayMode(psDeviceMode.Monitor, &current);
+-
+-        SDL_SetWindowSize(m_sdlWnd, current.w, current.h);
++        if (psDeviceMode.WindowStyle != rsFullscreenBorderless)
++            SDL_SetWindowSize(m_sdlWnd, psDeviceMode.Width, psDeviceMode.Height);
++        else
++        {
++            SDL_DisplayMode current;
++            SDL_GetCurrentDisplayMode(psDeviceMode.Monitor, &current);
++            SDL_SetWindowSize(m_sdlWnd, current.w, current.h);
++        }
+     }
+ 
+     if (windowed)
+@@ -141,19 +160,28 @@ void CRenderDevice::UpdateWindowProps()
+ 
+         SDL_SetWindowBordered(m_sdlWnd, drawBorders ? SDL_TRUE : SDL_FALSE);
+         SDL_SetWindowResizable(m_sdlWnd, !useDesktopFullscreen ? SDL_TRUE : SDL_FALSE);
+-        SDL_SetWindowFullscreen(m_sdlWnd, useDesktopFullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : SDL_DISABLE);
++        if (SDL_SetWindowFullscreen(m_sdlWnd, useDesktopFullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : SDL_DISABLE) != 0)
++            Msg("! SDL_SetWindowFullscreen: %s", SDL_GetError());
+     }
+     else if (b_is_Ready)
+     {
+         SDL_SetWindowResizable(m_sdlWnd, SDL_FALSE);
++#ifndef XR_PLATFORM_APPLE
+         SDL_SetWindowFullscreen(m_sdlWnd, SDL_WINDOW_FULLSCREEN);
++#endif
+ 
+-        SDL_DisplayMode mode;
++        SDL_DisplayMode mode{};
+         SDL_GetWindowDisplayMode(m_sdlWnd, &mode);
+         mode.w = psDeviceMode.Width;
+         mode.h = psDeviceMode.Height;
+         mode.refresh_rate = psDeviceMode.RefreshRate;
+-        SDL_SetWindowDisplayMode(m_sdlWnd, &mode);
++        if (SDL_SetWindowDisplayMode(m_sdlWnd, &mode) != 0)
++            Msg("! SDL_SetWindowDisplayMode: %s", SDL_GetError());
++#ifdef XR_PLATFORM_APPLE
++        // Select the mode before entering fullscreen, not after Cocoa changes the view.
++        if (SDL_SetWindowFullscreen(m_sdlWnd, SDL_WINDOW_FULLSCREEN) != 0)
++            Msg("! SDL_SetWindowFullscreen: %s", SDL_GetError());
++#endif
+     }
+ 
+     SDL_PumpEvents();
+@@ -161,8 +189,17 @@ void CRenderDevice::UpdateWindowProps()
+ 
+     ImGuiIO& io = ImGui::GetIO();
+ 
+-    io.DisplaySize = { static_cast<float>(psDeviceMode.Width), static_cast<float>(psDeviceMode.Height) };
+-    io.DisplayFramebufferScale = ImVec2{ float(dwWidth / m_rcWindowClient.w), float(dwHeight / m_rcWindowClient.h) };
++    io.DisplaySize = { float(m_rcWindowClient.w), float(m_rcWindowClient.h) };
++    io.DisplayFramebufferScale = ImVec2{
++        m_rcWindowClient.w > 0 ? float(dwWidth) / float(m_rcWindowClient.w) : 1.f,
++        m_rcWindowClient.h > 0 ? float(dwHeight) / float(m_rcWindowClient.h) : 1.f };
++#ifdef XR_PLATFORM_APPLE
++    const auto metrics = xray::WindowMetrics::Query(m_sdlWnd);
++    Msg("[CB_HIDPI] requested=%ux%u style=%u window=%dx%d drawable=%dx%d render=%ux%u scale=%.4fx%.4f flags=%x",
++        psDeviceMode.Width, psDeviceMode.Height, unsigned(psDeviceMode.WindowStyle),
++        metrics.width, metrics.height, metrics.pixelWidth, metrics.pixelHeight,
++        dwWidth, dwHeight, metrics.ScaleX(), metrics.ScaleY(), SDL_GetWindowFlags(m_sdlWnd));
++#endif
+ }
+ 
+ void CRenderDevice::UpdateWindowRects()
+@@ -174,7 +211,7 @@ void CRenderDevice::UpdateWindowRects()
+     SDL_GetWindowPosition(m_sdlWnd, &m_rcWindowBounds.x, &m_rcWindowBounds.y);
+     SDL_GetWindowSize(m_sdlWnd, &m_rcWindowBounds.w, &m_rcWindowBounds.h);
+ 
+-    int top, left, bottom, right;
++    int top = 0, left = 0, bottom = 0, right = 0;
+     SDL_GetWindowBordersSize(m_sdlWnd, &top, &left, &bottom, &right);
+     m_rcWindowBounds.x -= left;
+     m_rcWindowBounds.y -= top;
+@@ -233,8 +270,18 @@ void CRenderDevice::SelectResolution(const bool windowed)
+         }
+     }
+ 
++#ifndef XR_PLATFORM_APPLE
+     dwWidth = psDeviceMode.Width;
+     dwHeight = psDeviceMode.Height;
++#else
++    // Once created, the renderer owns dwWidth/dwHeight (drawable pixels).
++    // UpdateWindowProps is called again after Reset and must not overwrite them.
++    if (!b_is_Ready)
++    {
++        dwWidth = psDeviceMode.Width;
++        dwHeight = psDeviceMode.Height;
++    }
++#endif
+ }
+ 
+ SDL_Window* CRenderDevice::GetApplicationWindow()
+diff --git a/src/xrEngine/device.cpp b/src/xrEngine/device.cpp
+index 01a427c0d..29541ed8c 100644
+--- a/src/xrEngine/device.cpp
++++ b/src/xrEngine/device.cpp
+@@ -1,4 +1,5 @@
+ #include "stdafx.h"
++#include "WindowMetrics.h"
+ 
+ #include "Render.h"
+ 
+@@ -348,7 +349,8 @@ void CRenderDevice::ProcessEvent(const SDL_Event& event)
+         }
+ 
+         case SDL_WINDOWEVENT_DISPLAY_CHANGED:
+-            psDeviceMode.Monitor = event.window.data1;
++            if (window == m_sdlWnd)
++                psDeviceMode.Monitor = event.window.data1;
+             break;
+ 
+         case SDL_WINDOWEVENT_RESIZED:
+@@ -362,6 +364,20 @@ void CRenderDevice::ProcessEvent(const SDL_Event& event)
+             {
+                 UpdateWindowRects();
+ 
++#ifdef XR_PLATFORM_APPLE
++                // Fullscreen display mode and window points are different quantities.
++                if (psDeviceMode.WindowStyle == rsWindowed || psDeviceMode.WindowStyle == rsWindowedBorderless)
++                {
++                    psDeviceMode.Width = m_rcWindowClient.w;
++                    psDeviceMode.Height = m_rcWindowClient.h;
++                }
++                const auto metrics = xray::WindowMetrics::Query(m_sdlWnd);
++                const auto& io = ImGui::GetIO();
++                if (b_is_Ready && metrics.HasDrawable() &&
++                    (dwWidth != u32(metrics.pixelWidth) || dwHeight != u32(metrics.pixelHeight) ||
++                        io.DisplaySize.x != float(metrics.width) || io.DisplaySize.y != float(metrics.height)))
++                    Reset(false); // Also refresh UI input mapping if only the point size changed.
++#else
+                 if (static_cast<int>(psDeviceMode.Width) == event.window.data1 &&
+                     static_cast<int>(psDeviceMode.Height) == event.window.data2)
+                     break; // we don't need to reset device if resolution wasn't really changed
+@@ -370,6 +386,7 @@ void CRenderDevice::ProcessEvent(const SDL_Event& event)
+                 psDeviceMode.Height = event.window.data2;
+ 
+                 Reset();
++#endif
+             }
+             if (viewport)
+                 viewport->PlatformRequestResize = true;
+@@ -472,6 +489,25 @@ void CRenderDevice::FrameMove()
+     }
+     ImGui::GetIO().DeltaTime = fTimeDeltaReal;
+ 
++#ifdef XR_PLATFORM_APPLE
++    // Moving between displays or a backing-scale change need not resize the window in points.
++    auto metrics = xray::WindowMetrics::Query(m_sdlWnd);
++    if (b_is_Ready && metrics.HasDrawable() &&
++        (dwWidth != u32(metrics.pixelWidth) || dwHeight != u32(metrics.pixelHeight)))
++    {
++        Reset(false);
++        metrics = xray::WindowMetrics::Query(m_sdlWnd);
++    }
++    auto& monitors = ImGui::GetPlatformIO().Monitors;
++    const int monitor = SDL_GetWindowDisplayIndex(m_sdlWnd);
++    if (monitor >= 0 && monitor < monitors.Size && metrics.HasDrawable())
++        monitors[monitor].DpiScale = metrics.ScaleX();
++    ImGuiIO& io = ImGui::GetIO();
++    io.DisplaySize = { float(metrics.width), float(metrics.height) };
++    io.DisplayFramebufferScale = {
++        metrics.width > 0 ? float(dwWidth) / float(metrics.width) : 1.f,
++        metrics.height > 0 ? float(dwHeight) / float(metrics.height) : 1.f };
++#endif
+     m_imgui_render->Frame();
+     ImGui::NewFrame();
+ 
+diff --git a/src/xrUICore/Cursor/UICursor.cpp b/src/xrUICore/Cursor/UICursor.cpp
+index 6c5cf5c86..710589e0c 100644
+--- a/src/xrUICore/Cursor/UICursor.cpp
++++ b/src/xrUICore/Cursor/UICursor.cpp
+@@ -25,15 +25,16 @@ void CUICursor::InitInternal()
+ 
+ void CUICursor::OnDeviceReset()
+ {
+-    correction.x = UI_BASE_WIDTH  / (float)Device.m_rcWindowClient.w;
+-    correction.y = UI_BASE_HEIGHT / (float)Device.m_rcWindowClient.h;
++    Device.UpdateWindowRects();
++    correction.x = UI_BASE_WIDTH  / float(std::max(1, Device.m_rcWindowClient.w));
++    correction.y = UI_BASE_HEIGHT / float(std::max(1, Device.m_rcWindowClient.h));
+ 
+     SDL_Rect display;
+-    if (0 == SDL_GetDisplayBounds(0, &display))
++    if (0 == SDL_GetDisplayBounds(SDL_GetWindowDisplayIndex(Device.m_sdlWnd), &display))
+     {
+-        const u32 screen_size_x = display.w - display.x;
+-        const u32 screen_size_y = display.h - display.y;
+-        m_bound_to_system_cursor = screen_size_y >= Device.dwHeight && screen_size_x >= Device.dwWidth;
++        // Compare screen points with screen points, not with Retina render pixels.
++        m_bound_to_system_cursor = display.h >= Device.m_rcWindowClient.h &&
++            display.w >= Device.m_rcWindowClient.w;
+     }
+     if (m_bound_to_system_cursor) // sanity
+         Device.UpdateWindowRects();
+diff --git a/src/xrEngine/WindowMetrics.h b/src/xrEngine/WindowMetrics.h
+new file mode 100644
+index 000000000..e4f7b0161
+--- /dev/null
++++ b/src/xrEngine/WindowMetrics.h
+@@ -0,0 +1,31 @@
++#pragma once
++
++#include <SDL_video.h>
++
++namespace xray
++{
++// SDL window/mouse coordinates are screen points; GL targets are drawable pixels.
++// Cocoa's backing size must be queried, not inferred from the panel resolution.
++struct WindowMetrics
++{
++    int width{}, height{}, pixelWidth{}, pixelHeight{};
++
++    static WindowMetrics Query(SDL_Window* window)
++    {
++        WindowMetrics result;
++        SDL_GetWindowSize(window, &result.width, &result.height);
++        if (SDL_GetWindowFlags(window) & SDL_WINDOW_OPENGL)
++            SDL_GL_GetDrawableSize(window, &result.pixelWidth, &result.pixelHeight);
++        else
++        {
++            result.pixelWidth = result.width;
++            result.pixelHeight = result.height;
++        }
++        return result;
++    }
++
++    bool HasDrawable() const { return width > 0 && height > 0 && pixelWidth > 0 && pixelHeight > 0; }
++    float ScaleX() const { return width > 0 && HasDrawable() ? float(pixelWidth) / float(width) : 1.f; }
++    float ScaleY() const { return height > 0 && HasDrawable() ? float(pixelHeight) / float(height) : 1.f; }
++};
++}

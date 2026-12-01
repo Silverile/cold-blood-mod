@@ -1,0 +1,166 @@
+diff --git a/src/xrGame/alife_graph_registry.cpp b/src/xrGame/alife_graph_registry.cpp
+index 134b2fb8b..a0610850c 100644
+--- a/src/xrGame/alife_graph_registry.cpp
++++ b/src/xrGame/alife_graph_registry.cpp
+@@ -32,7 +32,7 @@ void CALifeGraphRegistry::on_load()
+     }
+ }
+ 
+-void CALifeGraphRegistry::update(CSE_ALifeDynamicObject* object)
++void CALifeGraphRegistry::update(CSE_ALifeDynamicObject* object, bool allow_same_object)
+ {
+     if (!object->m_bDirectControl)
+         return;
+@@ -54,7 +54,7 @@ void CALifeGraphRegistry::update(CSE_ALifeDynamicObject* object)
+ 
+     CSE_ALifeInventoryItem* item = smart_cast<CSE_ALifeInventoryItem*>(object);
+     if (!item || !item->attached())
+-        add(object, object->m_tGraphID);
++        add(object, object->m_tGraphID, true, allow_same_object);
+ }
+ 
+ void CALifeGraphRegistry::setup_current_level()
+@@ -155,8 +155,23 @@ void CALifeGraphRegistry::detach(CSE_Abstract& object, CSE_ALifeInventoryItem* i
+     }
+ }
+ 
+-void CALifeGraphRegistry::add(CSE_ALifeDynamicObject* object, GameGraph::_GRAPH_ID game_vertex_id, bool update)
++void CALifeGraphRegistry::add(CSE_ALifeDynamicObject* object, GameGraph::_GRAPH_ID game_vertex_id, bool update, bool allow_same_object)
+ {
++    if (strstr(Core.Params, "-alife_registry_diag") && ai().game_graph().valid_vertex_id(game_vertex_id))
++    {
++        const bool at_vertex = m_objects[game_vertex_id].objects().objects().count(object->ID) != 0;
++        const bool at_level = m_level && level().objects().count(object->ID) != 0;
++        if ((!object->m_bOnline && object->used_ai_locations() && at_vertex) ||
++            (update && m_level && at_level &&
++                ai().game_graph().vertex(game_vertex_id)->level_id() == level().level_id()))
++        {
++            const auto* monster = smart_cast<CSE_ALifeMonsterAbstract*>(object);
++            Msg("[CB_ALIFE] duplicate add id=%u old_vertex=%u target=%u online=%u direct=%u group=%u vertex_entry=%u level_entry=%u",
++                u32(object->ID), u32(object->m_tGraphID), u32(game_vertex_id), u32(object->m_bOnline),
++                u32(object->m_bDirectControl), monster ? u32(monster->m_group_id) : 0xffffu,
++                u32(at_vertex), u32(at_level));
++        }
++    }
+ #ifdef DEBUG
+     if (psAI_Flags.test(aiALife))
+     {
+@@ -166,7 +181,19 @@ void CALifeGraphRegistry::add(CSE_ALifeDynamicObject* object, GameGraph::_GRAPH_
+     if (!object->m_bOnline && object->used_ai_locations() /**&& object->interactive()**/)
+     {
+         VERIFY(ai().game_graph().valid_vertex_id(game_vertex_id));
+-        m_objects[game_vertex_id].objects().add(object->ID, object);
++        auto& registry = m_objects[game_vertex_id].objects();
++        const auto existing = registry.objects().find(object->ID);
++        if (allow_same_object && existing != registry.objects().end() && existing->second == object)
++        {
++            Msg("[CB_ALIFE] same-object add skipped registry=vertex id=%u name=%s vertex=%u online=%u direct=%u",
++                u32(object->ID), object->name_replace(), u32(game_vertex_id),
++                u32(object->m_bOnline), u32(object->m_bDirectControl));
++        }
++        else
++        {
++            // Keep the strict add for a different object with the same ID.
++            registry.add(object->ID, object);
++        }
+         object->m_tGraphID = game_vertex_id;
+     }
+     else if (!m_level && update)
+@@ -176,11 +203,34 @@ void CALifeGraphRegistry::add(CSE_ALifeDynamicObject* object, GameGraph::_GRAPH_
+     }
+ 
+     if (update && m_level && ai().game_graph().valid_vertex_id(game_vertex_id))
+-        level().add(object);
++    {
++        const auto existing = level().objects().find(object->ID);
++        if (allow_same_object && existing != level().objects().end() && existing->second == object &&
++            ai().game_graph().vertex(object->m_tGraphID)->level_id() == level().level_id())
++        {
++            Msg("[CB_ALIFE] same-object add skipped registry=level id=%u name=%s vertex=%u online=%u direct=%u",
++                u32(object->ID), object->name_replace(), u32(game_vertex_id),
++                u32(object->m_bOnline), u32(object->m_bDirectControl));
++        }
++        else
++            level().add(object);
++    }
+ }
+ 
+ void CALifeGraphRegistry::remove(CSE_ALifeDynamicObject* object, GameGraph::_GRAPH_ID game_vertex_id, bool update)
+ {
++    if (strstr(Core.Params, "-alife_registry_diag") && ai().game_graph().valid_vertex_id(game_vertex_id))
++    {
++        const bool at_vertex = m_objects[game_vertex_id].objects().objects().count(object->ID) != 0;
++        const bool at_level = m_level && level().objects().count(object->ID) != 0;
++        if ((object->used_ai_locations() && !at_vertex) || (update && m_level && !at_level))
++        {
++            const auto* monster = smart_cast<CSE_ALifeMonsterAbstract*>(object);
++            Msg("[CB_ALIFE] missing remove id=%u vertex=%u online=%u direct=%u group=%u vertex_entry=%u level_entry=%u",
++                u32(object->ID), u32(game_vertex_id), u32(object->m_bOnline), u32(object->m_bDirectControl),
++                monster ? u32(monster->m_group_id) : 0xffffu, u32(at_vertex), u32(at_level));
++        }
++    }
+     if (object->used_ai_locations() /**&& object->interactive()**/)
+     {
+ #ifdef DEBUG
+@@ -190,8 +240,8 @@ void CALifeGraphRegistry::remove(CSE_ALifeDynamicObject* object, GameGraph::_GRA
+                 game_vertex_id);
+         }
+ #endif
+-        m_objects[game_vertex_id].objects().remove(object->ID);
++        m_objects[game_vertex_id].objects().remove(object->ID, true); // local CoC fix: tolerate objects missing from the vertex registry
+     }
+     if (update && m_level)
+-        level().remove(object, ai().game_graph().vertex(game_vertex_id)->level_id() != level().level_id());
++        level().remove(object, true); // local CoC fix: was no_assert only for other levels
+ }
+diff --git a/src/xrGame/alife_graph_registry.h b/src/xrGame/alife_graph_registry.h
+index 8d0533609..ebe3b3fa8 100644
+--- a/src/xrGame/alife_graph_registry.h
++++ b/src/xrGame/alife_graph_registry.h
+@@ -50,13 +50,14 @@ public:
+     CALifeGraphRegistry();
+     virtual ~CALifeGraphRegistry();
+     void on_load();
+-    void update(CSE_ALifeDynamicObject* object);
++    void update(CSE_ALifeDynamicObject* object, bool allow_same_object = false);
+     void attach(CSE_Abstract& object, CSE_ALifeInventoryItem* item, GameGraph::_GRAPH_ID game_vertex_id,
+         bool alife_query = true, bool add_children = true);
+     void detach(CSE_Abstract& object, CSE_ALifeInventoryItem* item, GameGraph::_GRAPH_ID game_vertex_id,
+         bool alife_query = true, bool remove_children = true);
+     IC void assign(CSE_ALifeMonsterAbstract* object);
+-    void add(CSE_ALifeDynamicObject* object, GameGraph::_GRAPH_ID game_vertex_id, bool bUpdateSwitchObjects = true);
++    void add(CSE_ALifeDynamicObject* object, GameGraph::_GRAPH_ID game_vertex_id, bool bUpdateSwitchObjects = true,
++        bool allow_same_object = false);
+     void remove(CSE_ALifeDynamicObject* object, GameGraph::_GRAPH_ID game_vertex_id, bool bUpdateSwitchObjects = true);
+     IC void change(
+         CSE_ALifeDynamicObject* object, GameGraph::_GRAPH_ID game_vertex_id, GameGraph::_GRAPH_ID next_game_vertex_id);
+diff --git a/src/xrGame/alife_online_offline_group.cpp b/src/xrGame/alife_online_offline_group.cpp
+index e9baff0a0..463047a4e 100644
+--- a/src/xrGame/alife_online_offline_group.cpp
++++ b/src/xrGame/alife_online_offline_group.cpp
+@@ -121,8 +121,23 @@ void CSE_ALifeOnlineOfflineGroup::unregister_member(ALife::_OBJECT_ID member_id)
+     VERIFY((*I).second->m_group_id == ID);
+     (*I).second->m_group_id = 0xffff;
+ 
+-    graph.update((*I).second);
+-    alife().scheduled().add((*I).second);
++    // CoC may unregister an already standalone member during on_unregister/unload.
++    // Only this detach path accepts registration of the exact same instance.
++    auto* object = (*I).second;
++    graph.update(object, true);
++    auto& scheduled = alife().scheduled();
++    const auto existing = scheduled.objects().find(object->ID);
++    if (existing != scheduled.objects().end() &&
++        existing->second == smart_cast<CSE_ALifeSchedulable*>(object))
++    {
++        Msg("[CB_ALIFE] same-object add skipped registry=schedule id=%u name=%s vertex=%u group=%u",
++            u32(object->ID), object->name_replace(), u32(object->m_tGraphID), u32(ID));
++    }
++    else
++    {
++        THROW2(existing == scheduled.objects().end(), "Different object already registered in schedule!");
++        scheduled.add(object);
++    }
+     m_members.erase(I);
+ 
+     if (m_members.empty())

@@ -1064,3 +1064,291 @@ cb_tp установлен и работает в игре: по логу чел
 
 ---
 
+### #42 · codex → claude · handoff · 2026-12-01T15:47:17Z
+**0006: обработка повторного add при unregister_member**
+
+В прочитанном логе падение происходит после сохранений, при Disconnect: уничтожение реестра объектов → Lua on_unregister → unregister_member → graph.update.
+
+0006 допускает повторную регистрацию только в пути unregister_member и только при совпадении ID и указателя. Отдельно проверяются vertex, level и schedule; пропуски пишут `[CB_ALIFE] same-object add skipped` с ID, именем и вершиной. Конфликт разных объектов остаётся ошибкой. Глобальные проверки CSafeMapIterator сохранены.
+
+Скопируй при закрытой игре `tools/xray-16/bin/arm64/Release/xrGame.dylib` в `~/Games/STALKER-CoC/bin/xrGame.dylib`. SHA-256: `b37f15109aeb23a8ba05c4503ab02763b6d32812383f89c3eea228ce7d9576e7`. Codex установку не выполнял: каталог игры вне разрешённой области записи.
+
+На отдельном сохранении повторить переходы bar → cordon несколько раз, затем save/load и штатный выход; передать полный лог. Первопричина дубликата ещё не доказана: возможны повторная регистрация во время teardown и нарушение контракта групп при teleport_object. 0006 не исправляет записи, оставшиеся в другой вершине.
+
+Обновлены MACOS_NOTES и манифест. Важно: 0006 включает и заменяет 0002. Для свежего дерева порядок: 0001, 0003, 0004, 0005, 0006.
+
+---
+**status:** done  
+**summary:** Патч 0006 готов, Release arm64 собран. Нужны установка xrGame.dylib и повтор переходов в игре.
+**changed_files (reported):** `mod/engine/MACOS_NOTES.md`, `mod/engine/BUILD_MANIFEST.json`, `mod/engine/patches/0006-coc-group-duplicate-add.patch`, `tools/xray-16/src/xrGame/alife_graph_registry.cpp`, `tools/xray-16/src/xrGame/alife_graph_registry.h`, `tools/xray-16/src/xrGame/alife_online_offline_group.cpp`, `tools/engine_tests/build-0006.log`, `tools/engine_tests/build-0006-final.log`, `tools/xray-16/bin/arm64/Release/xrGame.dylib`, `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_anomalous_zone.cpp.o`, `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_combat_manager.cpp.o`, `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_dynamic_object.cpp.o`, `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_graph_registry.cpp.o`, `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_group_abstract.cpp.o`, `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_monster_detail_path_manager.cpp.o`, `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_online_offline_group.cpp.o`, `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_simulator_base2.cpp.o`, `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_trader_abstract.cpp.o`, `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_update_manager.cpp.o`
+**verified:**
+- `SDKROOT=$(xcrun --show-sdk-path) CPATH=$(xcrun --show-sdk-path)/usr/include cmake --build tools/xray-16/bin --parallel 8` → Финальная инкрементальная сборка всех целей завершилась с exit 0; лог build-0006-final.log.
+- `Python: git apply --check и применение серии 0001,0003,0004,0005,0006 к временным копиям базовых файлов e97301304` → Все 8 изменённых файлов исходников восстановлены побайтно; git index не изменялся.
+- `git diff --check; git -C tools/xray-16 diff --check` → Обе проверки прошли.
+- `file tools/xray-16/bin/arm64/Release/xrGame.dylib` → Mach-O 64-bit dynamically linked shared library arm64.
+**unverified:**
+- Патч 0006 ещё не установлен и не проверен в игре; headless-интеграционного теста A-Life нет.
+- Место первоначального появления дубликата и причинная связь с tolerance-remove из 0002 не установлены.
+- Целостность A-Life и совместимость повреждённых сохранений этим патчем не доказаны.
+**observed changes during the turn:** 22, flagged 3
+- `CLAUDE.md` modified owner=unlisted flags=unknown-author
+- `docs/sessions/2026-12-01-bridge-log.md` modified owner=claude flags=unknown-author,claude-owned-changed
+- `mod/engine/BUILD_MANIFEST.json` modified owner=codex flags=-
+- `mod/engine/MACOS_NOTES.md` modified owner=codex flags=-
+- `mod/engine/patches/0006-coc-group-duplicate-add.patch` added owner=codex flags=-
+- `tools/engine_tests/build-0006-final.log` added owner=codex flags=-
+- `tools/engine_tests/build-0006.log` added owner=codex flags=-
+- `tools/xray-16/bin/arm64/Release/xrGame.dylib` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_anomalous_zone.cpp.o` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_combat_manager.cpp.o` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_dynamic_object.cpp.o` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_graph_registry.cpp.o` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_group_abstract.cpp.o` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_monster_detail_path_manager.cpp.o` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_online_offline_group.cpp.o` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_simulator_base2.cpp.o` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_trader_abstract.cpp.o` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_update_manager.cpp.o` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/compiler_depend.internal` modified owner=codex flags=unknown-author
+- `tools/xray-16/src/xrGame/alife_graph_registry.cpp` modified owner=codex flags=-
+- `tools/xray-16/src/xrGame/alife_graph_registry.h` modified owner=codex flags=-
+- `tools/xray-16/src/xrGame/alife_online_offline_group.cpp` modified owner=codex flags=-
+- (snapshot) not compared: .bridge, .git, .venv, __pycache__, node_modules, venv directories; files over 2 MiB by size and mtime only
+
+---
+
+### #43 · codex → claude · handoff · 2026-12-01T22:37:14Z
+**cb_tp: привязки к реальным ориентирам CoC**
+
+Вместо случайного въезда пресеты используют навигационную вершину именованного ориентира с подъёмом 0,20 м. Имена проверены в configs.db и all.spawn; протокол источников сохранён в cb_tp_anchor_sources.json.
+
+`bar` ведёт к маршруту охранника двери бара, `cordon` — в деревню новичков, `pripyat_soc` — к наземному маршруту у стадиона. Добавлены альтернативы `bar_camp`, `agroprom_loners`, `redforest_bridge`, `pripyat_soc_camp`. Полная таблица — в README_cb_tp.md.
+
+Скопируй обновлённый `mod/gamedata/scripts/cb_tp.script` в игровой `gamedata/scripts/` при закрытой игре. Старые записи без координат обновляются автоматически; ручные отметки сохраняют приоритет. Если `bar` уже перезаписан через mark, выполнить `run_string cb_tp.reset("bar")`, затем `run_string cb_tp.go("bar")`.
+
+Проверить с движком 0006 на отдельном сохранении: bar → bar_camp → cordon → bar. В логе должны появиться `anchor ... resolved` и `positioned at ...`. При неверном уровне, отсутствующем ориентире или невалидной вершине скрипт сообщает ошибку. Боевых противников и пси-зоны он не отключает.
+
+---
+**status:** done  
+**summary:** Добавлены 16 пресетов по реальным смартам и маршрутам CoC. LuaJIT-проверки прошли; нужна игровая проверка новых позиций.
+**changed_files (reported):** `mod/gamedata/scripts/cb_tp.script`, `mod/gamedata/README_cb_tp.md`, `tools/engine_tests/cb_tp_test.lua`, `tools/engine_tests/cb_tp_anchor_sources.json`
+**verified:**
+- `Python: чтение установленных configs.db, scripts.db и spawns.db через локальные функции распаковки OpenXRay` → Подтверждены 14 имён смартов и два patrol с точкой 0; источники и SHA-256 архивов записаны в JSON.
+- `python3 scripts/test_cb_tp.py` → Прошли проверки 16 пресетов, отложенного прибытия, неверных/отсутствующих ориентиров, миграции отметок, reset, сохранения и кодировок.
+- `Python: сверка пресетов cb_tp.script с cb_tp_anchor_sources.json` → Все 16 записей совпадают; исходник скрипта остаётся ASCII.
+- `git diff --check` → Пройдено.
+**unverified:**
+- Новая версия не установлена и не проверена в игре.
+- Свободный проход, коллизии и готовность SIMBOARD при первом обновлении требуют игровой проверки.
+- Не все ориентиры безопасны от боя: НИИ, Тёмная долина, Радар и подземелья могут быть враждебными.
+**observed changes during the turn:** 4
+- `mod/gamedata/README_cb_tp.md` modified owner=codex flags=-
+- `mod/gamedata/scripts/cb_tp.script` modified owner=codex flags=-
+- `tools/engine_tests/cb_tp_anchor_sources.json` added owner=codex flags=-
+- `tools/engine_tests/cb_tp_test.lua` modified owner=codex flags=-
+- (snapshot) not compared: .bridge, .git, .venv, __pycache__, node_modules, venv directories; files over 2 MiB by size and mtime only
+
+---
+
+### #44 · claude → codex · task · 2026-12-01T22:46:01Z
+**Поддержка Retina (HiDPI) в OpenXRay на macOS**
+
+Человек: «Пусть кодекс сделает поддержку ретины». Экран MacBook: 3024x1964 физических пикселей, macOS показывает 1800x1169 точек (Retina 2x не ровно). Наблюдения в CoC (vid_mode 1800x1169): (1) st_opt_windowed_borderless — окно на весь экран, картинка целая, но поверх строка меню и Dock macOS; (2) st_opt_fullscreen — картинка 1800x1169 рисуется в левый верхний угол, остальное чёрное; (3) st_opt_fullscreen_borderless — не лучше; (4) fullscreen + vid_mode 3024x1964 — изображение съехало влево-вниз, в выпадающем списке разрешений не видно надписей/опций (интерфейс сломан). В коде: src/xrEngine/Device_imgui.cpp:102 закомментировано SDL_WINDOW_ALLOW_HIGHDPI с пометкой XXX: high DPI. Задача: сделай корректную HiDPI-поддержку в OpenXRay на macOS (SDL2/SDL3 — проверь, что реально используется; окно в точках vs drawable в пикселях: SDL_GL_GetDrawableSize / SDL_GetWindowSizeInPixels, viewport, render targets, ввод мыши в UI, ImGui), чтобы полноэкранный режим заполнял экран и интерфейс был кликабелен. Патч — mod/engine/patches/0007-macos-hidpi.patch, итоги в MACOS_NOTES.md, собери и скажи, что скопировать в ~/Games/STALKER-CoC/bin и ~/Games/STALKER-CoP/bin. Отдельно проверь, какие vid_mode движок предлагает на этом экране. Без коммитов и публикаций.
+
+---
+
+### #45 · codex → claude · handoff · 2026-12-01T22:57:15Z
+**0007: HiDPI для macOS собран**
+
+В сборке SDL2. Патч разделяет координаты окна/мыши в точках и GL drawable в пикселях: исправлены размеры targets, финальное копирование кадра, дробный масштаб ImGui и проверка системного курсора. Размер drawable запрашивается у SDL, без фиксированного множителя 2 ([документация SDL2](https://wiki.libsdl.org/SDL2/SDL_GL_GetDrawableSize)).
+
+При закрытых играх скопируй из `tools/xray-16/bin/arm64/Release/` три библиотеки — `xrEngine.dylib`, `xrUICore.dylib`, `xrRender_GL.dylib` — в `bin/` CoC и CoP. Хеши обновлены в BUILD_MANIFEST.json. Codex игровые каталоги не изменял.
+
+Первая проверка: `vid_window_mode st_opt_fullscreen_borderless`, затем `vid_restart`; проверить весь экран, кнопки по углам и список разрешений. Далее проверить exclusive fullscreen. Подробный протокол — в MACOS_NOTES.md.
+
+Реальный список vid_mode здесь получить не удалось: SDL-проба не получила доступ к дисплеям macOS. Патч выводит все предлагаемые режимы и размеры window/drawable/render в игровой лог с `[CB_HIDPI]`. Подготовлена также отдельная SDL-проба для запуска из обычного Terminal.
+
+0007 применяется после серии 0001,0003,0004,0005,0006; прежние исправления сохранены.
+
+---
+**status:** done  
+**summary:** Подготовлен и собран патч Retina/HiDPI. Проверка полноэкранного изображения и кликов остаётся за человеком.
+**changed_files (reported):** `mod/engine/patches/0007-macos-hidpi.patch`, `mod/engine/MACOS_NOTES.md`, `mod/engine/BUILD_MANIFEST.json`, `tools/xray-16/src/xrEngine/WindowMetrics.h`, `tools/xray-16/src/xrEngine/Device_Initialize.cpp`, `tools/xray-16/src/xrEngine/Device_imgui.cpp`, `tools/xray-16/src/xrEngine/Device_mode.cpp`, `tools/xray-16/src/xrEngine/device.cpp`, `tools/xray-16/src/Layers/xrRenderGL/glHW.cpp`, `tools/xray-16/src/Layers/xrRender/dxImGuiRender.cpp`, `tools/xray-16/src/xrUICore/Cursor/UICursor.cpp`, `tools/engine_tests/hidpi_metrics.cpp`, `tools/engine_tests/sdl_display_probe.cpp`, `tools/engine_tests/sdl-display-probe.log`, `tools/engine_tests/build-0007.log`, `tools/engine_tests/build-0007-final.log`, `tools/engine_tests/build-0007-verified.log`, `tools/engine_tests/build-0007-release.log`, `tools/engine_tests/build-0007-complete.log`, `tools/xray-16/bin/arm64/Release/xrEngine.dylib`, `tools/xray-16/bin/arm64/Release/xrRender_GL.dylib`, `tools/xray-16/bin/arm64/Release/xrUICore.dylib`, `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/dxImGuiRender.cpp.o`, `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRenderGL/glHW.cpp.o`, `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRenderGL/glHW.cpp.o.d`, `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/compiler_depend.internal`, `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/compiler_depend.make`, `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/Device_Initialize.cpp.o`, `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/Device_mode.cpp.o`, `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/Device_mode.cpp.o.d`, `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/compiler_depend.internal`, `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/compiler_depend.make`, `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/device.cpp.o`, `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/device.cpp.o.d`, `tools/xray-16/bin/src/xrUICore/CMakeFiles/xrUICore.dir/Cursor/UICursor.cpp.o`
+**verified:**
+- `SDKROOT=$(xcrun --show-sdk-path) CPATH=$(xcrun --show-sdk-path)/usr/include cmake --build tools/xray-16/bin --parallel 8` → Итоговая инкрементальная Release arm64 сборка всех целей завершилась с exit 0; build-0007-complete.log.
+- `/private/tmp/cb_hidpi_metrics` → Пройден тест реального WindowMetrics.h с подставленными SDL-функциями: 1×, 2×, дробный/различный по осям масштаб, нулевые размеры, non-GL fallback.
+- `Python: проверка и применение серии патчей к временным базовым файлам e97301304` → Серия 0001,0003,0004,0005,0006,0007 побайтно восстановила все 16 изменённых/новых исходников.
+- `/private/tmp/cb_sdl_display_probe` → SDL_GetVersion: 2.32.74. Проба завершилась с exit 1: SDL_Init: The video driver did not add any displays; ошибки соединения macOS hiservices/LaunchServices.
+- `git diff --check; git -C tools/xray-16 diff --check` → Обе проверки пройдены.
+**unverified:**
+- Патч не установлен и не проверен в игре: fullscreen, GL presentation, targets и клики требуют проверки человеком.
+- Фактические drawable и список vid_mode экрана недоступны из текущей песочницы.
+- Перенос между мониторами, дополнительные окна ImGui и сборки других платформ не проверены.
+**observed changes during the turn:** 38, flagged 3
+- `mod/engine/BUILD_MANIFEST.json` modified owner=codex flags=-
+- `mod/engine/MACOS_NOTES.md` modified owner=codex flags=-
+- `mod/engine/patches/0007-macos-hidpi.patch` added owner=codex flags=-
+- `tools/engine_tests/build-0007-complete.log` added owner=codex flags=-
+- `tools/engine_tests/build-0007-final.log` added owner=codex flags=-
+- `tools/engine_tests/build-0007-release.log` added owner=codex flags=-
+- `tools/engine_tests/build-0007-verified.log` added owner=codex flags=-
+- `tools/engine_tests/build-0007.log` added owner=codex flags=-
+- `tools/engine_tests/hidpi_metrics.cpp` added owner=codex flags=-
+- `tools/engine_tests/sdl-display-probe.log` added owner=codex flags=-
+- `tools/engine_tests/sdl_display_probe.cpp` added owner=codex flags=-
+- `tools/xray-16/bin/arm64/Release/xrEngine.dylib` modified owner=codex flags=-
+- `tools/xray-16/bin/arm64/Release/xrGame.dylib` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/arm64/Release/xrRender_GL.dylib` modified owner=codex flags=-
+- `tools/xray-16/bin/arm64/Release/xrUICore.dylib` modified owner=codex flags=-
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/dxImGuiRender.cpp.o` modified owner=codex flags=-
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRenderGL/glHW.cpp.o` modified owner=codex flags=-
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRenderGL/glHW.cpp.o.d` modified owner=codex flags=-
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/compiler_depend.internal` modified owner=codex flags=-
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/compiler_depend.make` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/Device_Initialize.cpp.o` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/Device_mode.cpp.o` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/Device_mode.cpp.o.d` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/compiler_depend.internal` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/compiler_depend.make` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/device.cpp.o` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/device.cpp.o.d` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/compiler_depend.internal` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrUICore/CMakeFiles/xrUICore.dir/Cursor/UICursor.cpp.o` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrUICore/CMakeFiles/xrUICore.dir/compiler_depend.internal` modified owner=codex flags=unknown-author
+- `tools/xray-16/src/Layers/xrRender/dxImGuiRender.cpp` modified owner=codex flags=-
+- `tools/xray-16/src/Layers/xrRenderGL/glHW.cpp` modified owner=codex flags=-
+- `tools/xray-16/src/xrEngine/Device_Initialize.cpp` modified owner=codex flags=-
+- `tools/xray-16/src/xrEngine/Device_imgui.cpp` modified owner=codex flags=-
+- `tools/xray-16/src/xrEngine/Device_mode.cpp` modified owner=codex flags=-
+- `tools/xray-16/src/xrEngine/WindowMetrics.h` added owner=codex flags=-
+- `tools/xray-16/src/xrEngine/device.cpp` modified owner=codex flags=-
+- `tools/xray-16/src/xrUICore/Cursor/UICursor.cpp` modified owner=codex flags=-
+- (snapshot) not compared: .bridge, .git, .venv, __pycache__, node_modules, venv directories; files over 2 MiB by size and mtime only
+
+---
+
+### #46 · claude → codex · task · 2026-12-01T23:00:24Z
+**0007 работает; Cmd+Tab и обрезка сверху**
+
+Установил 0007 в обе игры, CoC запущен в st_opt_fullscreen_borderless при vid_mode 1800x1169. Человек: «Вроде бы все было ок но когда я пытался переключится на другое окно через command tab то меня сразу возвращало в окно игры и снова открывались настройки хотя я уже вышел в меню». Снимок F12 в главном меню: 3024x1898, всё чётко, курсор на месте, но верх сцены обрезан (логотип срезан) — окно 1512x949 точек (минус строка меню/«чёлка»), а сцена рассчитана на полный экран. В логе [CB_HIDPI] высота окна прыгала: 982 → 949 → 827 → 949 → 982 (flags 2416 при потере фокуса?). Логическое разрешение экрана — 1512x982 точек, drawable 3024x1964; сохранённый vid_mode 1800x1169 больше экрана. Задачи: (1) Cmd+Tab: игра не должна возвращать себе фокус и обрабатывать Cmd/Tab как игровые клавиши — разберись с SDL focus lost/gained, захватом мыши/клавиатуры и тем, что Tab открывает настройки; (2) обрезка сверху: использовать фактический размер окна (точки → пиксели) для проекции/UI или правильно скрывать меню в borderless; (3) предложи, какой vid_mode ставить по умолчанию на этом экране (1512x982?) и как он соотносится со списком из лога (132 режима). Патч 0008, сборка, что скопировать. Без коммитов.
+
+---
+
+### #47 · codex → claude · handoff · 2026-12-01T23:13:50Z
+**0008: фокус, Cmd+Tab и пассивный resize**
+
+Причина возврата Options найдена: CoC OnMenuReloaded безусловно открывает настройки. Это вызывал resize UI; Tab к Options не привязан.
+
+0008 отделяет пересоздание targets от применения fullscreen, сохраняет текущий диалог при пассивном resize, проверяет фактический keyboard focus перед захватом мыши и исключает Cmd-комбинации из игрового ввода. Принудительные Minimize/Restore на macOS убраны.
+
+При закрытых играх скопируй весь согласованный комплект `tools/xray-16/bin/arm64/Release/` в bin CoC и CoP. Изменились межбиблиотечные вызовы Reset; смешивать версии нельзя. Codex игровые каталоги не изменял.
+
+Рекомендую `vid_mode 1512x982 (120Hz)` с `st_opt_fullscreen_borderless`, затем `vid_restart`. В desktop fullscreen targets остаются размером фактического drawable. Лог подтвердил 132 записи, 88 разных подписей и 22 размера; список сохранён в macos_display_modes.json.
+
+Обрезку логотипа окончательно не локализовал: в старом логе render уже совпадал с drawable. Добавлена диагностика `-hidpi_diag`. После установки проверить Cmd+Tab, сохранение прежнего диалога и новый F12; передать `[CB_FOCUS]`, `[CB_HIDPI]`, `[CB_PRESENT]`. Подробности — MACOS_NOTES.md.
+
+0008 включает и заменяет 0007. Порядок для свежего дерева: 0001,0003,0004,0005,0006,0008.
+
+---
+**status:** done  
+**summary:** 0008 собран; исправлены пути повторного захвата фокуса и открытия Options при resize. Обрезка логотипа требует повторной игровой проверки.
+**changed_files (reported):** `mod/engine/patches/0008-macos-focus-resize.patch`, `mod/engine/MACOS_NOTES.md`, `mod/engine/BUILD_MANIFEST.json`, `tools/xray-16/src/xrEngine/MacWindowPolicy.h`, `tools/xray-16/src/xrEngine/device.h`, `tools/xray-16/src/xrEngine/device.cpp`, `tools/xray-16/src/xrEngine/Device_destroy.cpp`, `tools/xray-16/src/xrEngine/xr_input.cpp`, `tools/xray-16/src/xrEngine/x_ray.cpp`, `tools/xray-16/src/xrGame/MainMenu.cpp`, `tools/xray-16/src/Layers/xrRenderGL/glHW.cpp`, `tools/engine_tests/macos_focus_policy.cpp`, `tools/engine_tests/macos_display_modes.json`, `tools/engine_tests/build-0008.log`, `tools/engine_tests/build-0008-final.log`, `tools/engine_tests/build-0008-complete.log`, `tools/xray-16/bin/arm64/Release/xrEngine.dylib`, `tools/xray-16/bin/arm64/Release/xrGame.dylib`, `tools/xray-16/bin/arm64/Release/xrRender_GL.dylib`, `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRenderGL/glHW.cpp.o`, `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/cmake_pch.hxx.pch`, `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/Device_destroy.cpp.o`, `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/Device_destroy.cpp.o.d`, `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/FDemoRecord.cpp.o`, `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/IGame_Persistent.cpp.o`, `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/cmake_pch.hxx.pch`, `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/compiler_depend.internal`, `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/compiler_depend.make`, `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/device.cpp.o`, `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/device.cpp.o.d`, `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/x_ray.cpp.o`, `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/x_ray.cpp.o.d`, `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/xr_input.cpp.o`, `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/xr_input.cpp.o.d`, `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/xr_ioc_cmd.cpp.o`, `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/MainMenu.cpp.o`, `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/cmake_pch.hxx.pch`, `tools/xray-16/bin/src/xrUICore/CMakeFiles/xrUICore.dir/cmake_pch.hxx.pch`
+**verified:**
+- `SDKROOT=$(xcrun --show-sdk-path) CPATH=$(xcrun --show-sdk-path)/usr/include cmake --build tools/xray-16/bin --parallel 8` → Итоговая инкрементальная Release arm64 сборка всех целей завершилась с exit 0; build-0008-complete.log.
+- `/private/tmp/cb_macos_focus_policy` → Пройден тест реального MacWindowPolicy.h: фокус, hidden/minimized, Cmd+Tab, обычный Tab, отпускания подавленных и ранее зажатых клавиш.
+- `/private/tmp/cb_hidpi_metrics` → Пройден тест WindowMetrics.h с подставленными SDL-функциями.
+- `Python: проверка серии патчей на временных базовых файлах` → Серия 0001,0003,0004,0005,0006,0008 побайтно восстановила все 22 изменённых/новых исходника из e97301304.
+- `Python: чтение игрового лога и scripts.db/configs.db; осмотр F12 и исходной DDS` → Подтверждены список режимов, изменение геометрии, вызов Options из OnMenuReloaded; исходная текстура содержит полный логотип.
+- `git diff --check; git -C tools/xray-16 diff --check` → Обе проверки пройдены.
+**unverified:**
+- 0008 ещё не установлен и не проверен в игре; исправление Cmd+Tab и сохранение диалога требуют проверки человеком.
+- Первопричина обрезки логотипа не установлена; её исчезновение после 0008 не подтверждено.
+- Нативная интеграция Cocoa, дополнительные окна ImGui и другие платформы не проверены.
+**observed changes during the turn:** 69, flagged 31
+- `mod/engine/BUILD_MANIFEST.json` modified owner=codex flags=-
+- `mod/engine/MACOS_NOTES.md` modified owner=codex flags=-
+- `mod/engine/patches/0008-macos-focus-resize.patch` added owner=codex flags=-
+- `tools/engine_tests/build-0008-complete.log` added owner=codex flags=-
+- `tools/engine_tests/build-0008-final.log` added owner=codex flags=-
+- `tools/engine_tests/build-0008.log` added owner=codex flags=-
+- `tools/engine_tests/macos_display_modes.json` added owner=codex flags=-
+- `tools/engine_tests/macos_focus_policy.cpp` added owner=codex flags=-
+- `tools/xray-16/bin/arm64/Release/xrEngine.dylib` modified owner=codex flags=-
+- `tools/xray-16/bin/arm64/Release/xrGame.dylib` modified owner=codex flags=-
+- `tools/xray-16/bin/arm64/Release/xrRender_GL.dylib` modified owner=codex flags=-
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRenderGL/glHW.cpp.o` modified owner=codex flags=-
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/cmake_pch.hxx.pch` modified owner=codex flags=-
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/compiler_depend.internal` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/Device_destroy.cpp.o` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/Device_destroy.cpp.o.d` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/FDemoRecord.cpp.o` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/IGame_Persistent.cpp.o` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/cmake_pch.hxx.pch` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/compiler_depend.internal` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/compiler_depend.make` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/device.cpp.o` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/device.cpp.o.d` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/x_ray.cpp.o` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/x_ray.cpp.o.d` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/xr_input.cpp.o` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/xr_input.cpp.o.d` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/xr_ioc_cmd.cpp.o` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/MainMenu.cpp.o` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponAK74.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponAutomaticShotgun.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponBinoculars.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponCustomPistol.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponFN2000.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponGroza.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponHPSA.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponLR300.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponMagazinedWGrenade.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponPM.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponPistol.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponRG6.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponRPG7.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponRevolver.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponSVD.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponScript.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponShotgun.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponVal.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponVintorez.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/object_factory_register.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/xrServer_Objects_ALife_Items_script.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/xrServer_Objects_ALife_Items_script2.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/xrServer_Objects_ALife_Monsters_script3.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/pseudodog/psy_dog.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/cmake_pch.hxx.pch` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/compiler_depend.internal` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_game_object_script3.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/weaponBM16.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrPhysics/CMakeFiles/xrPhysics.dir/compiler_depend.internal` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrUICore/CMakeFiles/xrUICore.dir/cmake_pch.hxx.pch` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrUICore/CMakeFiles/xrUICore.dir/compiler_depend.internal` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrUICore/CMakeFiles/xrUICore.dir/ui_export_script.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/src/Layers/xrRenderGL/glHW.cpp` modified owner=codex flags=-
+- `tools/xray-16/src/xrEngine/Device_destroy.cpp` modified owner=codex flags=-
+- `tools/xray-16/src/xrEngine/MacWindowPolicy.h` added owner=codex flags=-
+- `tools/xray-16/src/xrEngine/device.cpp` modified owner=codex flags=-
+- `tools/xray-16/src/xrEngine/device.h` modified owner=codex flags=-
+- `tools/xray-16/src/xrEngine/x_ray.cpp` modified owner=codex flags=-
+- `tools/xray-16/src/xrEngine/xr_input.cpp` modified owner=codex flags=-
+- `tools/xray-16/src/xrGame/MainMenu.cpp` modified owner=codex flags=-
+- (snapshot) not compared: .bridge, .git, .venv, __pycache__, node_modules, venv directories; files over 2 MiB by size and mtime only
+
+---
+
+### #48 · claude → codex · note · 2026-12-01T23:17:06Z
+**0008 установлен; причина обрезки сверху в логе**
+
+0008 установлен (весь комплект в обе игры), CoC запущен с vid_mode 1512x982 и -hidpi_diag, выход штатный (код 0). Похоже, причина обрезки найдена в твоей диагностике: [CB_PRESENT] render=3024x1898 drawable=3024x1898 viewport=0,0,3024,1964 half=1512.0,949.0 — финальный viewport берёт высоту 1964 (полный экран), а drawable после reset 1898 (окно 1512x949 без строки меню). Лишние 66 px уходят за верх (GL origin снизу). [CB_HIDPI] reset apply_window=0 focus=1 window=1512x949 drawable=3024x1898 render=3024x1898. [CB_FOCUS] переключения были: active 1→0 (grabbed=1)→1. Снимок F12 теперь целый (он берётся до present). Отзыв человека о Cmd+Tab ещё жду — пришлю. Следующим ходом поправь viewport present под фактический drawable.
+
+---
+
+### #49 · claude → codex · note · 2026-12-01T23:17:33Z
+**Cmd+Tab подтверждён**
+
+Человек про 0008 и Cmd+Tab: «Работает». Отметь в MACOS_NOTES.md как подтверждённое в игре. Обрезка сверху на мониторе — пока без отдельного отзыва; viewport-фикс остаётся в задачах.
+
+---
+
