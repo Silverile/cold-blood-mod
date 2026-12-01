@@ -1,0 +1,22 @@
+diff --git a/src/Layers/xrRender/r__sector_traversal.cpp b/src/Layers/xrRender/r__sector_traversal.cpp
+index 946fba845..02940c044 100644
+--- a/src/Layers/xrRender/r__sector_traversal.cpp
++++ b/src/Layers/xrRender/r__sector_traversal.cpp
+@@ -36,6 +36,17 @@ void CPortalTraverser::traverse(IRender_Sector* start, CFrustum& F, Fvector& vBa
+     scissor.depth = 0;
+     traverse_sector(i_start, F, scissor);
+ 
++    // Opt-in evidence for camera-sector / portal visibility reports, without disabling culling.
++    static const bool diagnose = strstr(Core.Params, "-portal_diag") != nullptr;
++    static u32 last_report = 0;
++    if (diagnose && (options & VQ_FADE) && Device.dwFrame - last_report >= 120)
++    {
++        last_report = Device.dwFrame;
++        Msg("[CB_PORTAL] frame=%u start=%u visible=%zu adjacent=%zu eye=(%.3f %.3f %.3f)",
++            Device.dwFrame, u32(i_start->unique_id), r_sectors.size(), i_start->m_portals.size(),
++            vBase.x, vBase.y, vBase.z);
++    }
++
+     if (options & VQ_SCISSOR)
+     {
+         // dbg_sectors					= r_sectors;

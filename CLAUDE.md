@@ -85,7 +85,7 @@
 - Формат частей: отдельный старт части 2 или продолжение сохранения (Codex рекомендует отдельный старт).
 
 **Следующие шаги:**
-1. Поставить CoP + Call of Chernobyl 1.4.22 (Windows; или на Mac через нативный OpenXRay — эксперимент).
+1. ~~Поставить CoP + Call of Chernobyl 1.4.22~~ — работает на маке (нативный OpenXRay с нашими патчами).
 2. Осмотр уровней по `docs/lore/xray-locations.md` и `docs/design/scouting.md` (адаптировать под X-Ray).
 3. Перенести срез 01 в формат X-Ray (XML-диалоги, LTX, Lua) по `docs/design/slice-01.md` и `slice-01-dialogues.md`.
 4. Иконки (`mod/art/icons/`, PNG) — перевести в DDS/атлас интерфейса X-Ray.
@@ -97,8 +97,9 @@
 - Движок: OpenXRay собран из исходников в `~/Workspace/Projects/xray-16` (Homebrew: `git cmake sdl2 libogg libvorbis theora lzo mimalloc jpeg-turbo openal-soft`). Для сборки без полного Xcode: `export SDKROOT=$(xcrun --show-sdk-path); export CPATH=$SDKROOT/usr/include`, `cmake .. -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_SYSROOT=$SDKROOT`; в `Externals/LuaJIT-proj/CMakeLists.txt` захардкожен sysroot Xcode — заменён на «только если CMAKE_OSX_SYSROOT не существует» (локальная правка).
 - Файлы игры: через консоль Steam на маке (`open steam://open/console`) — `download_depot 41700 41701` (контент), `41702` (русский), `41703` (патч, Windows-бинарники — не нужен), `41704` (английский). Пять папок `levels`, `localization`, `mp`, `patches`, `resources` — в `~/Games/STALKER-CoP/` рядом с `bin/`, `gamedata/`, `fsgame.ltx` из OpenXRay.
 - Запуск: `cd ~/Games/STALKER-CoP && ./bin/xr_3da -fsltx ./fsgame.ltx`. Логи и снимки (F12) — в `_appdata_/`.
-- Известное: только `renderer_r3` (OpenGL 4.1 поверх Metal); геометрия у точки старта появляется, когда отходишь; `-start` для автостарта новой игры подвешивает загрузку; упавшие процессы `xr_3da` иногда не убиваются даже `kill -9` — до перезагрузки.
-- Следующее: поставить Call of Chernobyl 1.4.22 поверх.
+- Движок теперь в `tools/xray-16` (в git не попадает); наши правки — патчи `mod/engine/patches/`, итоги — `mod/engine/MACOS_NOTES.md` (Codex). Главное исправление — `0003-cdb-ray-aliasing` (ошибка проверки лучей на ARM): из-за неё рисовался только текущий сектор уровня. **Подтверждено в игре 2026-12-01.**
+- Call of Chernobyl 1.4.22 работает в `~/Games/STALKER-CoC` (CoC 1.4.12 + патч 1.4.22, `bin/` — наш OpenXRay, в `gamedata/` только `shaders/` OpenXRay и `scripts/sound_theme.script`; нужна пустая `gamedata/configs`). Запуск: `cd ~/Games/STALKER-CoC && ./bin/xr_3da -fsltx ./fsgame.ltx`. Старт новой игры идёт через уровень `fake_start`.
+- Известное: только `renderer_r3`; A-Life CoC иногда падает на проверках реестра (частично заглушено, разбирается); сохранения — только латиницей; `-start` подвешивает загрузку; упавшие `xr_3da` иногда не убиваются до перезагрузки — игру лучше запускать не из терминала, который нужно будет закрыть.
 
 ## Что умеют и чего не умеют агенты
 

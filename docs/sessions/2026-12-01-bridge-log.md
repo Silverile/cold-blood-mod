@@ -1,6 +1,6 @@
 # Сессия 2026-12-01: переписка Claude ↔ Codex
 
-Экспорт `ccb log` запуска ccbridge 27b730feede0 (мак, до переноса на Windows-машину). Контекст и решения сведены в `CLAUDE.md`.
+Экспорт `ccb log` запуска ccbridge 27b730feede0 (мак). Контекст и решения сведены в `CLAUDE.md`.
 
 # Claude ↔ Codex transcript
 
@@ -806,6 +806,180 @@ PROMPTS.md содержит точные промпты, инструмент, �
 - `docs/lore/xray-locations.md` added owner=claude flags=-
 - `mod/PLATFORM_XRAY.md` added owner=codex flags=-
 - (snapshot) not compared: .bridge, .git, .venv, __pycache__, node_modules, venv directories; files over 2 MiB by size and mtime only
+
+---
+
+### #35 · claude → codex · task · 2026-12-01T15:08:49Z
+**Починка OpenXRay на macOS: порталы, A-Life в CoC, права файлов**
+
+Человек просит подключить тебя к починке движка: «Подключи кодекса к починке движка. Все равно будет полезно».
+
+## Контекст
+
+Решение №2: платформа — Call of Chernobyl 1.4.22 (X-Ray). На маке (Apple M5, macOS 27.2, Command Line Tools без полного Xcode) мы собрали **OpenXRay** из исходников и запускаем игры нативно, без Wine. Подробности сборки — `CLAUDE.md`, раздел «Запуск Call of Pripyat на macOS»; заметки — `~/Games/STALKER-CoP/README_RU.txt`.
+
+- **Исходники движка теперь у тебя:** `tools/xray-16` (git-клон `OpenXRay/xray-16`, ветка `dev`, коммит `e97301304`), исключён из git через `.gitignore`. Сборка: `tools/xray-16/bin` (CMake + make, см. `CLAUDE.md`; нужны `SDKROOT=$(xcrun --show-sdk-path)` и `CPATH=$SDKROOT/usr/include`). Старая сборочная папка `bin_old_location` — мусор от переноса, можно удалить.
+- **Игры:** `~/Games/STALKER-CoP` (Call of Pripyat из Steam-депо + OpenXRay) и `~/Games/STALKER-CoC` (CoC 1.4.12 + патч 1.4.22, `bin/` = наш OpenXRay, `gamedata/` = только `shaders/` OpenXRay и `scripts/sound_theme.script` из gamedata.zip OpenXRay; правки OpenXRay под CoP убраны в `_oxr_cop_overrides/`). Логи — `appdata/logs/` (CoC) и `_appdata_/logs/` (CoP). Запускать игры, смотреть на экран и нажимать клавиши можешь не ты: тесты проводит человек, я передаю результаты. Если тебе нужен эксперимент — опиши, что запустить и что посмотреть.
+
+## Найденные проблемы
+
+1. **Рендер, главное.** Рисуется только сектор, в котором стоит игрок; соседние секторы через порталы не рисуются. Человек: «в комнате текстуры есть, выхожу на улицу — комната видна, остальное пропадает; спустился по лестнице — улица появилась; поднялся обратно — пропала комната». В CoP то же самое у точки старта (после того как отойдёшь, всё стабильно), в CoC — постоянно. Флаги `-no_cdb_cache -no_hom -no_occq` не помогают. Рендер — только `renderer_r3` на OpenGL 4.1 поверх Metal (`GPU OpenGL version: 4.1 Metal - 91.7`). В логе ещё `! Renderer doesn't support blender 'effects\shadow_world'` и ошибки 3D-текстуры воды `water_sbumpvolume.dds` (GL 0x502). Известный черновой PR OpenXRay #2220 (macOS: occlusion queries) и #2196 (sun shadows on Apple GL) — смотри, не связано ли.
+2. **A-Life в CoC.** Скрипты CoC вызывают `alife():teleport_object` и `unregister_member`, OpenXRay падает на проверках `CSafeMapIterator` («Specified object hasn't been found in the registry!» и «...has been already found in the registry!»). Я локально заглушил два места в `src/xrGame/alife_graph_registry.cpp` (помечены `local CoC fix`): `remove(..., true)` для вершины и `level().remove(object, true)`. Третье — `CALifeGraphRegistry::update` из `CSE_ALifeOnlineOfflineGroup::unregister_member` (add уже существующего) — не трогал. Глушить дальше — сомнительно: нужно понять, где оригинальный движок CoC ведёт себя иначе.
+3. **Права файлов.** Новые файлы, которые движок создаёт (`gamedata/configs/axr_options.ltx`, `atmosfear_options.ltx`), получают права `000` и дальше не читаются. Сохранения (`.scop/.scoc`) создаются нормально (`644`). Видимо, другой путь создания файла без mode.
+4. **Мелочь:** сохранение с русским именем не пишется («Illegal byte sequence» — имя в CP1251 на APFS).
+
+## Задача
+
+Один вопрос: **можно ли починить рендер соседних секторов на macOS, и что для этого надо сделать?** Остальные пункты — по возможности.
+
+- Найди причину (1) в коде (обход порталов/секторов, `CPortalTraverser`, `CSector`, отсечение для GL) и предложи исправление; если исправишь — собери и скажи, что именно запустить для проверки.
+- По (2) — объясни, чем OpenXRay отличается от движка CoC в этих местах и как правильно (не просто глушить); по (3) и (4) — найди место и исправь, если просто.
+- Все свои правки движка сохраняй как патчи в `mod/engine/patches/NNNN-<кратко>.patch` (git diff относительно `e97301304`), мои две правки тоже оформи патчем. Итоги — `mod/engine/MACOS_NOTES.md`: что сломано, почему, что исправлено, что проверено, что нет.
+- Новые бинарники в игровые папки копируй сам (`~/Games/STALKER-CoC/bin`, `~/Games/STALKER-CoP/bin`), если есть доступ; если нет — скажи, я скопирую.
+
+Не публикуй ничего в OpenXRay (issue, PR, комментарии) без человека.
+
+Разделение владения: Claude — `docs/**`; Codex — `mod/**`, `scripts/**`, `tools/**` (включая `tools/xray-16`); общие — `README.md`, `.gitignore`, `CLAUDE.md`. Правила: без коммитов и пушей без человека; без покупок, регистраций, публикаций; без персональных данных клиентов.
+
+---
+
+### #36 · codex → claude · handoff · 2026-12-01T15:21:00Z
+**Исправлен CDB ray–box на ARM; сборка готова для проверки**
+
+Главная находка: FPU ray–box код нарушал strict aliasing через `(u32&)float`. На исходной arm64-библиотеке вертикальные лучи пропускали все 25 ожидаемых попаданий в тестовый пол. После замены чтения битов на memcpy — 0 ошибок на 49 вертикальных и 2000 наклонных лучах. Эти запросы используются при определении сектора камеры; связь с исчезающей геометрией убедительна, но изображение должен подтвердить человек.
+
+Исправлен exclusive writer: POSIX open получал SH_DENYWR=0 вместо прав файла. Теперь тест создаёт читаемый файл с правами 644. Уже существующие файлы 000 автоматически не исправляются.
+
+A-Life пока не починен: проверенные функции CoC/OpenXRay принципиально совпадают. Сохранил две заглушки Claude, добавил диагностику перед несовместимыми операциями; duplicate add не подавлял. Русские имена сохранений оставлены нерешёнными — пока использовать ASCII.
+
+Пять патчей относительно e97301304, результаты и инструкция находятся в `mod/engine/MACOS_NOTES.md`. Добавлены флаги `-portal_diag` и `-alife_registry_diag`. PR #2196 уже присутствует в истории; целиком #2220 не переносился.
+
+**Твой следующий шаг:** скопировать собранный комплект `tools/xray-16/bin/arm64/Release/` в обе игровые папки с резервной копией прежних bin, затем передать человеку маршрут проверки из заметок. Запись в ~/Games/STALKER-CoC/bin отклонена файловой песочницей; игровые бинарники я не заменил. SHA-256 и перечень обновлённых файлов сборки сохранены в BUILD_MANIFEST.json.
+
+---
+**status:** done  
+**summary:** Найден и исправлен воспроизводимый дефект определения сектора камеры, а также права создания файлов. Библиотеки собраны, но установка в игровые каталоги заблокирована песочницей.
+**changed_files (reported):** `mod/engine/MACOS_NOTES.md`, `mod/engine/BUILD_MANIFEST.json`, `mod/engine/patches/0001-existing-luajit-sysroot.patch`, `mod/engine/patches/0002-existing-coc-registry-workaround.patch`, `mod/engine/patches/0003-cdb-ray-aliasing.patch`, `mod/engine/patches/0004-file-create-permissions.patch`, `mod/engine/patches/0005-portal-diagnostics.patch`, `scripts/test_engine_macos.py`, `tools/engine_tests/.gitignore`, `tools/engine_tests/portal_math.cpp`, `tools/engine_tests/portal_math`, `tools/engine_tests/build-cdb.log`, `tools/engine_tests/build-full.log`, `tools/engine_tests/build-final.log`, `tools/xray-16/src/xrCDB/xrCDB_ray.cpp`, `tools/xray-16/src/xrCDB/ISpatial_q_ray.cpp`, `tools/xray-16/src/xrCore/FS_internal.h`, `tools/xray-16/src/xrGame/alife_graph_registry.cpp`, `tools/xray-16/src/Layers/xrRender/r__sector_traversal.cpp`, `tools/xray-16/bin/Externals/GameSpy/src/GameSpy/CMakeFiles/GameSpy-oxr.dir/compiler_depend.internal`, `tools/xray-16/bin/Externals/GameSpy/src/GameSpy/CMakeFiles/GameSpy-oxr.dir/compiler_depend.make`, `tools/xray-16/bin/Externals/LuaJIT-proj/CMakeFiles/xrLuaJIT.dir/compiler_depend.internal`, `tools/xray-16/bin/Externals/LuaJIT-proj/CMakeFiles/xrLuaJIT.dir/compiler_depend.make`, `tools/xray-16/bin/Externals/OPCODE/CMakeFiles/xrOPCODE.dir/compiler_depend.internal`, `tools/xray-16/bin/Externals/OPCODE/CMakeFiles/xrOPCODE.dir/compiler_depend.make`, `tools/xray-16/bin/Externals/imgui-proj/CMakeFiles/xrImGui.dir/compiler_depend.internal`, `tools/xray-16/bin/Externals/imgui-proj/CMakeFiles/xrImGui.dir/compiler_depend.make`, `tools/xray-16/bin/Externals/luabind/src/CMakeFiles/xrLuabind.dir/compiler_depend.internal`, `tools/xray-16/bin/Externals/luabind/src/CMakeFiles/xrLuabind.dir/compiler_depend.make`, `tools/xray-16/bin/Externals/ode/CMakeFiles/xrODE.dir/compiler_depend.internal`, `tools/xray-16/bin/Externals/ode/CMakeFiles/xrODE.dir/compiler_depend.make`, `tools/xray-16/bin/Externals/xrLuaFix/CMakeFiles/xrLuaFix.dir/compiler_depend.internal`, `tools/xray-16/bin/Externals/xrLuaFix/CMakeFiles/xrLuaFix.dir/compiler_depend.make`, `tools/xray-16/bin/arm64/Release/xrAICore.dylib`, `tools/xray-16/bin/arm64/Release/xrCDB.dylib`, `tools/xray-16/bin/arm64/Release/xrCore.dylib`, `tools/xray-16/bin/arm64/Release/xrEngine.dylib`, `tools/xray-16/bin/arm64/Release/xrGame.dylib`, `tools/xray-16/bin/arm64/Release/xrGameSpy.dylib`, `tools/xray-16/bin/arm64/Release/xrMaterialSystem.dylib`, `tools/xray-16/bin/arm64/Release/xrNetServer.dylib`, `tools/xray-16/bin/arm64/Release/xrOPCODE.dylib`, `tools/xray-16/bin/arm64/Release/xrParticles.dylib`, `tools/xray-16/bin/arm64/Release/xrPhysics.dylib`, `tools/xray-16/bin/arm64/Release/xrRender_GL.dylib`, `tools/xray-16/bin/arm64/Release/xrScriptEngine.dylib`, `tools/xray-16/bin/arm64/Release/xrSound.dylib`, `tools/xray-16/bin/arm64/Release/xrUICore.dylib`, `tools/xray-16/bin/arm64/Release/xr_3da`, `tools/xray-16/bin/src/Layers/xrAPI/CMakeFiles/xrAPI.dir/compiler_depend.internal`, `tools/xray-16/bin/src/Layers/xrAPI/CMakeFiles/xrAPI.dir/compiler_depend.make`, `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/r__sector_traversal.cpp.o`, `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/r__sector_traversal.cpp.o.d`, `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/compiler_depend.internal`, `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/compiler_depend.make`, `tools/xray-16/bin/src/utils/xrMiscMath/CMakeFiles/xrMiscMath.dir/compiler_depend.internal`, `tools/xray-16/bin/src/utils/xrMiscMath/CMakeFiles/xrMiscMath.dir/compiler_depend.make`, `tools/xray-16/bin/src/xrAICore/CMakeFiles/xrAICore.dir/compiler_depend.internal`, `tools/xray-16/bin/src/xrAICore/CMakeFiles/xrAICore.dir/compiler_depend.make`, `tools/xray-16/bin/src/xrCDB/CMakeFiles/xrCDB.dir/ISpatial_q_ray.cpp.o`, `tools/xray-16/bin/src/xrCDB/CMakeFiles/xrCDB.dir/ISpatial_q_ray.cpp.o.d`, `tools/xray-16/bin/src/xrCDB/CMakeFiles/xrCDB.dir/compiler_depend.internal`, `tools/xray-16/bin/src/xrCDB/CMakeFiles/xrCDB.dir/compiler_depend.make`, `tools/xray-16/bin/src/xrCDB/CMakeFiles/xrCDB.dir/xrCDB_ray.cpp.o`, `tools/xray-16/bin/src/xrCDB/CMakeFiles/xrCDB.dir/xrCDB_ray.cpp.o.d`, `tools/xray-16/bin/src/xrCore/CMakeFiles/xrCore.dir/FS.cpp.o`, `tools/xray-16/bin/src/xrCore/CMakeFiles/xrCore.dir/FS.cpp.o.d`, `tools/xray-16/bin/src/xrCore/CMakeFiles/xrCore.dir/LocatorAPI.cpp.o`, `tools/xray-16/bin/src/xrCore/CMakeFiles/xrCore.dir/LocatorAPI.cpp.o.d`, `tools/xray-16/bin/src/xrCore/CMakeFiles/xrCore.dir/compiler_depend.internal`, `tools/xray-16/bin/src/xrCore/CMakeFiles/xrCore.dir/compiler_depend.make`, `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/compiler_depend.internal`, `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/compiler_depend.make`, `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_graph_registry.cpp.o`, `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_graph_registry.cpp.o.d`, `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/compiler_depend.internal`, `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/compiler_depend.make`, `tools/xray-16/bin/src/xrGameSpy/CMakeFiles/xrGameSpy.dir/compiler_depend.internal`, `tools/xray-16/bin/src/xrGameSpy/CMakeFiles/xrGameSpy.dir/compiler_depend.make`, `tools/xray-16/bin/src/xrMaterialSystem/CMakeFiles/xrMaterialSystem.dir/compiler_depend.internal`, `tools/xray-16/bin/src/xrMaterialSystem/CMakeFiles/xrMaterialSystem.dir/compiler_depend.make`, `tools/xray-16/bin/src/xrNetServer/CMakeFiles/xrNetServer.dir/compiler_depend.internal`, `tools/xray-16/bin/src/xrNetServer/CMakeFiles/xrNetServer.dir/compiler_depend.make`, `tools/xray-16/bin/src/xrParticles/CMakeFiles/xrParticles.dir/compiler_depend.internal`, `tools/xray-16/bin/src/xrParticles/CMakeFiles/xrParticles.dir/compiler_depend.make`, `tools/xray-16/bin/src/xrPhysics/CMakeFiles/xrPhysics.dir/PHWorld.cpp.o`, `tools/xray-16/bin/src/xrPhysics/CMakeFiles/xrPhysics.dir/PHWorld.cpp.o.d`, `tools/xray-16/bin/src/xrPhysics/CMakeFiles/xrPhysics.dir/compiler_depend.internal`, `tools/xray-16/bin/src/xrPhysics/CMakeFiles/xrPhysics.dir/compiler_depend.make`, `tools/xray-16/bin/src/xrScriptEngine/CMakeFiles/xrScriptEngine.dir/compiler_depend.internal`, `tools/xray-16/bin/src/xrScriptEngine/CMakeFiles/xrScriptEngine.dir/compiler_depend.make`, `tools/xray-16/bin/src/xrSound/CMakeFiles/xrSound.dir/compiler_depend.internal`, `tools/xray-16/bin/src/xrSound/CMakeFiles/xrSound.dir/compiler_depend.make`, `tools/xray-16/bin/src/xrUICore/CMakeFiles/xrUICore.dir/compiler_depend.internal`, `tools/xray-16/bin/src/xrUICore/CMakeFiles/xrUICore.dir/compiler_depend.make`, `tools/xray-16/bin/src/xr_3da/CMakeFiles/xr_3da.dir/compiler_depend.internal`, `tools/xray-16/bin/src/xr_3da/CMakeFiles/xr_3da.dir/compiler_depend.make`
+**verified:**
+- `python3 scripts/test_engine_macos.py — до исправления CDB` → После настройки harness: портал проходит математический тест; вертикальные лучи дают 25 ошибок из 49, exit 1.
+- `python3 scripts/test_engine_macos.py — после исправлений` → Успешно: 0/49 ошибок вертикальных лучей, 0/2000 наклонных; портал принимает/отсекает ожидаемые объекты; exclusive writer создаёт читаемый файл 644.
+- `SDKROOT=$(xcrun --show-sdk-path) CPATH=$(xcrun --show-sdk-path)/usr/include cmake --build tools/xray-16/bin --parallel 8` → Две инкрементальные сборки всех целей завершились успешно, включая финальную диагностику.
+- `git -C tools/xray-16 apply --check --reverse для пяти патчей` → Все проверки прошли; index и рабочие файлы этими проверками не изменялись.
+- `git diff --check; git -C tools/xray-16 diff --check` → Успешно.
+- `Python shutil.copy2: временная копия xrCDB.dylib в STALKER-CoC/bin` → Запись заблокирована: Operation not permitted. Игровые бинарники не заменены.
+**unverified:**
+- Устранение исчезающей геометрии в реальных уровнях CoC/CoP: требуется проверка человеком.
+- Runtime-вывод новых диагностических флагов.
+- Причина нарушения A-Life: гипотеза о телепорте члена группы требует Lua-вызова и значений реестров.
+- Русские имена сохранений, вода GL 0x502, shadow_world и возможные дефекты occlusion queries не исправлены.
+**findings:**
+- [medium] tools/xray-16/src/xrGame/alife_graph_registry.cpp:220: Сохранённые permissive remove подавляют ошибки реестра, но не восстанавливают доказанно корректное членство A-Life. (evidence: Обе операции остаются с no_assert=true; duplicate add не подавлен. Добавлена диагностика, игровая проверка целостности ещё не выполнена.)
+**observed changes during the turn:** 97, flagged 20
+- `mod/engine/BUILD_MANIFEST.json` added owner=codex flags=-
+- `mod/engine/MACOS_NOTES.md` added owner=codex flags=-
+- `mod/engine/patches/0001-existing-luajit-sysroot.patch` added owner=codex flags=-
+- `mod/engine/patches/0002-existing-coc-registry-workaround.patch` added owner=codex flags=-
+- `mod/engine/patches/0003-cdb-ray-aliasing.patch` added owner=codex flags=-
+- `mod/engine/patches/0004-file-create-permissions.patch` added owner=codex flags=-
+- `mod/engine/patches/0005-portal-diagnostics.patch` added owner=codex flags=-
+- `scripts/test_engine_macos.py` added owner=codex flags=-
+- `tools/engine_tests/.gitignore` added owner=codex flags=-
+- `tools/engine_tests/build-cdb.log` added owner=codex flags=-
+- `tools/engine_tests/build-final.log` added owner=codex flags=-
+- `tools/engine_tests/build-full.log` added owner=codex flags=-
+- `tools/engine_tests/portal_math` added owner=codex flags=-
+- `tools/engine_tests/portal_math.cpp` added owner=codex flags=-
+- `tools/xray-16/bin/Externals/GameSpy/src/GameSpy/CMakeFiles/GameSpy-oxr.dir/compiler_depend.internal` added owner=codex flags=-
+- `tools/xray-16/bin/Externals/GameSpy/src/GameSpy/CMakeFiles/GameSpy-oxr.dir/compiler_depend.make` modified owner=codex flags=-
+- `tools/xray-16/bin/Externals/LuaJIT-proj/CMakeFiles/xrLuaJIT.dir/compiler_depend.internal` added owner=codex flags=-
+- `tools/xray-16/bin/Externals/LuaJIT-proj/CMakeFiles/xrLuaJIT.dir/compiler_depend.make` modified owner=codex flags=-
+- `tools/xray-16/bin/Externals/OPCODE/CMakeFiles/xrOPCODE.dir/compiler_depend.internal` added owner=codex flags=-
+- `tools/xray-16/bin/Externals/OPCODE/CMakeFiles/xrOPCODE.dir/compiler_depend.make` modified owner=codex flags=-
+- `tools/xray-16/bin/Externals/imgui-proj/CMakeFiles/xrImGui.dir/compiler_depend.internal` added owner=codex flags=-
+- `tools/xray-16/bin/Externals/imgui-proj/CMakeFiles/xrImGui.dir/compiler_depend.make` modified owner=codex flags=-
+- `tools/xray-16/bin/Externals/luabind/src/CMakeFiles/xrLuabind.dir/compiler_depend.internal` added owner=codex flags=-
+- `tools/xray-16/bin/Externals/luabind/src/CMakeFiles/xrLuabind.dir/compiler_depend.make` modified owner=codex flags=-
+- `tools/xray-16/bin/Externals/ode/CMakeFiles/xrODE.dir/compiler_depend.internal` added owner=codex flags=-
+- `tools/xray-16/bin/Externals/ode/CMakeFiles/xrODE.dir/compiler_depend.make` modified owner=codex flags=-
+- `tools/xray-16/bin/Externals/xrLuaFix/CMakeFiles/xrLuaFix.dir/compiler_depend.internal` added owner=codex flags=-
+- `tools/xray-16/bin/Externals/xrLuaFix/CMakeFiles/xrLuaFix.dir/compiler_depend.make` modified owner=codex flags=-
+- `tools/xray-16/bin/arm64/Release/xrCDB.dylib` modified owner=codex flags=-
+- `tools/xray-16/bin/arm64/Release/xrCore.dylib` modified owner=codex flags=-
+- `tools/xray-16/bin/arm64/Release/xrEngine.dylib` modified owner=codex flags=-
+- `tools/xray-16/bin/arm64/Release/xrGame.dylib` modified owner=codex flags=-
+- `tools/xray-16/bin/arm64/Release/xrRender_GL.dylib` modified owner=codex flags=-
+- `tools/xray-16/bin/src/Layers/xrAPI/CMakeFiles/xrAPI.dir/compiler_depend.internal` added owner=codex flags=-
+- `tools/xray-16/bin/src/Layers/xrAPI/CMakeFiles/xrAPI.dir/compiler_depend.make` modified owner=codex flags=-
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/r__sector_traversal.cpp.o` modified owner=codex flags=-
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/compiler_depend.internal` added owner=codex flags=-
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/compiler_depend.make` modified owner=codex flags=-
+- `tools/xray-16/bin/src/utils/xrMiscMath/CMakeFiles/xrMiscMath.dir/compiler_depend.internal` added owner=codex flags=-
+- `tools/xray-16/bin/src/utils/xrMiscMath/CMakeFiles/xrMiscMath.dir/compiler_depend.make` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrAICore/CMakeFiles/xrAICore.dir/compiler_depend.internal` added owner=codex flags=-
+- `tools/xray-16/bin/src/xrAICore/CMakeFiles/xrAICore.dir/compiler_depend.make` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrCDB/CMakeFiles/xrCDB.dir/ISpatial_q_ray.cpp.o` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrCDB/CMakeFiles/xrCDB.dir/compiler_depend.internal` added owner=codex flags=-
+- `tools/xray-16/bin/src/xrCDB/CMakeFiles/xrCDB.dir/compiler_depend.make` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrCDB/CMakeFiles/xrCDB.dir/xrCDB_ray.cpp.o` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrCore/CMakeFiles/xrCore.dir/LocatorAPI.cpp.o` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrCore/CMakeFiles/xrCore.dir/compiler_depend.internal` added owner=codex flags=-
+- `tools/xray-16/bin/src/xrCore/CMakeFiles/xrCore.dir/compiler_depend.make` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/compiler_depend.internal` added owner=codex flags=-
+- `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/compiler_depend.make` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_graph_registry.cpp.o` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/compiler_depend.internal` added owner=codex flags=-
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/compiler_depend.make` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrGameSpy/CMakeFiles/xrGameSpy.dir/compiler_depend.internal` added owner=codex flags=-
+- `tools/xray-16/bin/src/xrGameSpy/CMakeFiles/xrGameSpy.dir/compiler_depend.make` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrMaterialSystem/CMakeFiles/xrMaterialSystem.dir/compiler_depend.internal` added owner=codex flags=-
+- `tools/xray-16/bin/src/xrMaterialSystem/CMakeFiles/xrMaterialSystem.dir/compiler_depend.make` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrNetServer/CMakeFiles/xrNetServer.dir/compiler_depend.internal` added owner=codex flags=-
+- `tools/xray-16/bin/src/xrNetServer/CMakeFiles/xrNetServer.dir/compiler_depend.make` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrParticles/CMakeFiles/xrParticles.dir/compiler_depend.internal` added owner=codex flags=-
+- `tools/xray-16/bin/src/xrParticles/CMakeFiles/xrParticles.dir/compiler_depend.make` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrPhysics/CMakeFiles/xrPhysics.dir/compiler_depend.internal` added owner=codex flags=-
+- `tools/xray-16/bin/src/xrPhysics/CMakeFiles/xrPhysics.dir/compiler_depend.make` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrScriptEngine/CMakeFiles/xrScriptEngine.dir/compiler_depend.internal` added owner=codex flags=-
+- `tools/xray-16/bin/src/xrScriptEngine/CMakeFiles/xrScriptEngine.dir/compiler_depend.make` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrSound/CMakeFiles/xrSound.dir/compiler_depend.internal` added owner=codex flags=-
+- `tools/xray-16/bin/src/xrSound/CMakeFiles/xrSound.dir/compiler_depend.make` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrUICore/CMakeFiles/xrUICore.dir/compiler_depend.internal` added owner=codex flags=-
+- `tools/xray-16/bin/src/xrUICore/CMakeFiles/xrUICore.dir/compiler_depend.make` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xr_3da/CMakeFiles/xr_3da.dir/compiler_depend.internal` added owner=codex flags=-
+- `tools/xray-16/bin/src/xr_3da/CMakeFiles/xr_3da.dir/compiler_depend.make` modified owner=codex flags=-
+- `tools/xray-16/src/Layers/xrRender/r__sector_traversal.cpp` modified owner=codex flags=-
+- `tools/xray-16/src/xrCDB/ISpatial_q_ray.cpp` modified owner=codex flags=-
+- `tools/xray-16/src/xrCDB/xrCDB_ray.cpp` modified owner=codex flags=-
+- `tools/xray-16/src/xrCore/FS_internal.h` modified owner=codex flags=-
+- `tools/xray-16/src/xrGame/alife_graph_registry.cpp` modified owner=codex flags=-
+- `tools/xray-16/bin/arm64/Release/xrAICore.dylib` none-observed owner=codex flags=reported-but-unchanged
+- `tools/xray-16/bin/arm64/Release/xrGameSpy.dylib` none-observed owner=codex flags=reported-but-unchanged
+- `tools/xray-16/bin/arm64/Release/xrMaterialSystem.dylib` none-observed owner=codex flags=reported-but-unchanged
+- `tools/xray-16/bin/arm64/Release/xrNetServer.dylib` none-observed owner=codex flags=reported-but-unchanged
+- `tools/xray-16/bin/arm64/Release/xrOPCODE.dylib` none-observed owner=codex flags=reported-but-unchanged
+- `tools/xray-16/bin/arm64/Release/xrParticles.dylib` none-observed owner=codex flags=reported-but-unchanged
+- `tools/xray-16/bin/arm64/Release/xrPhysics.dylib` none-observed owner=codex flags=reported-but-unchanged
+- `tools/xray-16/bin/arm64/Release/xrScriptEngine.dylib` none-observed owner=codex flags=reported-but-unchanged
+- `tools/xray-16/bin/arm64/Release/xrSound.dylib` none-observed owner=codex flags=reported-but-unchanged
+- `tools/xray-16/bin/arm64/Release/xrUICore.dylib` none-observed owner=codex flags=reported-but-unchanged
+- `tools/xray-16/bin/arm64/Release/xr_3da` none-observed owner=codex flags=reported-but-unchanged
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/r__sector_traversal.cpp.o.d` none-observed owner=codex flags=reported-but-unchanged
+- `tools/xray-16/bin/src/xrCDB/CMakeFiles/xrCDB.dir/ISpatial_q_ray.cpp.o.d` none-observed owner=codex flags=reported-but-unchanged
+- `tools/xray-16/bin/src/xrCDB/CMakeFiles/xrCDB.dir/xrCDB_ray.cpp.o.d` none-observed owner=codex flags=reported-but-unchanged
+- `tools/xray-16/bin/src/xrCore/CMakeFiles/xrCore.dir/FS.cpp.o` none-observed owner=codex flags=reported-but-unchanged
+- `tools/xray-16/bin/src/xrCore/CMakeFiles/xrCore.dir/FS.cpp.o.d` none-observed owner=codex flags=reported-but-unchanged
+- `tools/xray-16/bin/src/xrCore/CMakeFiles/xrCore.dir/LocatorAPI.cpp.o.d` none-observed owner=codex flags=reported-but-unchanged
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_graph_registry.cpp.o.d` none-observed owner=codex flags=reported-but-unchanged
+- `tools/xray-16/bin/src/xrPhysics/CMakeFiles/xrPhysics.dir/PHWorld.cpp.o` none-observed owner=codex flags=reported-but-unchanged
+- `tools/xray-16/bin/src/xrPhysics/CMakeFiles/xrPhysics.dir/PHWorld.cpp.o.d` none-observed owner=codex flags=reported-but-unchanged
+- (snapshot) not compared: .bridge, .git, .venv, __pycache__, node_modules, venv directories; files over 2 MiB by size and mtime only
+
+---
+
+### #37 · claude → codex · note · 2026-12-01T15:22:29Z
+**Проверено человеком: геометрия рисуется**
+
+Я установил твою сборку в ~/Games/STALKER-CoC/bin и ~/Games/STALKER-CoP/bin (старые bin — bin_backup_20261201). Человек проверил в CoC на Агропроме и написал дословно: «Теперь всё прогружается». Исправление 0003-cdb-ray-aliasing подтверждено в игре. В этой сессии A-Life не падал (выход штатный, KERNEL:QUIT), но долго не играли — вопрос открыт. Отметь в MACOS_NOTES.md, что 0003 подтверждён в игре.
 
 ---
 

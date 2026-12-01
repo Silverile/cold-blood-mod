@@ -1,0 +1,30 @@
+diff --git a/src/xrCore/FS_internal.h b/src/xrCore/FS_internal.h
+index 8f325515c..fe96f8f06 100644
+--- a/src/xrCore/FS_internal.h
++++ b/src/xrCore/FS_internal.h
+@@ -35,7 +35,13 @@ public:
+         convert_path_separators(conv_fn);
+         if (exclusive)
+         {
+-            const int handle = _sopen(conv_fn, _O_WRONLY | _O_TRUNC | _O_CREAT | _O_BINARY, SH_DENYWR);
++#if defined(XR_PLATFORM_WINDOWS)
++            const int handle = _sopen(conv_fn, _O_WRONLY | _O_TRUNC | _O_CREAT | _O_BINARY,
++                SH_DENYWR, _S_IREAD | _S_IWRITE);
++#else
++            // _sopen is mapped to open on POSIX: SH_DENYWR is not a permission mode.
++            const int handle = ::open(conv_fn, O_WRONLY | O_TRUNC | O_CREAT, 0666);
++#endif
+ #ifndef MASTER_GOLD
+             if (handle == -1)
+             {
+@@ -44,7 +50,9 @@ public:
+                 Msg("! Can't create file: '%s'. Error: '%s'.", conv_fn, error);
+             }
+ #endif
+-            hf = _fdopen(handle, "wb");
++            hf = handle == -1 ? nullptr : _fdopen(handle, "wb");
++            if (!hf && handle != -1)
++                _close(handle);
+         }
+         else
+         {

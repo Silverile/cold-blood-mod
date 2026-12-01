@@ -1,0 +1,197 @@
+{
+  "base_commit": "e973013044fd9afcfa4eb214a811988d14b71a0d",
+  "deployment": "blocked by filesystem sandbox; game binaries not replaced",
+  "patches": [
+    {
+      "file": "mod/engine/patches/0001-existing-luajit-sysroot.patch",
+      "sha256": "a13bbe88cf82a044926666cb3a5ed9f450126bb2ff45082c4f0157ddfd663952"
+    },
+    {
+      "file": "mod/engine/patches/0002-existing-coc-registry-workaround.patch",
+      "sha256": "c4d8decd9449a73d4bf0e035b72cb6ee4dd8d8d491bbeca0c0d5efa072875a4c"
+    },
+    {
+      "file": "mod/engine/patches/0003-cdb-ray-aliasing.patch",
+      "sha256": "e3fd9ca28440d71cec73df11c8305e861e5c4b0f61f4f9a0cc27cea387a8524d"
+    },
+    {
+      "file": "mod/engine/patches/0004-file-create-permissions.patch",
+      "sha256": "5d832904496207b22d6c36c522c835a9c00eeb1c6bb11051b75b082bff76a747"
+    },
+    {
+      "file": "mod/engine/patches/0005-portal-diagnostics.patch",
+      "sha256": "c5dd0b5423ab1bc0c859b2b861801543e64a36559716a7ad037e6b67dc6affee"
+    }
+  ],
+  "binaries": [
+    {
+      "file": "tools/xray-16/bin/arm64/Release/xrAICore.dylib",
+      "sha256": "0f8d6c59fb533bedc21e3164e5a201482528c7e1372f2b9143b9b798b0aea7cf"
+    },
+    {
+      "file": "tools/xray-16/bin/arm64/Release/xrAPI.dylib",
+      "sha256": "14392d41774c883e7ce085a68492249998a43c98f7666876ab17706d08f2a94d"
+    },
+    {
+      "file": "tools/xray-16/bin/arm64/Release/xrCDB.dylib",
+      "sha256": "4b58860c8380d74bd1fd7bec9418e50bf61a778d3e5b05251d517b0d5c02b421"
+    },
+    {
+      "file": "tools/xray-16/bin/arm64/Release/xrCore.dylib",
+      "sha256": "161dfb2c00a3e7e609b39d57749772dba8e710d83cec3c459b2a4592c872cc49"
+    },
+    {
+      "file": "tools/xray-16/bin/arm64/Release/xrEngine.dylib",
+      "sha256": "457faa5d06e7896afba119d807b2d993505467e789a6d4f92c3f4bdaafa1f6c6"
+    },
+    {
+      "file": "tools/xray-16/bin/arm64/Release/xrGame.dylib",
+      "sha256": "beaee641af9524d717dd37a306cd21c85bd7158ed5bb7be9e76e2255185f2da1"
+    },
+    {
+      "file": "tools/xray-16/bin/arm64/Release/xrGameSpy.dylib",
+      "sha256": "01627794f3fdc96f18a0655d8272d0e335003605eebc60cc12668188b1560465"
+    },
+    {
+      "file": "tools/xray-16/bin/arm64/Release/xrLuaJIT.dylib",
+      "sha256": "ff4cfd1a02122afbef65cee70076049fdd088bd13abb52343f65a17c8272493f"
+    },
+    {
+      "file": "tools/xray-16/bin/arm64/Release/xrLuabind.dylib",
+      "sha256": "69f1557e4b96eb671b68e2147c4ea24a81adaccf6bb0e277f3a110acda6105bf"
+    },
+    {
+      "file": "tools/xray-16/bin/arm64/Release/xrMaterialSystem.dylib",
+      "sha256": "e092adb30686735e4d9da7f20bf65691b8814022a8b10000f83a8c33b2fc5165"
+    },
+    {
+      "file": "tools/xray-16/bin/arm64/Release/xrNetServer.dylib",
+      "sha256": "197027aba63526d73adf98ab3ade0dfebf92c919c37705064cf4d1c0bb386cc9"
+    },
+    {
+      "file": "tools/xray-16/bin/arm64/Release/xrODE.dylib",
+      "sha256": "34dadc33f1c1d6cb23d6704732e658cc1cd4c599ddd0c6e374b8a3940415203c"
+    },
+    {
+      "file": "tools/xray-16/bin/arm64/Release/xrOPCODE.dylib",
+      "sha256": "70f19618165e2c2be62ee68b886c782adc1d96ff55566f4532e9594a2d7e04c2"
+    },
+    {
+      "file": "tools/xray-16/bin/arm64/Release/xrParticles.dylib",
+      "sha256": "e8026b6dd5f214e033d6350da41bb434d259b9d0b9578cc49f41c7b3856cfef5"
+    },
+    {
+      "file": "tools/xray-16/bin/arm64/Release/xrPhysics.dylib",
+      "sha256": "3832c827d47381812df2965523492fea836572b5c4b7cb42174ee77fa0945538"
+    },
+    {
+      "file": "tools/xray-16/bin/arm64/Release/xrRender_GL.dylib",
+      "sha256": "0e32c360b353a3bd4300d390b5474fb319abc212685521dd2ff7bcc2136492ed"
+    },
+    {
+      "file": "tools/xray-16/bin/arm64/Release/xrScriptEngine.dylib",
+      "sha256": "1ec15dc3624c5a82fbf6c2b36b997a7272526c91095e57397c979d4742ffed19"
+    },
+    {
+      "file": "tools/xray-16/bin/arm64/Release/xrSound.dylib",
+      "sha256": "f3c8607b94f2ba09f8bb381e6d09be3fac43710241ddfb583c8adbdf3ac5a67e"
+    },
+    {
+      "file": "tools/xray-16/bin/arm64/Release/xrUICore.dylib",
+      "sha256": "30aba567e79e3ef60d0b68031427f90a3ff6fe2762c4fe11631f2bcf24151052"
+    },
+    {
+      "file": "tools/xray-16/bin/arm64/Release/xr_3da",
+      "sha256": "1357b6fe358f01c34946d0ba4eda983c5effaae7c48f347a3106f12951b22d0f"
+    }
+  ],
+  "generated_build_files_updated_since_patch_snapshot": [
+    "tools/xray-16/bin/Externals/GameSpy/src/GameSpy/CMakeFiles/GameSpy-oxr.dir/compiler_depend.internal",
+    "tools/xray-16/bin/Externals/GameSpy/src/GameSpy/CMakeFiles/GameSpy-oxr.dir/compiler_depend.make",
+    "tools/xray-16/bin/Externals/LuaJIT-proj/CMakeFiles/xrLuaJIT.dir/compiler_depend.internal",
+    "tools/xray-16/bin/Externals/LuaJIT-proj/CMakeFiles/xrLuaJIT.dir/compiler_depend.make",
+    "tools/xray-16/bin/Externals/OPCODE/CMakeFiles/xrOPCODE.dir/compiler_depend.internal",
+    "tools/xray-16/bin/Externals/OPCODE/CMakeFiles/xrOPCODE.dir/compiler_depend.make",
+    "tools/xray-16/bin/Externals/imgui-proj/CMakeFiles/xrImGui.dir/compiler_depend.internal",
+    "tools/xray-16/bin/Externals/imgui-proj/CMakeFiles/xrImGui.dir/compiler_depend.make",
+    "tools/xray-16/bin/Externals/luabind/src/CMakeFiles/xrLuabind.dir/compiler_depend.internal",
+    "tools/xray-16/bin/Externals/luabind/src/CMakeFiles/xrLuabind.dir/compiler_depend.make",
+    "tools/xray-16/bin/Externals/ode/CMakeFiles/xrODE.dir/compiler_depend.internal",
+    "tools/xray-16/bin/Externals/ode/CMakeFiles/xrODE.dir/compiler_depend.make",
+    "tools/xray-16/bin/Externals/xrLuaFix/CMakeFiles/xrLuaFix.dir/compiler_depend.internal",
+    "tools/xray-16/bin/Externals/xrLuaFix/CMakeFiles/xrLuaFix.dir/compiler_depend.make",
+    "tools/xray-16/bin/arm64/Release/xrAICore.dylib",
+    "tools/xray-16/bin/arm64/Release/xrCDB.dylib",
+    "tools/xray-16/bin/arm64/Release/xrCore.dylib",
+    "tools/xray-16/bin/arm64/Release/xrEngine.dylib",
+    "tools/xray-16/bin/arm64/Release/xrGame.dylib",
+    "tools/xray-16/bin/arm64/Release/xrGameSpy.dylib",
+    "tools/xray-16/bin/arm64/Release/xrMaterialSystem.dylib",
+    "tools/xray-16/bin/arm64/Release/xrNetServer.dylib",
+    "tools/xray-16/bin/arm64/Release/xrOPCODE.dylib",
+    "tools/xray-16/bin/arm64/Release/xrParticles.dylib",
+    "tools/xray-16/bin/arm64/Release/xrPhysics.dylib",
+    "tools/xray-16/bin/arm64/Release/xrRender_GL.dylib",
+    "tools/xray-16/bin/arm64/Release/xrScriptEngine.dylib",
+    "tools/xray-16/bin/arm64/Release/xrSound.dylib",
+    "tools/xray-16/bin/arm64/Release/xrUICore.dylib",
+    "tools/xray-16/bin/arm64/Release/xr_3da",
+    "tools/xray-16/bin/src/Layers/xrAPI/CMakeFiles/xrAPI.dir/compiler_depend.internal",
+    "tools/xray-16/bin/src/Layers/xrAPI/CMakeFiles/xrAPI.dir/compiler_depend.make",
+    "tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/r__sector_traversal.cpp.o",
+    "tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/r__sector_traversal.cpp.o.d",
+    "tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/compiler_depend.internal",
+    "tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/compiler_depend.make",
+    "tools/xray-16/bin/src/utils/xrMiscMath/CMakeFiles/xrMiscMath.dir/compiler_depend.internal",
+    "tools/xray-16/bin/src/utils/xrMiscMath/CMakeFiles/xrMiscMath.dir/compiler_depend.make",
+    "tools/xray-16/bin/src/xrAICore/CMakeFiles/xrAICore.dir/compiler_depend.internal",
+    "tools/xray-16/bin/src/xrAICore/CMakeFiles/xrAICore.dir/compiler_depend.make",
+    "tools/xray-16/bin/src/xrCDB/CMakeFiles/xrCDB.dir/ISpatial_q_ray.cpp.o",
+    "tools/xray-16/bin/src/xrCDB/CMakeFiles/xrCDB.dir/ISpatial_q_ray.cpp.o.d",
+    "tools/xray-16/bin/src/xrCDB/CMakeFiles/xrCDB.dir/compiler_depend.internal",
+    "tools/xray-16/bin/src/xrCDB/CMakeFiles/xrCDB.dir/compiler_depend.make",
+    "tools/xray-16/bin/src/xrCDB/CMakeFiles/xrCDB.dir/xrCDB_ray.cpp.o",
+    "tools/xray-16/bin/src/xrCDB/CMakeFiles/xrCDB.dir/xrCDB_ray.cpp.o.d",
+    "tools/xray-16/bin/src/xrCore/CMakeFiles/xrCore.dir/FS.cpp.o",
+    "tools/xray-16/bin/src/xrCore/CMakeFiles/xrCore.dir/FS.cpp.o.d",
+    "tools/xray-16/bin/src/xrCore/CMakeFiles/xrCore.dir/LocatorAPI.cpp.o",
+    "tools/xray-16/bin/src/xrCore/CMakeFiles/xrCore.dir/LocatorAPI.cpp.o.d",
+    "tools/xray-16/bin/src/xrCore/CMakeFiles/xrCore.dir/compiler_depend.internal",
+    "tools/xray-16/bin/src/xrCore/CMakeFiles/xrCore.dir/compiler_depend.make",
+    "tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/compiler_depend.internal",
+    "tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/compiler_depend.make",
+    "tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_graph_registry.cpp.o",
+    "tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_graph_registry.cpp.o.d",
+    "tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/compiler_depend.internal",
+    "tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/compiler_depend.make",
+    "tools/xray-16/bin/src/xrGameSpy/CMakeFiles/xrGameSpy.dir/compiler_depend.internal",
+    "tools/xray-16/bin/src/xrGameSpy/CMakeFiles/xrGameSpy.dir/compiler_depend.make",
+    "tools/xray-16/bin/src/xrMaterialSystem/CMakeFiles/xrMaterialSystem.dir/compiler_depend.internal",
+    "tools/xray-16/bin/src/xrMaterialSystem/CMakeFiles/xrMaterialSystem.dir/compiler_depend.make",
+    "tools/xray-16/bin/src/xrNetServer/CMakeFiles/xrNetServer.dir/compiler_depend.internal",
+    "tools/xray-16/bin/src/xrNetServer/CMakeFiles/xrNetServer.dir/compiler_depend.make",
+    "tools/xray-16/bin/src/xrParticles/CMakeFiles/xrParticles.dir/compiler_depend.internal",
+    "tools/xray-16/bin/src/xrParticles/CMakeFiles/xrParticles.dir/compiler_depend.make",
+    "tools/xray-16/bin/src/xrPhysics/CMakeFiles/xrPhysics.dir/PHWorld.cpp.o",
+    "tools/xray-16/bin/src/xrPhysics/CMakeFiles/xrPhysics.dir/PHWorld.cpp.o.d",
+    "tools/xray-16/bin/src/xrPhysics/CMakeFiles/xrPhysics.dir/compiler_depend.internal",
+    "tools/xray-16/bin/src/xrPhysics/CMakeFiles/xrPhysics.dir/compiler_depend.make",
+    "tools/xray-16/bin/src/xrScriptEngine/CMakeFiles/xrScriptEngine.dir/compiler_depend.internal",
+    "tools/xray-16/bin/src/xrScriptEngine/CMakeFiles/xrScriptEngine.dir/compiler_depend.make",
+    "tools/xray-16/bin/src/xrSound/CMakeFiles/xrSound.dir/compiler_depend.internal",
+    "tools/xray-16/bin/src/xrSound/CMakeFiles/xrSound.dir/compiler_depend.make",
+    "tools/xray-16/bin/src/xrUICore/CMakeFiles/xrUICore.dir/compiler_depend.internal",
+    "tools/xray-16/bin/src/xrUICore/CMakeFiles/xrUICore.dir/compiler_depend.make",
+    "tools/xray-16/bin/src/xr_3da/CMakeFiles/xr_3da.dir/compiler_depend.internal",
+    "tools/xray-16/bin/src/xr_3da/CMakeFiles/xr_3da.dir/compiler_depend.make"
+  ],
+  "test_result": {
+    "vertical_rays_before_patch_mismatches": 25,
+    "vertical_rays_total": 49,
+    "vertical_rays_after_patch_mismatches": 0,
+    "oblique_rays_total": 2000,
+    "oblique_rays_after_patch_mismatches": 0,
+    "exclusive_writer_mode": "0644",
+    "exclusive_writer_readback": true
+  }
+}

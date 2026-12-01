@@ -1,0 +1,50 @@
+diff --git a/src/xrCDB/ISpatial_q_ray.cpp b/src/xrCDB/ISpatial_q_ray.cpp
+index 9046c5339..a1e21e3a6 100644
+--- a/src/xrCDB/ISpatial_q_ray.cpp
++++ b/src/xrCDB/ISpatial_q_ray.cpp
+@@ -1,4 +1,5 @@
+ #include "stdafx.h"
++#include <cstring>
+ #include "ISpatial.h"
+ #include "xrCore/_fbox.h"
+ #include "xrCore/Threading/Lock.hpp"
+@@ -36,7 +37,12 @@ struct alignas(16) ray_t
+     vec_t fwd_dir;
+ };
+ 
+-ICF u32& uf(float& x) { return (u32&)x; }
++ICF u32 uf(const float& x)
++{
++    u32 bits;
++    std::memcpy(&bits, &x, sizeof(bits));
++    return bits;
++}
+ ICF bool isect_fpu(const Fvector& min, const Fvector& max, const ray_t& ray, Fvector& coord)
+ {
+     Fvector MaxT;
+diff --git a/src/xrCDB/xrCDB_ray.cpp b/src/xrCDB/xrCDB_ray.cpp
+index 09c7e92b6..36a468bda 100644
+--- a/src/xrCDB/xrCDB_ray.cpp
++++ b/src/xrCDB/xrCDB_ray.cpp
+@@ -3,6 +3,7 @@
+ 
+ #include "xrCore/_fbox.h"
+ #include "xrCDB.h"
++#include <cstring>
+ 
+ #if defined(XR_ARCHITECTURE_X86) || defined(XR_ARCHITECTURE_X64) || defined(XR_ARCHITECTURE_E2K) || defined(XR_ARCHITECTURE_PPC64)
+ #include <xmmintrin.h>
+@@ -37,7 +38,12 @@ struct alignas(16) ray_t
+     vec_t fwd_dir;
+ };
+ 
+-ICF u32& uf(float& x) { return (u32&)x; }
++ICF u32 uf(const float& x)
++{
++    u32 bits;
++    std::memcpy(&bits, &x, sizeof(bits));
++    return bits;
++}
+ ICF bool isect_fpu(const Fvector& min, const Fvector& max, const ray_t& ray, Fvector& coord)
+ {
+     Fvector MaxT;

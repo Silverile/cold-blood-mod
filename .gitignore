@@ -17,3 +17,6 @@ tools/chapters/
 __pycache__/
 *.pyc
 .venv/
+
+# Локальная копия движка OpenXRay (свои правки — в mod/engine/patches/)
+tools/xray-16/

@@ -1,0 +1,56 @@
+diff --git a/src/xrGame/alife_graph_registry.cpp b/src/xrGame/alife_graph_registry.cpp
+index 134b2fb8b..5428b3517 100644
+--- a/src/xrGame/alife_graph_registry.cpp
++++ b/src/xrGame/alife_graph_registry.cpp
+@@ -157,6 +157,21 @@ void CALifeGraphRegistry::detach(CSE_Abstract& object, CSE_ALifeInventoryItem* i
+ 
+ void CALifeGraphRegistry::add(CSE_ALifeDynamicObject* object, GameGraph::_GRAPH_ID game_vertex_id, bool update)
+ {
++    if (strstr(Core.Params, "-alife_registry_diag") && ai().game_graph().valid_vertex_id(game_vertex_id))
++    {
++        const bool at_vertex = m_objects[game_vertex_id].objects().objects().count(object->ID) != 0;
++        const bool at_level = m_level && level().objects().count(object->ID) != 0;
++        if ((!object->m_bOnline && object->used_ai_locations() && at_vertex) ||
++            (update && m_level && at_level &&
++                ai().game_graph().vertex(game_vertex_id)->level_id() == level().level_id()))
++        {
++            const auto* monster = smart_cast<CSE_ALifeMonsterAbstract*>(object);
++            Msg("[CB_ALIFE] duplicate add id=%u old_vertex=%u target=%u online=%u direct=%u group=%u vertex_entry=%u level_entry=%u",
++                u32(object->ID), u32(object->m_tGraphID), u32(game_vertex_id), u32(object->m_bOnline),
++                u32(object->m_bDirectControl), monster ? u32(monster->m_group_id) : 0xffffu,
++                u32(at_vertex), u32(at_level));
++        }
++    }
+ #ifdef DEBUG
+     if (psAI_Flags.test(aiALife))
+     {
+@@ -181,6 +196,18 @@ void CALifeGraphRegistry::add(CSE_ALifeDynamicObject* object, GameGraph::_GRAPH_
+ 
+ void CALifeGraphRegistry::remove(CSE_ALifeDynamicObject* object, GameGraph::_GRAPH_ID game_vertex_id, bool update)
+ {
++    if (strstr(Core.Params, "-alife_registry_diag") && ai().game_graph().valid_vertex_id(game_vertex_id))
++    {
++        const bool at_vertex = m_objects[game_vertex_id].objects().objects().count(object->ID) != 0;
++        const bool at_level = m_level && level().objects().count(object->ID) != 0;
++        if ((object->used_ai_locations() && !at_vertex) || (update && m_level && !at_level))
++        {
++            const auto* monster = smart_cast<CSE_ALifeMonsterAbstract*>(object);
++            Msg("[CB_ALIFE] missing remove id=%u vertex=%u online=%u direct=%u group=%u vertex_entry=%u level_entry=%u",
++                u32(object->ID), u32(game_vertex_id), u32(object->m_bOnline), u32(object->m_bDirectControl),
++                monster ? u32(monster->m_group_id) : 0xffffu, u32(at_vertex), u32(at_level));
++        }
++    }
+     if (object->used_ai_locations() /**&& object->interactive()**/)
+     {
+ #ifdef DEBUG
+@@ -190,8 +217,8 @@ void CALifeGraphRegistry::remove(CSE_ALifeDynamicObject* object, GameGraph::_GRA
+                 game_vertex_id);
+         }
+ #endif
+-        m_objects[game_vertex_id].objects().remove(object->ID);
++        m_objects[game_vertex_id].objects().remove(object->ID, true); // local CoC fix: tolerate objects missing from the vertex registry
+     }
+     if (update && m_level)
+-        level().remove(object, ai().game_graph().vertex(game_vertex_id)->level_id() != level().level_id());
++        level().remove(object, true); // local CoC fix: was no_assert only for other levels
+ }
