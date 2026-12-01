@@ -1,0 +1,19 @@
+# Тексты романов (авторское право) — не публикуем
+Glushkov_Roman_*.txt
+*.fb2
+*.epub
+
+# Нарезанные главы — пересоздаются scripts/split_novel.py из исходников
+tools/chapters/
+
+# Рабочие файлы сессии Claude <-> Codex
+.bridge/
+
+# Локальные настройки Claude Code
+.claude/settings.local.json
+
+# Системное и Python
+.DS_Store
+__pycache__/
+*.pyc
+.venv/
