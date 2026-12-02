@@ -1,0 +1,63 @@
+-- Developer-only one-shot console command inbox. Disabled unless -cb_dev is set.
+local enabled, last_poll = false, nil
+local function emit(message)
+    if type(log1)=="function" then log1("[CB_CMD] "..message) end
+    if type(flush1)=="function" then flush1() end
+end
+function actor_on_update()
+    if not enabled or not (db and db.actor) then return end
+    -- CoC creates an actor on its temporary new-game level too. Keep the inbox
+    -- untouched until the real level and its scripts are ready.
+    local level_name=level and type(level.name)=="function" and level.name() or nil
+    if not level_name or level_name=="" or level_name=="fake_start" then return end
+    local now=time_global()
+    if last_poll and now>=last_poll and now-last_poll<1000 then return end
+    last_poll=now
+    local path=getFS():update_path("$app_data_root$","cb_cmd.txt")
+    local claim=path..".running"
+    local pending=io.open(path,"rb")
+    if not pending then return end
+    pending:close()
+    -- Never overwrite a stale claim, even on platforms whose rename replaces files.
+    local previous=io.open(claim,"rb")
+    if previous then previous:close();emit("ERROR stale .running file; inspect/remove manually");return end
+    local ok,err=os.rename(path,claim)
+    if not ok then emit("ERROR claim: "..tostring(err));return end
+    local file=io.open(claim,"rb")
+    if not file then emit("ERROR cannot read claimed file");return end
+    local text=file:read(65537) or "";file:close()
+    -- Consume before executing: commands may change level or reload the Lua VM.
+    ok,err=os.remove(claim)
+    if not ok then emit("ERROR consume: "..tostring(err));return end
+    if #text>65536 or text:find("%z") then emit("ERROR invalid/oversized batch");return end
+    local commands={}
+    for line in (text.."\n"):gmatch("([^\n]*)\n") do
+        line=line:gsub("\r$",""):match("^%s*(.-)%s*$")
+        if line~="" then commands[#commands+1]=line end
+    end
+    if #commands>64 then emit("ERROR more than 64 commands");return end
+    for _,line in ipairs(commands) do
+        emit("> "..line)
+        local executed,why=pcall(function()
+            local source=line:match("^run_string%s+(.*)$")
+            if source or line=="run_string" then
+                -- Native run_string queues wrappers sharing one global function:
+                -- multiple queued strings can all run the last compiled wrapper.
+                local chunk,reason=loadstring(source or "", "@cb_cmd")
+                if not chunk then error("compile: "..tostring(reason),0) end
+                setfenv(chunk,_G)
+                chunk()
+            else
+                get_console():execute(line)
+            end
+        end)
+        if not executed then emit("ERROR execute: "..tostring(why)) end
+    end
+end
+function on_game_start()
+    local args=type(command_line)=="function" and command_line() or ""
+    enabled=(" "..args.." "):find("%s%-cb_dev%s")~=nil
+    if not enabled then return end
+    RegisterScriptCallback("actor_on_update",actor_on_update)
+    emit("enabled; inbox cb_cmd.txt (one-shot, 1 second polling)")
+end
