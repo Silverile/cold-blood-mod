@@ -1,0 +1,27 @@
+[logic]
+active = remark@battle
+
+[remark@battle]
+anim = sit
+meet = no_meet
+combat_ignore_cond = true
+combat_ignore_keep_when_attacked = true
+gather_items_enabled = false
+help_wounded_enabled = false
+corpse_detection_enabled = false
+
+[beh@approach]
+behavior_state = beh_move
+target = lvid:16592
+walk_dist = 1000
+jog_dist = 2000
+near_desired_dist = 1
+far_desired_dist = 1
+walk_anim = patrol
+jog_anim = patrol
+run_anim = patrol
+wait_anim = guard
+delay_anim = guard
+combat_ignore_cond = true
+combat_ignore_keep_when_attacked = true
+meet = no_meet

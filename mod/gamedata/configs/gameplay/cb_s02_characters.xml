@@ -42,4 +42,56 @@
     <start_dialog>cb_s02_bulba</start_dialog>
     <money min="0" max="0" infinitive="0" />
   </specific_character>
+  <specific_character id="cb_s02_delegate_commander" no_random="1">
+    <name>CB2_MONOLITH</name>
+    <icon>ui_inGame2_monolit_2</icon>
+    <class>cb_s02_delegate_commander</class>
+    <community>monolith</community>
+    <terrain_sect>stalker_terrain</terrain_sect>
+    <rank>900</rank>
+    <reputation>0</reputation>
+    <visual>actors\stalker_monolith\stalker_monolith_2</visual>
+    <snd_config>characters_voice\human_01\monolith\</snd_config>
+    <supplies>[spawn] \n wpn_ak74 \n ammo_5.45x39_fmj = 3 \n device_torch \n</supplies>
+    <money min="0" max="0" infinitive="0" />
+  </specific_character>
+  <specific_character id="cb_s02_delegate_rifle" no_random="1">
+    <name>CB2_MONOLITH</name>
+    <icon>ui_inGame2_monolit_2</icon>
+    <class>cb_s02_delegate_rifle</class>
+    <community>monolith</community>
+    <terrain_sect>stalker_terrain</terrain_sect>
+    <rank>900</rank>
+    <reputation>0</reputation>
+    <visual>actors\stalker_monolith\stalker_monolith_2</visual>
+    <snd_config>characters_voice\human_01\monolith\</snd_config>
+    <supplies>[spawn] \n wpn_ak74 \n ammo_5.45x39_fmj = 3 \n device_torch \n</supplies>
+    <money min="0" max="0" infinitive="0" />
+  </specific_character>
+  <specific_character id="cb_s02_delegate_exo" no_random="1">
+    <name>CB2_MONOLITH</name>
+    <icon>ui_inGame2_monolit_2</icon>
+    <class>cb_s02_delegate_exo</class>
+    <community>monolith</community>
+    <terrain_sect>stalker_terrain</terrain_sect>
+    <rank>900</rank>
+    <reputation>0</reputation>
+    <visual>actors\stalker_monolith\stalker_monolith_4</visual>
+    <snd_config>characters_voice\human_01\monolith\</snd_config>
+    <supplies>[spawn] \n wpn_groza \n ammo_9x39_ap = 3 \n device_torch \n</supplies>
+    <money min="0" max="0" infinitive="0" />
+  </specific_character>
+  <specific_character id="cb_s02_delegate_gauss" no_random="1">
+    <name>CB2_MONOLITH</name>
+    <icon>ui_inGame2_monolit_2</icon>
+    <class>cb_s02_delegate_gauss</class>
+    <community>monolith</community>
+    <terrain_sect>stalker_terrain</terrain_sect>
+    <rank>900</rank>
+    <reputation>0</reputation>
+    <visual>actors\stalker_monolith\stalker_monolith_2</visual>
+    <snd_config>characters_voice\human_01\monolith\</snd_config>
+    <supplies>[spawn] \n wpn_gauss \n ammo_gauss = 3 \n device_torch \n</supplies>
+    <money min="0" max="0" infinitive="0" />
+  </specific_character>
 </xml>

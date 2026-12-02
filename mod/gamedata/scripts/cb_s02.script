@@ -407,7 +407,11 @@ local function guarded_update()
         if err~=last_error then logmsg("ERROR "..err);last_error=err end
     elseif last_error then logmsg("update recovered");last_error=nil end
 end
-function actor_on_first_update() marker_seen={};tick=time_global();guarded_update() end
+function actor_on_first_update()
+    marker_seen={};tick=time_global()
+    if cb_s02_battle.first_update(live()) then return end
+    guarded_update()
+end
 function actor_on_update()
     local now=time_global();if tick and now>=tick and now-tick<1000 then return end
     tick=now;guarded_update()
@@ -415,7 +419,11 @@ end
 function npc_on_net_spawn(npc,se)
     local s=live();if not s or s.resetting or not npc then return end
     for _,kind in ipairs(roles) do if npc:id()==s.ids[kind] then identify(s,kind,npc);configure(s,kind,npc);return end end
+    if cb_s02_battle.observe(s,npc) then return end
     cb_s02_scene.observe(s,npc)
+end
+function npc_on_hit_callback(npc,amount,direction,who,bone)
+    cb_s02_battle.hit(live(),npc,amount,direction,who,bone)
 end
 function monster_on_net_spawn(npc) local s=live();if s then cb_s02_scene.observe(s,npc) end end
 function on_game_start()
@@ -424,6 +432,7 @@ function on_game_start()
     RegisterScriptCallback("npc_on_net_spawn",npc_on_net_spawn)
     RegisterScriptCallback("actor_on_hit_callback",actor_on_hit_callback)
     RegisterScriptCallback("monster_on_net_spawn",monster_on_net_spawn)
+    RegisterScriptCallback("npc_on_hit_callback",npc_on_hit_callback)
 end
 function start()
     if not ready() then logmsg("ERROR load a separate test save first");return false end
@@ -448,6 +457,7 @@ function status()
         for id,record in pairs(s.scene.isolated or {}) do logmsg("scene isolated id="..id.." section="..record.section) end
     end
     for k,v in pairs(s.flags) do logmsg(k.."="..tostring(v)) end
+    cb_s02_battle.status(s)
     for k,id in pairs(s.ids) do
         local se=owned(s,k)
         -- Inventory children keep their creation graph vertex; their parent carries them.
@@ -482,9 +492,16 @@ function accept_deal(a,b)
 end
 function can_group_orders() local s=live();return s and s.stage=="CB2_Deal" and not cb_s02_scene.active(s) or false end
 function can_scene_prepare() return cb_s02_scene.can_prepare(live()) end
-function can_scene_cancel() return cb_s02_scene.active(live()) end
+function can_scene_cancel() return cb_s02_battle.can_cancel(live()) end
 function prepare_scene(a,b) if member_is(a,b) then return cb_s02_scene.prepare(live()) end;return false end
-function cancel_scene(a,b) if member_is(a,b) then return cb_s02_scene.cancel(live(),true) end;return false end
+function cancel_scene(a,b) if member_is(a,b) and can_scene_cancel() then return cb_s02_scene.cancel(live(),true) end;return false end
+function can_trade() return cb_s02_battle.can_start(live()) end
+function can_tripwire() return cb_s02_battle.can_tripwire(live()) end
+function begin_trade(a,b) if is_mrakobes(a,b) then return cb_s02_battle.begin(live()) end;return false end
+function place_tripwire(a,b) if is_bulba(a,b) then return cb_s02_battle.tripwire(live()) end;return false end
+function debug_arrival() return cb_s02_battle.debug_arrival(live()) end
+function debug_window(w) return cb_s02_battle.debug_window(live(),w) end
+function debug_reset_battle() return cb_s02_battle.debug_reset(live()) end
 -- Explicit recovery helper if the actor cannot reach a staged NPC.
 function debug_prepare_scene() local s=live();return s and cb_s02_scene.prepare(s) or false end
 function debug_cancel_scene() local s=live();return s and cb_s02_scene.cancel(s,true) or false end
@@ -505,7 +522,7 @@ local function builder(dialog)
     local id=0
     return function(parent,key,action,condition,script)
         local n=tostring(id);id=id+1
-        local phrase=assert(dialog:AddPhrase("CB_S02_"..key,n,parent or "",-10000));local h=phrase:GetPhraseScript()
+        local phrase=assert(dialog:AddPhrase(key:sub(1,4)=="CB2_" and key or "CB_S02_"..key,n,parent or "",-10000));local h=phrase:GetPhraseScript()
         if action then h:AddAction("cb_s02."..action) end
         if condition then h:AddPrecondition("cb_s02."..condition) end
         if script then h:SetScriptText("cb_s02."..script) end
@@ -538,6 +555,8 @@ for _,role in ipairs(roles) do
         local add=builder(dialog);local r=add(nil,({korsar="K_001",mrakobes="M_001",bulba="B_001"})[kind])
         local prep=add(r,"SCENE_PREPARE","prepare_scene","can_scene_prepare");add(prep,"SCENE_PREPARE_ACK")
         local cancel=add(r,"SCENE_CANCEL","cancel_scene","can_scene_cancel");add(cancel,"SCENE_CANCEL_ACK")
+        if kind=="mrakobes" then local a=add(r,"CB2_WAIT_GUESTS",nil,"can_trade");add(a,"CB2_PRE_001","begin_trade") end
+        if kind=="bulba" then local a=add(r,"CB2_TRIPWIRE",nil,"can_tripwire");local b=add(a,"CB2_PRE_002");add(b,"CB2_AGREE","place_tripwire");add(b,"ACK") end
         local go=add(r,"FOLLOW","follow","can_group_orders");add(go,"FOLLOW_ACK")
         local stop=add(r,"WAIT","wait","can_group_orders");add(stop,"WAIT_ACK")
         add(r,"ACK")

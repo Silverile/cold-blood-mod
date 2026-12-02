@@ -12,4 +12,20 @@
     <class>cb_s02_bulba</class>
     <specific_character>cb_s02_bulba</specific_character>
   </character>
+  <character id="cb_s02_delegate_commander">
+    <class>cb_s02_delegate_commander</class>
+    <specific_character>cb_s02_delegate_commander</specific_character>
+  </character>
+  <character id="cb_s02_delegate_rifle">
+    <class>cb_s02_delegate_rifle</class>
+    <specific_character>cb_s02_delegate_rifle</specific_character>
+  </character>
+  <character id="cb_s02_delegate_exo">
+    <class>cb_s02_delegate_exo</class>
+    <specific_character>cb_s02_delegate_exo</specific_character>
+  </character>
+  <character id="cb_s02_delegate_gauss">
+    <class>cb_s02_delegate_gauss</class>
+    <specific_character>cb_s02_delegate_gauss</specific_character>
+  </character>
 </xml>

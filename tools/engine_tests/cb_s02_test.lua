@@ -140,6 +140,7 @@ local pet=life:create('bar_dolg_general_petrenko_stalker',pos(),30000,1700,65535
 local vor=life:create('bar_dolg_leader',pos(),30000,1700,65535)
 function get_story_object_id(name) return ({bar_dolg_general_petrenko_stalker=pet.id,bar_dolg_leader=vor.id})[name] end
 local function fresh()
+ local battle_env=setmetatable({},{__index=_G});local battle_chunk=assert(loadfile(BATTLE_SCRIPT));setfenv(battle_chunk,battle_env);battle_chunk();cb_s02_battle=battle_env
  local site_env=setmetatable({},{__index=_G});local site_chunk=assert(loadfile(SCENE_SITES_SCRIPT));setfenv(site_chunk,site_env);site_chunk();cb_s02_scene_sites=site_env
  local scene_env=setmetatable({},{__index=_G});local scene_chunk=assert(loadfile(SCENE_SCRIPT));setfenv(scene_chunk,scene_env);scene_chunk();cb_s02_scene=scene_env
  local env=setmetatable({},{__index=_G});env.this=env

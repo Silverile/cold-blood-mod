@@ -13,6 +13,7 @@ end
 local function member(s,kind) return matching(s.ids[kind],"cb_s02_"..kind) end
 local function is_party(s,id)
     if id==db.actor:id() then return true end
+    if cb_s02_battle.owns(s,id) then return true end
     for _,kind in ipairs(roles) do if s.ids[kind]==id then return true end end
     return false
 end
@@ -116,6 +117,7 @@ local function scan(s)
 end
 function configure(s,kind,npc)
     if not active(s) then return false end
+    if cb_s02_battle.configure_party(s,kind,npc) then return true end
     local sc=s.scene
     -- Own ALL active-scene callbacks: ordinary wait/follow must not replace scene logic
     -- while the remaining members are still being placed.
@@ -170,6 +172,7 @@ function prepare(s)
 end
 function cancel(s,restore_positions)
     if not active(s) then return true end
+    cb_s02_battle.cleanup(s)
     local sc=s.scene
     for id,saved in pairs(sc.isolated) do
         local se=matching(id,saved.section)
@@ -212,6 +215,7 @@ function update(s)
         return true
     end
     sc.warned=nil
+    if cb_s02_battle.update(s) then return true end
     if sc.phase=="clearing" then
         sc.phase="placing";sc.placed={}
     end

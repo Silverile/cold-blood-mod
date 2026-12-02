@@ -31,14 +31,24 @@ def main():
         assert ('invulnerable = false' if role=='korsar' else 'invulnerable = true') in logic
     chars=parse(C/'gameplay/cb_s02_characters.xml')
     for ch in chars.findall('specific_character'):
-        assert ch.findtext('visual').startswith('actors\\stalker_merc\\stalker_merc2') and ch.findtext('community')=='dolg'
+        if ch.attrib['id'].startswith('cb_s02_delegate_'):
+            assert ch.findtext('community')=='monolith' and ch.findtext('name')=='CB2_MONOLITH'
+            assert 'wpn_gauss' in ch.findtext('supplies') if ch.attrib['id'].endswith('gauss') else True
+        else:assert ch.findtext('visual').startswith('actors\\stalker_merc\\stalker_merc2') and ch.findtext('community')=='dolg'
     player=['TOPIC_P','TOPIC_V','P_002','LEGEND','HALF','REFUSE','SNIPER','FAKE','ACCEPT','FOLLOW','WAIT','ACK','SCENE_PREPARE','SCENE_CANCEL']
     for a in json.loads((R/'tools/engine_tests/cb_s02_stroyka_sources.json').read_text())['anchors']:
         by_path[a['path']]={'level_vertex':a['lv'],'game_vertex':a['gv'],'path_point_count':a['count'],'raw_xyz':a['xyz']}
     code='SCENE_SCRIPT=[=['+str(R/'mod/gamedata/scripts/cb_s02_scene.script')+']=]\nSCENE_SITES_SCRIPT=[=['+str(R/'mod/gamedata/scripts/cb_s02_scene_sites.script')+']=]\nSCRIPT=[=['+str(R/'mod/gamedata/scripts/cb_s02.script')+']=]\nSTRINGS={' + ','.join('["'+k+'"]=true' for k in strings)+'}\n'
-    code+='PLAYERS={'+','.join('["CB_S02_'+k+'"]=true' for k in player)+'}\nANCHORS={\n'
+    code+='BATTLE_SCRIPT=[=['+str(R/'mod/gamedata/scripts/cb_s02_battle.script')+']=]\n'
+    routes=json.loads((R/'tools/engine_tests/cb_s02_battle_sources.json').read_text())['paths']
+    def lua(v):
+        if isinstance(v,dict):return '{'+','.join('["'+k+'"]='+lua(x) for k,x in v.items())+'}'
+        if isinstance(v,list):return '{'+','.join(lua(x) for x in v)+'}'
+        return str(v)
+    code+='BATTLE_ANCHORS='+lua(routes)+'\n'
+    code+='PLAYERS={'+','.join('["CB_S02_'+k+'"]=true' for k in player)+','+','.join('["'+k+'"]=true' for k in ['CB2_WAIT_GUESTS','CB2_TRIPWIRE','CB2_AGREE'])+'}\nANCHORS={\n'
     for path,a in by_path.items():code+='["'+path+'"]={lv='+str(a['level_vertex'])+',gv='+str(a['game_vertex'])+',count='+str(a['path_point_count'])+',xyz={'+','.join(str(v) for v in a['raw_xyz'])+'}},\n'
-    code+='}\n'+(R/'tools/engine_tests/cb_s02_test.lua').read_text()
+    code+='}\n'+(R/'tools/engine_tests/cb_s02_test.lua').read_text()+'\n'+(R/'tools/engine_tests/cb_s02_battle_test.lua').read_text()
     lib=ctypes.CDLL(str(R/('tools/xray-16/bin/x64/Release/LuaJIT.dll' if sys.platform=='win32' else 'tools/xray-16/bin/arm64/Release/xrLuaJIT.dylib')))
     if '--coc-escapes' in sys.argv:
         lib.lj_allow_escape_sequences.argtypes=[ctypes.c_int];lib.lj_allow_escape_sequences(0)
