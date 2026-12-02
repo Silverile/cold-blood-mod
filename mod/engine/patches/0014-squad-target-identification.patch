@@ -1,0 +1,19 @@
+diff --git a/src/xrGame/HUDTarget.cpp b/src/xrGame/HUDTarget.cpp
+index 4f1cd800f..30e59f391 100644
+--- a/src/xrGame/HUDTarget.cpp
++++ b/src/xrGame/HUDTarget.cpp
+@@ -152,7 +152,13 @@ void CHUDTarget::Render()
+     if (psHUD_Flags.test(HUD_CROSSHAIR_DIST))
+         F->OutSkip();
+ 
+-    if (psHUD_Flags.test(HUD_INFO))
++    // Disguised slice02 allies still need identification with hud_info disabled.
++    // Exact addon sections only; keep the user's global HUD setting untouched.
++    const bool cbSquadTarget = IsGameTypeSingle() && PP.RQ.O &&
++        (!xr_strcmp(PP.RQ.O->cNameSect(), "cb_s02_korsar") ||
++         !xr_strcmp(PP.RQ.O->cNameSect(), "cb_s02_mrakobes") ||
++         !xr_strcmp(PP.RQ.O->cNameSect(), "cb_s02_bulba"));
++    if (psHUD_Flags.test(HUD_INFO) || cbSquadTarget)
+     {
+         bool const is_poltergeist = PP.RQ.O && !!smart_cast<CPoltergeist*>(PP.RQ.O);
+ 

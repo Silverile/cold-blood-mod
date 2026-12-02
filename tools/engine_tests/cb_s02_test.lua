@@ -93,9 +93,9 @@ local function wrap(o) if not o then return nil end;local p=newproxy(proxy);back
 level={name=function() return current end,object_by_id=function(id) assert(type(id)=="number");return wrap(online[id]) end,
  patrol_path_exists=function(path) return ANCHORS[path]~=nil end,valid_vertex=function(v) return type(v)=="number" and v>0 and v<1000000 end,
  vertex_position=function(v) if scout_cells[v] then return scout_cells[v] end;for _,a in pairs(ANCHORS) do if a.lv==v then return pos(unpack(a.xyz)) end end;return pos() end,
- map_has_object_spot=function(id,kind) return marks[id] and 1 or 0 end,
- map_add_object_spot_ser=function(id,kind,label) marks[id]=true end,
- map_remove_object_spot=function(id) marks[id]=nil end}
+ map_has_object_spot=function(id,kind) return marks[id] and marks[id][kind] and 1 or 0 end,
+ map_add_object_spot_ser=function(id,kind,label) marks[id]=marks[id] or {};marks[id][kind]=label end,
+ map_remove_object_spot=function(id,kind) if marks[id] then marks[id][kind]=nil end end}
 function level.vertex_id(p) return actor:level_vertex_id() end
 function level.vertex_in_direction(base,direction,radius)
  if scout_cells[base] then return disconnected_scout_nav and base or actor:level_vertex_id() end
@@ -164,6 +164,14 @@ local plan=s.ids.plan;assert(not cb.accept_deal(actor,online[vor.id]))
 advance(cb);local ids={s.ids.korsar,s.ids.mrakobes,s.ids.bulba};assert(ids[1] and ids[2] and ids[3])
 assert(not objects[ids[1]].inv and objects[ids[2]].inv and objects[ids[3]].inv)
 for _,id in ipairs(ids) do assert(objects[id].no_jobs and db.storage[id].active_section=='remark@wait') end
+for i,role in ipairs({'KORSAR','MRAKOBES','BULBA'}) do
+ assert(marks[ids[i]].blue_location=='CB_S02_'..role and not marks[ids[i]].secondary_task_location)
+end
+-- Existing saves retain old task markers; migrate only our squad's markers.
+marks[ids[1]].blue_location=nil;marks[ids[1]].secondary_task_location='old';s.markers[ids[1]]=true
+advance(cb)
+assert(marks[ids[1]].blue_location=='CB_S02_KORSAR' and not marks[ids[1]].secondary_task_location)
+assert(marks[pet.id].secondary_task_location=='CB_S02_TOPIC_P')
 assert(not cb.follow(actor,online[pet.id]));assert(cb.follow(actor,online[ids[2]]));advance(cb)
 for _,id in ipairs(ids) do assert(db.storage[id].active_section=='beh@follow') end
 -- Revision1 saves rebind combat and replace only live client visuals, preserving identities/health.
@@ -251,6 +259,7 @@ print('CB_S02 scout safety: hostile destination/combat-owner refusal and disconn
 print('CB_S02 scout carry: same-level immediate cells, occupied/wrong-floor rejection, once-only movement, persisted disable, wait/scene exclusion, no-slot expiry and cross-level reload OK (mock API)')
 -- Dead Korsar is not teleported/recreated, while the two protected characters remain.
 objects[ids[1]].living=false;advance(cb);assert(s.flags.CB2_KorsarDead and nextid==count)
+assert(not marks[ids[1]].blue_location and marks[ids[2]].blue_location)
 -- Corrupt/reused tracked ID cannot be deleted by reset.
 local oldK=objects[ids[1]];objects[ids[1]]={id=ids[1],section_name=function() return 'foreign_npc' end}
 deferred=true;cb.reset();assert(s.resetting and objects[pet.id] and root.cb_s01.flags.sentinel)
@@ -290,6 +299,11 @@ SIMBOARD.smarts_by_names.ros_smart_stalker_killers1.respawn_params=respawn
 root=copy(root);cb=fresh();s=cb.status()
 for _=1,8 do advance(cb) end
 assert(s.scene.phase=='ready' and s.stage=='CB2_Ambush' and scene_saves==1)
+-- Scene's early return must not suppress marker repair or client visual migration.
+local scene_member=s.ids.mrakobes
+marks[scene_member].blue_location=nil;objects[scene_member].visual='actors\\stalker_neutral\\stalker_neutral_1'
+advance(cb)
+assert(marks[scene_member].blue_location=='CB_S02_MRAKOBES' and objects[scene_member].visual:find('stalker_merc2b',1,true))
 assert(not locals[1].online and not local_group.online)
 for _,role in ipairs({'mrakobes','bulba'}) do
  local id=s.ids[role];assert(db.storage[id].active_section=='walker@scene' and objects[id].position.y>9)
@@ -314,6 +328,8 @@ intruder.allow_online=false
 cb.debug_cancel_scene();assert(intruder.allow_online==false)
 intruder.section_name=old_section
 cb.reset();assert(root.cb_s01.flags.sentinel and objects[local_group.id])
+for _,by_type in pairs(marks) do assert(not by_type.blue_location and not by_type.secondary_task_location) end
+print('CB_S02 identity: named blue map/minimap markers, old-save migration, death/reset removal and active-scene repair OK (mock API)')
 print('CB_S02 scene2a: group-root offline isolation, story blockers, respawn mask restore/reload, upper-floor placement, one checkpoint, callback intruders, cancellation/ID reuse OK (mock scheduler, not native A-Life)')
 -- Compile graph, check native/player turn parity and all handlers/labels.
 local phrases=0

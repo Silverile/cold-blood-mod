@@ -38,6 +38,35 @@ local function marker(s,id,label)
     end
     marker_seen[id]=level.name()
 end
+-- Blue spots have both PDA/minimap icons and above/below-floor indicators in CoC.
+-- Keep this separate from AI configuration: scene placement bypasses follower logic.
+local function identify(s,kind,npc)
+    local id=s.ids[kind];if not id then return end
+    s.squad_markers=s.squad_markers or {}
+    if s.markers[id] then
+        level.map_remove_object_spot(id,"secondary_task_location");s.markers[id]=nil
+    end
+    local se=owned(s,kind)
+    if not se or not se:alive() then
+        if s.squad_markers[id] then level.map_remove_object_spot(id,"blue_location");s.squad_markers[id]=nil end
+        return
+    end
+    if level.map_has_object_spot(id,"blue_location")==0 then
+        level.map_add_object_spot_ser(id,"blue_location",text(kind:upper()))
+    end
+    s.squad_markers[id]=true
+    if npc_level(se)~=level.name() then return end
+    npc=npc or level.object_by_id(id);if not npc or not npc:alive() then return end
+    if npc:get_visual_name()~=visuals[kind] then
+        npc:set_visual_name(visuals[kind])
+        logmsg("visual migration "..kind.." id="..id.." -> "..visuals[kind])
+    end
+    local st=db.storage[id]
+    if st and not st.cb_s02_identity then
+        npc:force_set_goodwill(1000,db.actor);db.actor:force_set_goodwill(1000,npc)
+        st.cb_s02_identity=true
+    end
+end
 local function native_id(s,kind)
     local id=s.native[kind];local se=id and alife():object(id)
     if not se or se:section_name()~=native[kind] then
@@ -91,10 +120,6 @@ local function configure(s,kind,npc)
     npc=npc or level.object_by_id(se.id);if not npc or not npc:alive() then return end
     local st=db.storage[se.id];if not st then return end
     local filename="scripts\\cb_s02\\"..kind..".ltx"
-    if npc:get_visual_name()~=visuals[kind] then
-        npc:set_visual_name(visuals[kind])
-        logmsg("visual migration "..kind.." id="..se.id.." -> "..visuals[kind])
-    end
     local wanted=s.flags.CB2_Following and "beh@follow" or "remark@wait"
     if st.cb_s02_revision~=2 or st.ini_filename~=filename then
         local ini=ini_file(filename)
@@ -109,7 +134,7 @@ local function configure(s,kind,npc)
         xr_logic.switch_to_section(npc,st.ini,wanted)
         logmsg("mode "..kind.."="..wanted)
     end
-    marker(s,se.id,kind:upper())
+    identify(s,kind,npc)
 end
 -- Only individual relations of our live followers are changed. No faction-wide ceasefire.
 local function party_id(s,id)
@@ -324,7 +349,9 @@ local function cleanup(s)
         if se then alife():release(se,true);remaining=true end
     end
     for id in pairs(s.markers) do level.map_remove_object_spot(id,"secondary_task_location") end
+    for id in pairs(s.squad_markers or {}) do level.map_remove_object_spot(id,"blue_location") end
     s.markers={}
+    s.squad_markers={}
     if remaining then
         for _,kind in ipairs({"plan","korsar","mrakobes","bulba"}) do if owned(s,kind) then return false end end
     end
@@ -334,6 +361,7 @@ local function update()
     context="update/state"
     local s=live();if not s then return end
     if s.resetting then cleanup(s);return end
+    for _,kind in ipairs(roles) do identify(s,kind) end
     local p=native_id(s,"petrenko");local v=native_id(s,"voronin")
     if p then marker(s,p,"TOPIC_P") end;if v then marker(s,v,"TOPIC_V") end
     if level.name()=="l05_bar" and (not p or not v) and not s.flags.CB2_NativeMissing then s.flags.CB2_NativeMissing=true;news("OFFLINE") end
@@ -386,7 +414,7 @@ function actor_on_update()
 end
 function npc_on_net_spawn(npc,se)
     local s=live();if not s or s.resetting or not npc then return end
-    for _,kind in ipairs(roles) do if npc:id()==s.ids[kind] then configure(s,kind,npc);return end end
+    for _,kind in ipairs(roles) do if npc:id()==s.ids[kind] then identify(s,kind,npc);configure(s,kind,npc);return end end
     cb_s02_scene.observe(s,npc)
 end
 function monster_on_net_spawn(npc) local s=live();if s then cb_s02_scene.observe(s,npc) end end
