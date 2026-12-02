@@ -410,6 +410,69 @@ local function go_impl(name)
     return true
 end
 function go(name) return cb_perf.measure("tp.go",go_impl,name) end
+-- Local diagnostic placement only; does not advance quest state or change level.
+local function near_impl(name)
+    if not actor_ready() then return fail("near: load a scouting save first") end
+    if in_progress() then return fail("near: jump already pending") end
+    local allowed={shpala=true,chup=true,chip_box=true,ledger_box=true,radist=true}
+    local id
+    if name=="sidorovich" then
+        id=get_story_object_id("esc_m_trader")
+    elseif allowed[name] then
+        local state=alife_storage_manager.get_state().cb_s01
+        id=state and state.ids and state.ids[name]
+    else return fail("near: unknown target "..tostring(name)) end
+    local se=id and alife():object(id)
+    if not se then return fail("near "..name..": object is missing") end
+    local gv=se.m_game_vertex_id
+    if not finite(gv) or not game_graph():valid_vertex_id(gv) then return fail("near: invalid game vertex") end
+    local destination=alife():level_name(game_graph():vertex(gv):level_id())
+    if destination~=level.name() then return fail("near "..name..": on "..tostring(destination).."; use go first") end
+    local base=se.m_level_vertex_id
+    local obj=level.object_by_id(id)
+    if not obj then return fail("near "..name..": object is not online") end
+    local raw=obj:position()
+    if not level.valid_vertex(base) then return fail("near: invalid target navigation") end
+    local origin=level.vertex_position(base)
+    if (origin.x-raw.x)^2+(origin.z-raw.z)^2>16 or math.abs(origin.y-raw.y)>2 then
+        return fail("near: target/nav mismatch")
+    end
+    local forward=obj:direction()
+    local angle=math.atan2(forward.z,forward.x)
+    local best,best_lv,best_score
+    -- Prefer the object's front, but allow a side when the front has no AI cell.
+    for _,offset in ipairs({0,math.pi/4,-math.pi/4,math.pi/2,-math.pi/2,math.pi}) do
+        for _,radius in ipairs({1.5,2,1.25}) do
+            local a=angle+offset
+            local lv=level.vertex_in_direction(base,vector():set(math.cos(a),0,math.sin(a)),radius)
+            if level.valid_vertex(lv) and db.actor:accessible(lv) then
+                local p=level.vertex_position(lv)
+                local dx,dz=p.x-raw.x,p.z-raw.z
+                local distance=math.sqrt(dx*dx+dz*dz)
+                if distance>=1 and distance<=2.5 and math.abs(p.y-origin.y)<.65 then
+                    local back=level.vertex_in_direction(lv,vector():set(origin.x-p.x,0,origin.z-p.z),
+                        math.sqrt((origin.x-p.x)^2+(origin.z-p.z)^2)+.1)
+                    local score=math.abs(distance-1.5)+math.abs(offset)*.25
+                    if back==base and (not best_score or score<best_score) then
+                        best,best_lv,best_score=p,lv,score
+                    end
+                end
+            end
+        end
+    end
+    if not best then return fail("near "..name..": no connected accessible adjacent cell") end
+    local heading=-vector():set(raw.x-best.x,0,raw.z-best.z):getH()
+    db.actor:set_actor_position(vector():set(best.x,best.y+.20,best.z))
+    db.actor:set_actor_direction(heading)
+    say(string.format("near %s id=%d level=%s vertex=%u pos=(%.3f %.3f %.3f) heading=%.3f",
+        name,id,destination,best_lv,best.x,best.y+.20,best.z,heading),true)
+    return true
+end
+function near(name)
+    local ok,result,reason=pcall(near_impl,name)
+    if not ok then return fail("near: "..tostring(result)) end
+    return result,reason
+end
 function mark(name)
     if not actor_ready() then return fail("load a scouting save first") end
     if in_progress() then return fail("cannot mark while a jump is pending") end
