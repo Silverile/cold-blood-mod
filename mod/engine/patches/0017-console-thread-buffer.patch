@@ -1,0 +1,61 @@
+--- a/src/xrScriptEngine/script_thread.cpp
++++ b/src/xrScriptEngine/script_thread.cpp
+@@ -9,6 +9,7 @@
+ #include "pch.hpp"
+ #include "script_thread.hpp"
+ #include "script_engine.hpp"
++#include "console_thread_source.hpp"
+ 
+ #ifdef USE_DEBUGGER
+ #include "script_debugger.hpp"
+@@ -36,7 +37,7 @@
+     lua_State* engineLua = scriptEngine->lua();
+     try
+     {
+-        string256 S;
++        xr_string S;
+         if (!do_string)
+         {
+             m_script_name = caNamespaceName;
+@@ -45,8 +46,8 @@
+         else
+         {
+             m_script_name = "console command";
+-            xr_sprintf(S, "function %s()\n%s\nend\n", main_function, caNamespaceName);
+-            int l_iErrorCode = luaL_loadbuffer(engineLua, S, xr_strlen(S), "@console_command");
++            S = console_thread_source<xr_string>(main_function, caNamespaceName);
++            int l_iErrorCode = luaL_loadbuffer(engineLua, S.c_str(), S.size(), "@console_command");
+             if (!l_iErrorCode)
+             {
+                 l_iErrorCode = lua_pcall(engineLua, 0, 0, 0);
+@@ -75,10 +76,10 @@
+             lua_sethook(lua(), CScriptEngine::lua_hook_call, LUA_MASKLINE | LUA_MASKCALL | LUA_MASKRET, 0);
+ #endif
+         if (!do_string)
+-            xr_sprintf(S, "%s.main()", caNamespaceName);
++            S = xr_string(caNamespaceName) + ".main()";
+         else
+-            xr_sprintf(S, "%s()", main_function);
+-        if (!scriptEngine->load_buffer(lua(), S, xr_strlen(S), "@_thread_main"))
++            S = xr_string(main_function) + "()";
++        if (!scriptEngine->load_buffer(lua(), S.c_str(), S.size(), "@_thread_main"))
+             return;
+         m_active = true;
+     }
+--- /dev/null
++++ b/src/xrScriptEngine/console_thread_source.hpp
+@@ -0,0 +1,14 @@
++#pragma once
++
++// String may use the engine allocator. Grow with the command, including the
++// wrapper, rather than formatting arbitrary console input into string256.
++template <typename String>
++String console_thread_source(const char* function_name, const char* command)
++{
++    String source("function ");
++    source += function_name;
++    source += "()\n";
++    source += command;
++    source += "\nend\n";
++    return source;
++}
