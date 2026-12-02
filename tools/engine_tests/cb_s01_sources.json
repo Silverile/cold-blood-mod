@@ -136,5 +136,14 @@
     "flag": "CB_BoltPouchGiven",
     "migration": "Old CB_BoltsGiven=true without new flag -> grant pouch once on actor update",
     "runtime": "Human #65 confirms rus, stationary informant, password/trap and briefing; pouch grant not yet game-tested"
+  },
+  "userdata_equality_fix": {
+    "report": "Claude bridge #68",
+    "expression": "checked_boxes[kind] == obj",
+    "cause": "CScriptGameObject luabind userdata equality not exported; object_rep.cpp operator dispatcher raises No such operator defined",
+    "fix": "binder-local db.storage[id].cb_s01_box_revision numeric flag; no cached userdata comparisons",
+    "diagnostics": "xpcall with step and traceback; first/60th identical errors and recovery message",
+    "verification": "Strict fresh-userdata mock reproduces removed expression; fixed update passes; injected native error checks context, traceback and deduplication",
+    "runtime": "Not yet game-tested"
   }
 }

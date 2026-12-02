@@ -2,7 +2,9 @@
 local version=1
 local tick=nil
 local box_visual="dynamics\\box\\box_metall_01"
-local checked_boxes={}
+local context="idle"
+local last_error=nil
+local error_count=0
 local defs={
     informant={section="cb_s01_informant",level="l01_escape",path="esc_smart_terrain_2_12_home_2",title="CB_S01_X_CONTACT"},
     shpala={section="cb_s01_shpala",level="l01_escape",path="esc_smart_terrain_2_12_home_1",title="CB_S01_X_SHPALA"},
@@ -62,6 +64,7 @@ local function marker(id,title)
     end
 end
 local function create(s,kind,parent)
+    context="create/"..kind
     if s.created[kind] then return owned(s,kind) end -- dead/removed entities never silently respawn
     local def=defs[kind]
     local pos,lvid,gvid
@@ -77,6 +80,7 @@ local function create(s,kind,parent)
     return obj
 end
 local function configure(s,kind,npc)
+    context="configure/"..kind
     local se=owned(s,kind)
     if se then se:brain():can_choose_alife_tasks(false) end
     npc=npc or client(s,kind)
@@ -105,14 +109,21 @@ local function configure(s,kind,npc)
     end
 end
 local function configure_box(s,kind)
+    context="configure_box/"..kind.."/lookup"
     local obj=client(s,kind)
-    if not obj or checked_boxes[kind]==obj then return end
+    if not obj then return end
+    -- Never compare luabind game-object userdata: CScriptGameObject has no __eq.
+    local st=db.storage[obj:id()]
+    if not st or st.cb_s01_box_revision==1 then return end
+    context="configure_box/"..kind.."/type"
     assert(obj:is_inventory_box(),"wrong runtime class for "..kind)
+    context="configure_box/"..kind.."/unlock"
     obj:inv_box_closed(false,"")
     obj:inv_box_can_take(true)
     obj:set_nonscript_usable(true)
     obj:set_tip_text(defs[kind].title)
-    checked_boxes[kind]=obj
+    st.cb_s01_box_revision=1 -- binder-local Lua data; resets when a new client binder spawns
+    context="configure_box/"..kind.."/diagnostics"
     local visual=obj:get_visual_name()
     logmsg("box "..kind.." online=true id="..obj:id().." visual="..tostring(visual).." closed="..tostring(obj:inv_box_closed_status()))
     if visual~=box_visual then
@@ -152,14 +163,18 @@ local function reconcile(s)
     end
 end
 local function update()
+    context="update/state"
     local s=active();if not s then return end
     if s.flags.CB_TrapBlocked then
         if level.name()~="l01_escape" then s.flags.CB_TrapLeft=true
         elseif s.flags.CB_TrapLeft then s.flags.CB_TrapBlocked=false;logmsg("trap retry unlocked after level return") end
     end
-    ensure_scene(s);reconcile(s)
+    context="update/scene";ensure_scene(s)
+    context="update/reconcile";reconcile(s)
     -- One-time upgrade for saves which already completed the old bolt grant.
+    context="update/bolt_pouch_migration"
     if s.flags.CB_BoltsGiven and not s.flags.CB_BoltPouchGiven then give_bolts() end
+    context="update/captain"
     if level.name()=="l03_agroprom" and s.stage~="CB_NotStarted" then
         local se=owned(s,"chup")
         if se and not se:alive() then
@@ -172,7 +187,23 @@ local function update()
         end
     end
 end
-function actor_on_first_update() local ok,err=pcall(update);if not ok then error_msg(err) end end
+function actor_on_first_update()
+    local signature
+    local ok,err=xpcall(update,function(message)
+        signature="step="..context..": "..tostring(message)
+        if debug and debug.traceback then return debug.traceback(signature,2) end
+        return signature
+    end)
+    if ok then
+        if last_error then logmsg("update recovered after "..error_count.." failure(s)") end
+        last_error=nil;error_count=0
+    elseif signature~=last_error then
+        last_error=signature;error_count=1;error_msg(err)
+    else
+        error_count=error_count+1
+        if error_count%60==0 then error_msg(signature.." (repeated "..error_count.." times)") end
+    end
+end
 function actor_on_update()
     local now=time_global()
     if tick and now>=tick and now-tick<750 then return end

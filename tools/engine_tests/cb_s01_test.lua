@@ -44,12 +44,12 @@ function life:create(section,p,lv,gv,parent)
     function cl:is_inventory_box() return section:match('_box$')~=nil end
     function cl:position() return se.position end
     function cl:get_visual_name() return self.visual end
-    function cl:inv_box_closed(v,reason) self.closed=v end
+    function cl:inv_box_closed(v,reason) assert(type(v)=="boolean" and type(reason)=="string");self.closed=v end
     function cl:inv_box_closed_status() return self.closed or false end
-    function cl:inv_box_can_take(v) self.can_take=v end
+    function cl:inv_box_can_take(v) assert(type(v)=="boolean");self.can_take=v end
     function cl:inv_box_can_take_status() return self.can_take end
-    function cl:set_nonscript_usable(v) self.usable=v end
-    function cl:set_tip_text(v) self.tip=v end
+    function cl:set_nonscript_usable(v) assert(type(v)=="boolean");self.usable=v end
+    function cl:set_tip_text(v) assert(type(v)=="string");self.tip=v end
     function cl:parent() return parent==1 and actor or online[parent] end
     online[se.id]=cl
     db.storage[se.id]={ini_filename="<customdata>",active_section="walker@old_patrol"}
@@ -63,7 +63,17 @@ function system_ini() return {section_exist=function() return true end} end
 function game_graph() return {valid_vertex_id=function() return true end,vertex=function() return {level_id=function() return 1 end} end} end
 function patrol(path) return {count=function() return 1 end,level_vertex_id=function() return 5 end,game_vertex_id=function() return 7 end,point=pos} end
 local marks={}
-level={name=function() return current end,object_by_id=function(id) return online[id] end,patrol_path_exists=function() return true end,
+-- Distinct userdata wrappers for the same native object; unsupported __eq like luabind.
+local backing=setmetatable({},{__mode="k"})
+local prototype=newproxy(true)
+getmetatable(prototype).__eq=function() error("No such operator defined",0) end
+getmetatable(prototype).__index=function(proxy,key) return backing[proxy][key] end
+getmetatable(prototype).__newindex=function(proxy,key,value) backing[proxy][key]=value end
+local function wrap(obj)
+    if not obj then return nil end
+    local proxy=newproxy(prototype);backing[proxy]=obj;return proxy
+end
+level={name=function() return current end,object_by_id=function(id) assert(type(id)=="number");return wrap(online[id]) end,patrol_path_exists=function() return true end,
     valid_vertex=function() return true end,vertex_position=pos,map_has_object_spot=function(id) return marks[id] and 1 or 0 end,
     map_add_object_spot_ser=function(id) marks[id]=true end,map_remove_object_spot=function(id) marks[id]=nil end}
 function level.get_target_obj() return nil end
@@ -121,9 +131,31 @@ assert(objects[s.ids.chip].parent==s.ids.chip_box and objects[s.ids.ledger].pare
 assert(online[s.ids.chip_box].can_take and online[s.ids.chip_box].usable and not online[s.ids.chip_box].closed)
 assert(math.abs(objects[s.ids.chip_box].position.y-2.03)<.0001) -- raw patrol point, 3 cm lift
 cb.inspect()
+local a,b=level.object_by_id(s.ids.chip_box),level.object_by_id(s.ids.chip_box)
+local equalOK,equalError=pcall(function() return a==b end)
+assert(not equalOK and equalError=="No such operator defined") -- the removed cache expression
+cb.actor_on_first_update();cb.actor_on_first_update()
+for _,line in ipairs(logs) do assert(not line:find("ERROR:",1,true),line) end
+-- A deliberately bad native call must report its exact step/stack and deduplicate repeats.
+local realUnlock=online[s.ids.chip_box].inv_box_closed
+online[s.ids.chip_box].inv_box_closed=function() error("injected native failure",0) end
+db.storage[s.ids.chip_box].cb_s01_box_revision=nil
+local beforeFailure=#logs;cb.actor_on_first_update();cb.actor_on_first_update()
+local errorLines=0
+for i=beforeFailure+1,#logs do
+    if logs[i]:find("ERROR:",1,true) then
+        errorLines=errorLines+1
+        assert(logs[i]:find("step=configure_box/chip_box/unlock",1,true) and logs[i]:find("stack traceback",1,true))
+    end
+end
+assert(errorLines==1)
+online[s.ids.chip_box].inv_box_closed=realUnlock
+cb.actor_on_first_update();assert(logs[#logs]:find("update recovered after 2 failure(s)",1,true))
+print("cb_s01: strict userdata equality regression, argument types, error context/traceback/deduplication/recovery OK")
 -- Old saves keep the ghost visual: report it, never silently delete/recreate loot.
 local spawnCount=nextid
 online[s.ids.chip_box].visual='dynamics\\equipment_cache\\equipment_box_01_case'
+db.storage[s.ids.chip_box].cb_s01_box_revision=nil -- a newly loaded binder
 cb=fresh();cb.actor_on_first_update();assert(nextid==spawnCount and s.stage=="CB_Briefed")
 local warned=false;for _,line in ipairs(logs) do if line:find('legacy box visual',1,true) then warned=true end end
 assert(warned)
