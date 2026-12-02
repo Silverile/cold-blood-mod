@@ -168,5 +168,15 @@
     "migration": "release only matching old cb_s01_informant; defer while talking; retain CB state; old profile/section files kept for save compatibility",
     "handoff": "tracked item ID and actual inventory checked; native GE_DESTROY is asynchronous; CB_Returned waits for confirmed absence; flags prevent duplicate receipts; reload retries pending deletion",
     "runtime": "0010 plus initial scenes confirmed by human #75; native Sidorovich adaptation and return branch not game-tested"
+  },
+  "performance_update": {
+    "baseline": "6b9d966",
+    "interval_ms": 1000,
+    "per_frame": "time gate only; full update once/sec; cb_tp has no actor_on_update",
+    "profiler": "cb_perf.script; global command_line -cb_perf; native profile_timer time in microseconds, ScriptEngineScript.cpp:98-149",
+    "benchmark": "tools/engine_tests/cb_s01_perf.json, mocked engine calls; not actual FPS",
+    "pause": "session-only Lua pause, preserves CB state and native NPCs",
+    "ledger_fix": "finish_return auto-hands held tracked ledger; already Returned saves auto-hand on begin_contact with native Sidorovich",
+    "runtime": "Human #78 confirmed native Sidorovich/plate return/trade; FPS optimization and automatic ledger return not game-tested"
   }
 }

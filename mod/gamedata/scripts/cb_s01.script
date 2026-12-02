@@ -1,6 +1,8 @@
 -- CoC 1.4.22 + OpenXRay; ASCII source. State is owned by CoC's per-save marshal storage.
 local version=1
 local tick=nil
+local paused=false
+local contact_marker_id,contact_marker_level=nil,nil
 local context="idle"
 local last_error=nil
 local error_count=0
@@ -31,6 +33,7 @@ local function root()
 end
 local function state() return ready() and root().cb_s01 or nil end
 local function active()
+    if paused then return nil end
     local s=state()
     return s and s.version==version and s.enabled and s or nil
 end
@@ -83,7 +86,6 @@ end
 local function configure(s,kind,npc)
     context="configure/"..kind
     local se=owned(s,kind)
-    if se then se:brain():can_choose_alife_tasks(false) end
     npc=npc or client(s,kind)
     if not npc or not npc:alive() then return end
     local hostile=kind=="chup" and s.flags.CB_Duel
@@ -95,14 +97,20 @@ local function configure(s,kind,npc)
         xr_logic.configure_schemes(npc,ini,filename,modules.stype_stalker,"logic","")
         xr_logic.activate_by_section(npc,ini,hostile and "walker@fight" or "walker@idle","",true)
         st.cb_s01_logic_revision=3
+        st.cb_s01_settings=nil
         if not hostile then
             local p=point(defs[kind]);npc:set_npc_position(p)
         end
         logmsg("bound stationary logic "..kind.." id="..npc:id().." revision=3")
     end
-    npc:invulnerable(kind~="chup")
-    npc:force_set_goodwill(hostile and -5000 or 1000,db.actor)
-    db.actor:force_set_goodwill(hostile and -5000 or 1000,npc)
+    local settings=hostile and "hostile" or "friendly"
+    if st and st.cb_s01_settings~=settings then
+        if se then se:brain():can_choose_alife_tasks(false) end
+        npc:invulnerable(kind~="chup")
+        npc:force_set_goodwill(hostile and -5000 or 1000,db.actor)
+        db.actor:force_set_goodwill(hostile and -5000 or 1000,npc)
+        st.cb_s01_settings=settings
+    end
     if hostile then
         if st and st.ini and st.active_section~="walker@fight" then
             xr_logic.switch_to_section(npc,st.ini,"walker@fight")
@@ -144,11 +152,17 @@ local function native_contact(s)
         logmsg("legacy informant gone; CB state preserved")
         s.ids.informant=nil;s.created.informant=nil
     end
-    local id=get_story_object_id(sid_story)
-    if id and alife():object(id) then
-        s.sidorovich_id=id
-        if level.map_has_object_spot(id,"secondary_task_location")==0 then
-            marker(id,"CB_S01_X_CONTACT");s.sid_marker_owned=true
+    local id=s.sidorovich_id
+    local sid=id and alife():object(id)
+    if not sid then id=get_story_object_id(sid_story);sid=id and alife():object(id) end
+    if sid then
+        if s.sidorovich_id~=id then s.sidorovich_id=id end
+        local current_level=level.name()
+        if contact_marker_id~=id or contact_marker_level~=current_level then
+            if level.map_has_object_spot(id,"secondary_task_location")==0 then
+                marker(id,"CB_S01_X_CONTACT");s.sid_marker_owned=true
+            end
+            contact_marker_id=id;contact_marker_level=current_level
         end
     end
 end
@@ -164,7 +178,8 @@ local function ensure_scene(s)
         configure(s,"chup")
     end
 end
-local function held(s,kind)
+local function held(s,kind,inventory)
+    if inventory then return inventory[kind] or false end
     local id=s.ids[kind];if not id then return false end
     -- object(number) is an inventory INDEX, not a network object ID.
     for i=0,db.actor:object_count()-1 do
@@ -177,7 +192,8 @@ local function reconcile(s)
     -- GE_DESTROY is asynchronous. Retry after load or a stalled request, never re-grant.
     for _,pair in ipairs({{"chip","CB_ChipHanded"},{"ledger","CB_LedgerHanded"}}) do
         local kind,flag=pair[1],pair[2]
-        local se=s.flags[flag] and owned(s,kind)
+        local delivered=kind=="chip" and s.flags.CB_ChipDelivered or kind=="ledger" and s.flags.CB_LedgerDelivered
+        local se=s.flags[flag] and not delivered and owned(s,kind)
         if se then
             local now=time_global();local last=handed_release_time[se.id]
             if not last or now<last or now-last>=2000 then
@@ -186,22 +202,35 @@ local function reconcile(s)
             end
         end
     end
-    if s.flags.CB_ChipHanded and not owned(s,"chip") and not held(s,"chip") then s.flags.CB_ChipDelivered=true end
-    if s.flags.CB_LedgerHanded and not owned(s,"ledger") and not held(s,"ledger") then s.flags.CB_LedgerDelivered=true end
-    if s.flags.CB_ReturnRequested and s.flags.CB_ChipDelivered and s.stage~="CB_Exchanged" then
+    local inventory={}
+    local pending=(s.flags.CB_ChipHanded and not s.flags.CB_ChipDelivered) or (s.flags.CB_LedgerHanded and not s.flags.CB_LedgerDelivered)
+    local terminal=s.stage=="CB_Returned" or s.stage=="CB_Exchanged"
+    if pending or (s.ids.chip and not terminal and not s.flags.CB_ChipHanded) or (s.ids.ledger and not s.flags.CB_HasLedger) then
+        for i=0,db.actor:object_count()-1 do
+            local obj=db.actor:object(i)
+            if obj then
+                local id=obj:id()
+                if id==s.ids.chip and obj:section()==defs.chip.section then inventory.chip=true end
+                if id==s.ids.ledger and obj:section()==defs.ledger.section then inventory.ledger=true end
+            end
+        end
+    end
+    if s.flags.CB_ChipHanded and not s.flags.CB_ChipDelivered and not owned(s,"chip") and not held(s,"chip",inventory) then s.flags.CB_ChipDelivered=true end
+    if s.flags.CB_LedgerHanded and not s.flags.CB_LedgerDelivered and not owned(s,"ledger") and not held(s,"ledger",inventory) then s.flags.CB_LedgerDelivered=true end
+    if s.flags.CB_ReturnRequested and s.flags.CB_ChipDelivered and (not s.flags.CB_LedgerHanded or s.flags.CB_LedgerDelivered) and s.stage~="CB_Exchanged" then
         set_stage(s,"CB_Returned")
         if not s.flags.CB_ReturnReported then s.flags.CB_ReturnReported=true;notify("CB_S01_PDA_020") end
         if s.flags.CB_LedgerDelivered and not s.flags.CB_LedgerReported then
             s.flags.CB_LedgerReported=true;notify("CB_S01_PDA_021")
         end
     end
-    if not s.flags.CB_ChipHanded and s.stage~="CB_Returned" and s.stage~="CB_Exchanged" and held(s,"chip") then
+    if not s.flags.CB_ChipHanded and s.stage~="CB_Returned" and s.stage~="CB_Exchanged" and held(s,"chip",inventory) then
         set_stage(s,"CB_ChipHeld")
         if not s.flags.CB_ChipTaken then
             s.flags.CB_ChipTaken=true;notify("CB_S01_PRK_002");notify("CB_S01_X_ITER_END")
         end
     elseif s.stage=="CB_ChipHeld" and not s.flags.CB_ChipHanded then set_stage(s,"CB_Recovery") end
-    if held(s,"ledger") and not s.flags.CB_HasLedger then
+    if not s.flags.CB_HasLedger and held(s,"ledger",inventory) then
         s.flags.CB_HasLedger=true;notify("CB_S01_LED_002");notify("CB_S01_LED_003")
     end
 end
@@ -209,11 +238,11 @@ local function update()
     context="update/state"
     local s=active();if not s then return end
     if s.flags.CB_TrapBlocked then
-        if level.name()~="l01_escape" then s.flags.CB_TrapLeft=true
+        if level.name()~="l01_escape" and not s.flags.CB_TrapLeft then s.flags.CB_TrapLeft=true
         elseif s.flags.CB_TrapLeft then s.flags.CB_TrapBlocked=false;logmsg("trap retry unlocked after level return") end
     end
-    context="update/scene";ensure_scene(s)
-    context="update/reconcile";reconcile(s)
+    context="update/scene";cb_perf.measure("s01.scene",ensure_scene,s)
+    context="update/reconcile";cb_perf.measure("s01.reconcile",reconcile,s)
     -- One-time upgrade for saves which already completed the old bolt grant.
     context="update/bolt_pouch_migration"
     if s.flags.CB_BoltsGiven and not s.flags.CB_BoltPouchGiven then give_bolts() end
@@ -230,7 +259,8 @@ local function update()
         end
     end
 end
-function actor_on_first_update()
+local function protected_update()
+    if paused then return end
     local signature
     local ok,err=xpcall(update,function(message)
         signature="step="..context..": "..tostring(message)
@@ -247,10 +277,27 @@ function actor_on_first_update()
         if error_count%60==0 then error_msg(signature.." (repeated "..error_count.." times)") end
     end
 end
-function actor_on_update()
+function actor_on_first_update()
+    contact_marker_id=nil;contact_marker_level=nil
+    tick=time_global()
+    return cb_perf.measure("s01.update",protected_update)
+end
+local function actor_tick()
+    if paused then return end
     local now=time_global()
-    if tick and now>=tick and now-tick<750 then return end
-    tick=now;actor_on_first_update()
+    if tick and now>=tick and now-tick<1000 then return end
+    tick=now;return cb_perf.measure("s01.update",protected_update)
+end
+function actor_on_update()
+    return cb_perf.measure("s01.callback",actor_tick)
+end
+function pause(value)
+    assert(type(value)=="boolean","pause expects boolean")
+    paused=value;tick=nil
+    logmsg("runtime paused="..tostring(value).." (CB state and spawned NPCs preserved)")
+end
+function perf(value)
+    cb_perf.set_enabled(value)
 end
 function actor_on_item_take(item)
     local s=active();if not s or not item then return end
@@ -279,6 +326,7 @@ function start()
     get_console():execute("g_god on")
     logmsg("development build: g_god on; disable with cb_tp.god(false)")
     notify("CB_S01_X_DEV_GOD")
+    paused=false
     local s=state()
     if s then
         if s.version~=version then return error_msg("unsupported saved version; reset explicitly") end
@@ -304,7 +352,7 @@ function reset()
 end
 function status()
     local s=state();if not s then logmsg("CB_NotStarted active=false");return end
-    logmsg("state="..s.stage.." version="..s.version)
+    logmsg("state="..s.stage.." version="..s.version.." paused="..tostring(paused))
     for k,v in pairs(s.flags) do logmsg(k.."="..tostring(v)) end
     for k,v in pairs(s.ids) do logmsg("id "..k.."="..v) end
     return s
@@ -422,7 +470,14 @@ function submit_chip(a,b) if can_submit_chip() then return hand_item("chip","CB_
 function submit_ledger(a,b) if can_submit_ledger() then return hand_item("ledger","CB_LedgerHanded",a,b) end end
 function finish_return(a,b)
     if not is_contact(a,b) or not can_finish_return() then return false end
+    if can_submit_ledger() then hand_item("ledger","CB_LedgerHanded",a,b) end
     local s=active();s.flags.CB_ReturnRequested=true;reconcile(s);return true
+end
+function begin_contact(a,b)
+    local s=active()
+    if s and s.stage=="CB_Returned" and is_contact(a,b) and can_submit_ledger() then
+        return hand_item("ledger","CB_LedgerHanded",a,b)
+    end
 end
 function contact_greeting()
     local s=active();if not s then return text("CB_S01_X_ACK") end
@@ -471,7 +526,7 @@ end
 function init_contact(dialog)
     local add=builder(dialog)
     local topic=add(nil,"CB_S01_X_CONTACT_TOPIC") -- actor_dialog starts with the player's topic
-    local r=add(topic,"CB_S01_SID_001",nil,nil,"contact_greeting")
+    local r=add(topic,"CB_S01_SID_001","begin_contact",nil,"contact_greeting")
     local good=add(r,"CB_S01_SID_003","pass_correct","need_password")
     local trap=add(good,"CB_S01_SID_010");trap_tree(add,trap)
     for _,id in ipairs({"004","005"}) do local bad=add(r,"CB_S01_SID_"..id,"pass_fail","need_password");add(bad,"CB_S01_SID_006") end

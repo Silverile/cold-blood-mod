@@ -27,7 +27,7 @@ def main():
         with tempfile.TemporaryDirectory(prefix='cb-tp-') as temp:
             # Long strings keep paths out of Lua code syntax; fixed local paths contain no ]].
             script = root / 'mod/gamedata/scripts/cb_tp.script'
-            code = (f'CB_SCRIPT=[=[{script}]=]\nCB_ROOT=[=[{temp}]=]\n' +
+            code = (f'CB_SCRIPT=[=[{script}]=]\nCB_PERF_SCRIPT=[=[{script.parent / "cb_perf.script"}]=]\nCB_ROOT=[=[{temp}]=]\n' +
                     (root / 'tools/engine_tests/cb_tp_test.lua').read_text()).encode()
             result = lib.luaL_loadbuffer(state, code, len(code), b'cb_tp_test')
             if result == 0:
@@ -46,7 +46,7 @@ def main():
             assert point['x'] == 22.5 and point['game_vertex'] == 123
             print('read_cb_marks: decoded actual Lua output successfully')
             fixture = (root / 'tools/engine_tests/cb_tp_test.lua').read_text().split('local tp=fresh()', 1)[0]
-            bootstrap = f'CB_SCRIPT=[=[{script}]=]\nCB_ROOT=[=[{temp}]=]\n'
+            bootstrap = f'CB_SCRIPT=[=[{script}]=]\nCB_PERF_SCRIPT=[=[{script.parent / "cb_perf.script"}]=]\nCB_ROOT=[=[{temp}]=]\n'
 
             def run_chunk(source):
                 raw = source.encode()

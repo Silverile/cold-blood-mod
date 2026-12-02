@@ -78,7 +78,7 @@ def main():
         lib.luaL_openlibs(state)
         script = ROOT / 'mod/gamedata/scripts/cb_s01.script'
         speakers = 'CB_PLAYERS={' + ','.join('["' + row['ID'] + '"]=true' for row in rows if row['Speaker'] == 'Kalter') + '}\n'
-        code = (f'CB_SCRIPT=[=[{script}]=]\n' + speakers + (ROOT / 'tools/engine_tests/cb_s01_test.lua').read_text()).encode()
+        code = (f'CB_SCRIPT=[=[{script}]=]\nCB_PERF_SCRIPT=[=[{script.parent / "cb_perf.script"}]=]\n' + speakers + (ROOT / 'tools/engine_tests/cb_s01_test.lua').read_text()).encode()
         status = lib.luaL_loadbuffer(state, code, len(code), b'cb_s01_test')
         if not status:
             status = lib.lua_pcall(state, 0, 0, 0)

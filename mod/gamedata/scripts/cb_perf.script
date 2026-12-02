@@ -1,0 +1,42 @@
+-- Shared opt-in profiler. Native profile_timer.time() is elapsed microseconds.
+local enabled=nil
+local timers,stats={},{}
+local report_at=nil
+local function emit(message)
+    if log1 then log1("[CB_PERF] "..message) end
+end
+local function is_enabled()
+    if enabled==nil then
+        local args=type(command_line)=="function" and command_line() or ""
+        enabled=(" "..args.." "):find("%s%-cb_perf%s")~=nil
+    end
+    return enabled
+end
+function set_enabled(value)
+    assert(type(value)=="boolean","perf expects boolean")
+    enabled=value;emit("enabled="..tostring(value))
+end
+function report()
+    for name,s in pairs(stats) do
+        emit(string.format("%s calls=%d avg_us=%.3f max_us=%.3f total_ms=%.3f",name,s.n,s.sum/s.n,s.max,s.sum/1000))
+    end
+end
+function reset()
+    timers={};stats={};report_at=nil
+end
+function measure(name,fn,...)
+    if not is_enabled() then return fn(...) end
+    local timer=timers[name]
+    if not timer then timer=profile_timer();timers[name]=timer end
+    local before=timer:time();timer:start()
+    local ok,a,b,c=pcall(fn,...)
+    timer:stop();local elapsed=timer:time()-before
+    local s=stats[name]
+    if not s then s={n=0,sum=0,max=0};stats[name]=s end
+    s.n=s.n+1;s.sum=s.sum+elapsed;s.max=math.max(s.max,elapsed)
+    local now=time_global()
+    if not report_at then report_at=now
+    elseif now<report_at or now-report_at>=5000 then report();report_at=now end
+    if not ok then error(a,0) end
+    return a,b,c
+end

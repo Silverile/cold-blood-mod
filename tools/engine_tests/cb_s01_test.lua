@@ -1,3 +1,5 @@
+local perfEnv=setmetatable({},{__index=_G})
+local perfChunk=assert(loadfile(CB_PERF_SCRIPT));setfenv(perfChunk,perfEnv);perfChunk();cb_perf=perfEnv
 -- Headless API-shaped regression fixture; not a replacement for CoC runtime tests.
 local function copy(t)
     if type(t)~="table" then return t end
@@ -7,6 +9,7 @@ local root={}
 USE_MARSHAL=true
 alife_storage_manager={get_state=function() return root end}
 local objects,online,logs,callbacks={},{},{},{}
+local calls={inventory_passes=0,goodwill_writes=0,brain_writes=0,story_lookups=0,map_checks=0}
 local current="l01_escape"
 local nextid=100
 local actor={inventory={},goodwill={}}
@@ -22,24 +25,25 @@ function actor:game_vertex_id() return 7 end
 function actor:object(id)
     if type(id)=="string" then for _,obj in pairs(self.inventory) do if obj:section()==id then return obj end end
     else
-        assert(id>=0 and id<self:object_count(),"object(number) must be an inventory index")
+        local size=0;for _ in pairs(self.inventory) do size=size+1 end
+        assert(id>=0 and id<size,"object(number) must be an inventory index")
         local i=0;for _,obj in pairs(self.inventory) do if i==id then return obj end;i=i+1 end
     end
 end
-function actor:object_count() local n=0;for _ in pairs(self.inventory) do n=n+1 end;return n end
+function actor:object_count() calls.inventory_passes=calls.inventory_passes+1;local n=0;for _ in pairs(self.inventory) do n=n+1 end;return n end
 function actor:give_game_news(...) end
 function actor:is_talking() return self.talking or false end
-function actor:force_set_goodwill(v,npc) self.goodwill[npc:id()]=v end
+function actor:force_set_goodwill(v,npc) calls.goodwill_writes=calls.goodwill_writes+1;self.goodwill[npc:id()]=v end
 local life={}
 function life:object(id) return objects[id] end
 function life:level_name(id) return current end
 function life:create(section,p,lv,gv,parent)
     nextid=nextid+1
     local se={id=nextid,position=p,m_level_vertex_id=lv,m_game_vertex_id=gv,parent=parent,section_name=function() return section end,alive=function() return true end}
-    function se:brain() return {can_choose_alife_tasks=function(_,value) self.choose_tasks=value end} end
+    function se:brain() return {can_choose_alife_tasks=function(_,value) calls.brain_writes=calls.brain_writes+1;self.choose_tasks=value end} end
     objects[se.id]=se
     local cl={dead=false,goodwill={},id=function() return se.id end,section=function() return section end,alive=function(self) return not self.dead end,
-        invulnerable=function(self,v) self.inv=v end,force_set_goodwill=function(self,v,n) self.goodwill[n:id()]=v end,
+        invulnerable=function(self,v) self.inv=v end,force_set_goodwill=function(self,v,n) calls.goodwill_writes=calls.goodwill_writes+1;self.goodwill[n:id()]=v end,
         set_npc_position=function(self,p) self.moves=(self.moves or 0)+1;se.position=p end}
     cl.visual=section:match('_box$') and ('cb\\s01\\'..section:sub(8)) or 'actors\\test'
     function cl:is_inventory_box() return section:match('_box$')~=nil end
@@ -82,7 +86,7 @@ local function wrap(obj)
     local proxy=newproxy(prototype);backing[proxy]=obj;return proxy
 end
 level={name=function() return current end,object_by_id=function(id) assert(type(id)=="number");return wrap(online[id]) end,patrol_path_exists=function() return true end,
-    valid_vertex=function() return true end,vertex_position=pos,map_has_object_spot=function(id) return marks[id] and 1 or 0 end,
+    valid_vertex=function() return true end,vertex_position=pos,map_has_object_spot=function(id) calls.map_checks=calls.map_checks+1;return marks[id] and 1 or 0 end,
     map_add_object_spot_ser=function(id) marks[id]=true end,map_remove_object_spot=function(id) marks[id]=nil end}
 function level.get_target_obj() return nil end
 db={actor=actor,storage={}}
@@ -98,7 +102,8 @@ xr_logic={switch_to_section=function(npc,ini,section) db.storage[npc:id()].activ
 dialogs={free_trade_with_npc=function() end}
 function log1(s) logs[#logs+1]=s end
 function flush1() end
-function time_global() return 10000 end
+local fake_now=10000
+function time_global() return fake_now end
 local godCommands=0
 function get_console() return {execute=function(self,command) assert(command=="g_god on");godCommands=godCommands+1 end} end
 function RegisterScriptCallback(name,func) callbacks[name]=func end
@@ -108,7 +113,7 @@ local function fresh()
 end
 local sid=life:create("m_trader",pos(),5,7,65535)
 local sidid=sid.id
-function get_story_object_id(name) assert(name=="esc_m_trader");return sidid end
+function get_story_object_id(name) calls.story_lookups=calls.story_lookups+1;assert(name=="esc_m_trader");return sidid end
 local cb=fresh()
 assert(cb.start());local s=cb.status()
 assert(godCommands==1)
@@ -123,6 +128,14 @@ assert(db.storage[informer].ini_filename=="scripts\\cb_s01\\shpala.ltx")
 local bindings=logicBindings;cb.actor_on_first_update();assert(logicBindings==bindings and online[informer].moves==1)
 db.storage[informer].ini_filename="scripts\\some_smart_job.ltx";cb.actor_on_first_update()
 assert(logicBindings==bindings+1 and online[informer].moves==2)
+local markerChecks=calls.map_checks
+local settingsWrites=calls.goodwill_writes
+for _=1,10 do fake_now=fake_now+100;cb.actor_on_update() end
+assert(calls.goodwill_writes==settingsWrites and calls.map_checks==markerChecks)
+local passes=calls.inventory_passes;cb.pause(true)
+for _=1,20 do fake_now=fake_now+100;cb.actor_on_update() end
+assert(calls.inventory_passes==passes and cb.status().stage=="CB_NotStarted")
+cb.pause(false)
 cb.pass_fail();assert(cb.need_password());cb.pass_correct();assert(cb.need_trap())
 cb.trap_fail();assert(cb.blocked() and not cb.need_trap())
 current="l03_agroprom";cb.actor_on_first_update();assert(not s.ids.chup)
@@ -201,18 +214,20 @@ actor.inventory[ledgerid]=online[ledgerid]
 deferRelease=true
 assert(cb.can_submit_chip());assert(cb.submit_chip(actor,online[sidid]))
 assert(actor.inventory[chip] and objects[chip] and not s.flags.CB_ChipDelivered)
-assert(cb.finish_return(actor,online[sidid]));cb.actor_on_first_update();assert(s.stage=="CB_ChipHeld")
+assert(cb.finish_return(actor,online[sidid]));assert(s.flags.CB_LedgerHanded and pendingRelease[ledgerid]);cb.actor_on_first_update();assert(s.stage=="CB_ChipHeld")
 -- A save before GE_DESTROY completes retries after module/state reload.
 root=copy(root);cb=fresh();s=cb.status();cb.actor_on_first_update();assert(s.stage=="CB_ChipHeld" and pendingRelease[chip])
 deferRelease=false
 for id in pairs(pendingRelease) do if objects[id] then life:release(objects[id]) end;pendingRelease[id]=nil end
 cb.actor_on_first_update()
 assert(not actor.inventory[chip] and not objects[chip] and s.flags.CB_ChipDelivered and s.stage=="CB_Returned")
-assert(not s.flags.CB_LedgerReported)
-actor.inventory[ledgerid]=nil;assert(not cb.can_submit_ledger())
-actor.inventory[ledgerid]=online[ledgerid]
-assert(cb.can_submit_ledger());assert(cb.submit_ledger(actor,online[sidid]))
-assert(not actor.inventory[ledgerid] and s.flags.CB_LedgerDelivered)
+assert(s.flags.CB_LedgerDelivered and s.flags.CB_LedgerReported and not actor.inventory[ledgerid])
+-- A historical completed save with unsubmitted records is repaired only at native contact.
+local late=life:create("cb_item_ledger",pos(),5,7,1)
+s.ids.ledger=late.id;s.created.ledger=true;s.flags.CB_LedgerHanded=nil;s.flags.CB_LedgerDelivered=nil;s.flags.CB_LedgerReported=nil
+assert(cb.can_submit_ledger())
+cb.begin_contact(actor,online[s.ids.shpala]);assert(actor.inventory[late.id])
+cb.begin_contact(actor,online[sidid]);assert(not actor.inventory[late.id] and s.flags.CB_LedgerReported)
 assert(not cb.finish_return(actor,online[sidid]) and s.stage=="CB_Returned")
 local turnInLogs=#logs;cb.submit_chip(actor,online[sidid]);cb.submit_ledger(actor,online[sidid]);cb.finish_return(actor,online[sidid]);cb.actor_on_first_update()
 assert(s.stage=="CB_Returned" and #logs==turnInLogs)
@@ -255,3 +270,27 @@ end
 USE_MARSHAL=false;assert(not pcall(cb.start));USE_MARSHAL=true
 print("cb_s01: native Sidorovich identity/legacy migration, async handoff/late ledger/terminal reload OK")
 print("cb_s01: state isolation/reload, spawn parents, password/trap, bolts, item ownership, recovery, cleanup, dialogue graph OK ("..phraseCount.." phrases); mocked engine API")
+
+-- Profiler contract: native API-shaped microsecond timer, multi-return/error preservation.
+function profile_timer()
+    return {elapsed=0,start=function(self) self.running=true end,
+        stop=function(self) assert(self.running);self.running=false;self.elapsed=self.elapsed+25 end,
+        time=function(self) return self.elapsed end}
+end
+cb_perf.set_enabled(true);cb_perf.reset()
+local x,y,z=cb_perf.measure("unit",function() return 7,false,"ok" end)
+assert(x==7 and y==false and z=="ok")
+fake_now=fake_now+5001;cb_perf.measure("unit",function() end)
+local metric=false
+for _,line in ipairs(logs) do if line:find("unit calls=2 avg_us=25.000 max_us=25.000 total_ms=0.050",1,true) then metric=true end end
+assert(metric)
+local ok,message=pcall(function() cb_perf.measure("unit.error",function() error("perf sentinel",0) end) end)
+assert(not ok and message=="perf sentinel")
+cb_perf.set_enabled(false)
+print("cb_perf: timer units, reporting cadence, multi-return and errors OK (mock native timer)")
+function command_line() return 'app -cb_perf' end
+local autoPerf=setmetatable({},{__index=_G})
+local autoChunk=assert(loadfile(CB_PERF_SCRIPT));setfenv(autoChunk,autoPerf);autoChunk()
+autoPerf.measure('auto_flag',function() end);autoPerf.report()
+assert(logs[#logs]:find('auto_flag calls=1 avg_us=25.000',1,true))
+command_line=nil

@@ -339,7 +339,7 @@ local function place(p)
     return true
 end
 
-function actor_on_first_update(binder,delta)
+local function first_update_impl(binder,delta)
     if not actor_ready() then return end
     local target,err=take_pending()
     if err then return fail(err) end
@@ -347,6 +347,10 @@ function actor_on_first_update(binder,delta)
     if level.name()~=target.level then return fail("jump interrupted; disk request cancelled on wrong level") end
     return place(target)
 end
+function actor_on_first_update(binder,delta)
+    return cb_perf.measure("tp.first_update",first_update_impl,binder,delta)
+end
+function perf(value) cb_perf.set_enabled(value) end
 function on_game_start()
     RegisterScriptCallback("actor_on_first_update",actor_on_first_update)
     say("first-update callback registered; disk pending="..tostring(in_progress()))
@@ -358,7 +362,7 @@ function cancel()
     return true
 end
 
-function go(name)
+local function go_impl(name)
     if not actor_ready() then return fail("load a scouting save first") end
     if in_progress() then return fail("jump already pending; use cb_tp.cancel() to cancel") end
     local normal,err=name_utf8(name)
@@ -377,6 +381,7 @@ function go(name)
     if not ok then clear_pending();return fail(tostring(execute_err)) end
     return true
 end
+function go(name) return cb_perf.measure("tp.go",go_impl,name) end
 function mark(name)
     if not actor_ready() then return fail("load a scouting save first") end
     if in_progress() then return fail("cannot mark while a jump is pending") end

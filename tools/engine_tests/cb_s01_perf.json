@@ -1,0 +1,22 @@
+{
+  "baseline_commit": "6b9d9664e05098732b341509e2095a69fabcc36b",
+  "scope": "1000 throttled updates on Cordon, tracked chip+ledger held; mocked bindings. Timings do NOT measure game cost or FPS.",
+  "baseline": {
+    "updates": 1000,
+    "mock_us_total": 1722.0,
+    "inventory_passes": 2000,
+    "goodwill_writes": 2000,
+    "brain_writes": 1000,
+    "story_lookups": 1000,
+    "map_checks": 1000
+  },
+  "optimized": {
+    "updates": 1000,
+    "mock_us_total": 1640.0,
+    "inventory_passes": 1000,
+    "goodwill_writes": 0,
+    "brain_writes": 0,
+    "story_lookups": 0,
+    "map_checks": 0
+  }
+}

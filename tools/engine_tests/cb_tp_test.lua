@@ -1,3 +1,5 @@
+local perfEnv=setmetatable({},{__index=_G})
+local perfChunk=assert(loadfile(CB_PERF_SCRIPT));setfenv(perfChunk,perfEnv);perfChunk();cb_perf=perfEnv
 local script_path, root = CB_SCRIPT, CB_ROOT
 local current_level="l01_escape"
 local commands, callbacks, messages, tips={},{},{},{}
