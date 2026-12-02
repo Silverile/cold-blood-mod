@@ -20,6 +20,7 @@ for r in csv.DictReader((project/'mod/text/slice01_ru.csv').open(encoding='utf-8
     strings[r['ID']]=text.strip()
 extra={'CB_S01_X_ACK':'Понял.','CB_S01_X_NEXT':'Дальше.','CB_S01_X_CONTACT':'Осведомитель','CB_S01_X_SHPALA':'Шпала','CB_S01_X_CHUPRENKO':'Капитан Чупренко','CB_S01_X_START':'Гость от Ведомства: найти осведомителя в деревне новичков.','CB_S01_X_BRIEFED':'Задание: найти Чупренко и блок управления во дворе НИИ «Агропром».','CB_S01_X_TRAP_WAIT':'Уйдите с Кордона и вернитесь, прежде чем повторять проверку.','CB_S01_X_ITER_END':'Плата у вас. Первая итерация закончена; сдача и обмен пока не реализованы.','CB_S01_X_CHIP_NAME':'Плата ЦМТ','CB_S01_X_LEDGER_NAME':'Записи Чупренко','CB_S01_X_ORDERS_NAME':'Указание Ведомства','CB_S01_X_CHIP_BOX':'Блок управления «Пурги-Д»','CB_S01_X_LEDGER_BOX':'Тайник Чупренко'}
 extra["CB_S01_X_DEV_GOD"]="Тестовая сборка: бессмертие включено. Выключить: cb_tp.god(false)."
+extra.update({'CB_S01_X_BOLTS_NAME':'Мешочек болтов','CB_S01_X_BOLTS_DESC':'Мешочек болтов от осведомителя. Бросайте болт перед собой, чтобы проверять аномалии. Памятный предмет брифинга; штатный болт для броска остаётся отдельным предметом.','CB_S01_X_BOLTS_RECEIVED':'Получено от осведомителя: мешочек болтов.'})
 strings.update(extra)
 for lang in ['rus','eng']:
     table=ET.Element('string_table')
@@ -52,6 +53,7 @@ for role in paths:
     parts.append(f'[cb_s01_{role}]:stalker\ncharacter_profile = cb_s01_{role}\ncommunity = {"army" if role=="chup" else "stalker"}\ncustom_data = scripts\\cb_s01\\{role}.ltx\nspec_rank = veteran\n')
 for kind,name,desc in [('chip','CB_S01_X_CHIP_NAME','CB_S01_PRK_001'),('ledger','CB_S01_X_LEDGER_NAME','CB_S01_LED_002'),('orders','CB_S01_X_ORDERS_NAME','CB_S01_ORD_002')]:
     parts.append(f'[cb_item_{kind}]:device_pda\nvisual = dynamics\\equipments\\quest\\notes_writing_book_1.ogf\ninv_weight = 0.05\ninv_grid_width = 2\ninv_grid_height = 1\ninv_grid_x = 2\ninv_grid_y = 7\ncost = 0\ninv_name = {name}\ninv_name_short = {name}\ndescription = {desc}\nquest_item = true\ncan_trade = false\ndefault_to_ruck = true\n')
+parts.append('[cb_item_bolt_pouch]:device_pda\nvisual = dynamics\\devices\\dev_bolt\\dev_bolt.ogf\ninv_weight = 0.1\ninv_grid_width = 1\ninv_grid_height = 1\ninv_grid_x = 0\ninv_grid_y = 0\ncost = 0\ninv_name = CB_S01_X_BOLTS_NAME\ninv_name_short = CB_S01_X_BOLTS_NAME\ndescription = CB_S01_X_BOLTS_DESC\nquest_item = true\ncan_trade = false\ndefault_to_ruck = true\n')
 for kind in ['chip','ledger']:
     parts.append(f'[cb_s01_{kind}_box]:inventory_box\nvisual = dynamics\\box\\box_metall_01.ogf\n')
 (root/'misc/items/cb_s01.ltx').write_text('\n'.join(parts),encoding='ascii')

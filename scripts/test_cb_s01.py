@@ -31,7 +31,7 @@ def main():
     foreign = raw.replace(b'cb_s01_dialogs', b'foreign_dialogs, cb_s01_dialogs')
     assert merge(foreign) == foreign, 'Merge changed existing addon registrations'
     item_text = (CONFIG / 'misc/items/cb_s01.ltx').read_text('ascii')
-    assert 'story_id' not in item_text and item_text.count(':device_pda') == 3
+    assert 'story_id' not in item_text and item_text.count(':device_pda') == 4
     assert item_text.count('visual = dynamics\\box\\box_metall_01.ogf') == 2, 'Containers must use visible prop, not ghost cache mesh'
     for role in ['informant', 'shpala', 'chup']:
         assert (CONFIG / f'scripts/cb_s01/{role}.ltx').exists()

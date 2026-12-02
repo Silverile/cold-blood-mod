@@ -128,5 +128,13 @@
     "native_use": "Actor.cpp ray range <2 m; ActorInput.cpp ActorUse/StartCarBody, box nonscript_usable and not closed",
     "warning_children": "xrServer_process_event_reject.cpp:46 prints e_parent pointer with %d; child 25408 differs from our chip/ledger IDs in that logged episode",
     "runtime": "Visible prop/accessibility/use not yet tested in game"
+  },
+  "bolt_pouch": {
+    "section": "cb_item_bolt_pouch",
+    "base": "device_pda (inventory reward marker, no extra throwable slot)",
+    "model_and_icon_source": "configs.db/configs/weapons/w_bolt.ltx: dynamics/devices/dev_bolt/dev_bolt.ogf, grid 0,0 1x1",
+    "flag": "CB_BoltPouchGiven",
+    "migration": "Old CB_BoltsGiven=true without new flag -> grant pouch once on actor update",
+    "runtime": "Human #65 confirms rus, stationary informant, password/trap and briefing; pouch grant not yet game-tested"
   }
 }

@@ -9,7 +9,7 @@ local defs={
     chup={section="cb_s01_chup",level="l03_agroprom",path="agr_smart_terrain_1_6_walker_2_walk",title="CB_S01_X_CHUPRENKO"},
     chip_box={section="cb_s01_chip_box",level="l03_agroprom",path="agr_smart_terrain_1_6_guard_6_walk",title="CB_S01_X_CHIP_BOX",raw=true},
     ledger_box={section="cb_s01_ledger_box",level="l03_agroprom",path="agr_smart_terrain_1_6_near_2_walker_1_walk",title="CB_S01_X_LEDGER_BOX",raw=true},
-    chip={section="cb_item_chip"},ledger={section="cb_item_ledger"},orders={section="cb_item_orders"},bolts={section="bolt"}
+    chip={section="cb_item_chip"},ledger={section="cb_item_ledger"},orders={section="cb_item_orders"},bolts={section="bolt"},bolt_pouch={section="cb_item_bolt_pouch"}
 }
 local function logmsg(text)
     log1("[CB_S01] "..tostring(text))
@@ -158,6 +158,8 @@ local function update()
         elseif s.flags.CB_TrapLeft then s.flags.CB_TrapBlocked=false;logmsg("trap retry unlocked after level return") end
     end
     ensure_scene(s);reconcile(s)
+    -- One-time upgrade for saves which already completed the old bolt grant.
+    if s.flags.CB_BoltsGiven and not s.flags.CB_BoltPouchGiven then give_bolts() end
     if level.name()=="l03_agroprom" and s.stage~="CB_NotStarted" then
         local se=owned(s,"chup")
         if se and not se:alive() then
@@ -216,7 +218,7 @@ function reset()
     if not ready() then return error_msg("load a save first") end
     local s=state();if not s then logmsg("already reset");return true end
     -- Children before boxes; only matching owned IDs, never vanilla NPCs or reused IDs.
-    for _,kind in ipairs({"chip","ledger","orders","bolts","chip_box","ledger_box","informant","shpala","chup"}) do
+    for _,kind in ipairs({"chip","ledger","orders","bolts","bolt_pouch","chip_box","ledger_box","informant","shpala","chup"}) do
         local se=owned(s,kind)
         if se then
             if defs[kind].title then level.map_remove_object_spot(se.id,"secondary_task_location") end
@@ -280,11 +282,17 @@ function trap_fail()
 end
 function shpala_done() active().flags.CB_ShpalaSpoken=true end
 function give_bolts()
-    local s=active();if s.flags.CB_BoltsGiven then return end
-    if not db.actor:object("bolt") then
-        create(s,"bolts")
+    local s=active()
+    if not s.flags.CB_BoltsGiven then
+        if not db.actor:object("bolt") then create(s,"bolts") end
+        s.flags.CB_BoltsGiven=true
     end
-    s.flags.CB_BoltsGiven=true;logmsg("CB_Item_Bolts -> vanilla bolt (one grant)")
+    if not s.flags.CB_BoltPouchGiven then
+        assert(create(s,"bolt_pouch"),"bolt pouch spawn failed")
+        s.flags.CB_BoltPouchGiven=true
+        logmsg("CB_BoltPouchGiven=true (one grant, independent of vanilla bolt)")
+        notify("CB_S01_X_BOLTS_RECEIVED")
+    end
 end
 function finish_briefing()
     local s=active();if not s.flags.CB_TrapOK then return end

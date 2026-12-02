@@ -107,7 +107,9 @@ cb.trap_fail();assert(cb.blocked() and not cb.need_trap())
 current="l03_agroprom";cb.actor_on_first_update();assert(not s.ids.chup)
 current="l01_escape";cb.actor_on_first_update();assert(cb.need_trap() and not cb.blocked())
 cb.trap_correct();assert(cb.need_briefing());cb.finish_briefing();assert(s.stage=="CB_Briefed")
-local bolt=s.ids.bolts;assert(bolt and actor.inventory[bolt]);cb.finish_briefing();assert(s.ids.bolts==bolt)
+local bolt=s.ids.bolts;assert(bolt and actor.inventory[bolt])
+local pouch=s.ids.bolt_pouch;assert(pouch and actor.inventory[pouch] and s.flags.CB_BoltPouchGiven)
+local grants=nextid;cb.finish_briefing();cb.give_bolts();assert(s.ids.bolts==bolt and nextid==grants)
 -- Replace saved root, reload module: old local tables cannot retain A's state in B.
 local saveA=copy(root)
 root={};cb=fresh();assert(cb.status()==nil);assert(cb.start());local saveB=copy(root)
@@ -143,10 +145,18 @@ local n=nextid;cb.actor_on_first_update();assert(nextid==n)
 objects[s.ids.chup]=nil;online[s.ids.chup]=nil;cb.actor_on_first_update();assert(nextid==n)
 local replaced=s.ids.informant;objects[replaced]={id=replaced,section_name=function() return "stalker" end}
 cb.reset();assert(objects[replaced] and not released[replaced]);assert(released[bolt]);assert(objects[fake.id]);assert(cb.status()==nil)
--- Existing vanilla bolts are neither duplicated nor removed by reset.
+-- Existing vanilla bolts are preserved; a separate pouch is always granted once.
 root={};current="l01_escape";local vanillaBolt=life:create("bolt",pos(),5,7,1)
 cb=fresh();cb.start();cb.pass_correct();cb.trap_correct();cb.finish_briefing();assert(not cb.status().ids.bolts)
-cb.reset();assert(objects[vanillaBolt.id])
+local pouch2=cb.status().ids.bolt_pouch;assert(pouch2 and actor.inventory[pouch2])
+local total=nextid;cb.give_bolts();cb.actor_on_first_update();assert(nextid==total)
+-- Simulate an old completed save: no pouch flag/ID, vanilla bolt already present.
+local old=cb.status();actor.inventory[pouch2]=nil;objects[pouch2]=nil;online[pouch2]=nil
+old.ids.bolt_pouch=nil;old.created.bolt_pouch=nil;old.flags.CB_BoltPouchGiven=nil
+root=copy(root);cb=fresh();cb.actor_on_first_update()
+local migrated=cb.status().ids.bolt_pouch;assert(migrated and cb.status().flags.CB_BoltPouchGiven)
+local afterMigration=nextid;cb.actor_on_first_update();cb.give_bolts();assert(nextid==afterMigration)
+cb.reset();assert(objects[vanillaBolt.id] and released[migrated])
 -- Compile all graph branches and resolve every exported action/precondition/script-text.
 local phraseCount=0
 for _,init in ipairs({"init_contact","init_shpala","init_chup"}) do

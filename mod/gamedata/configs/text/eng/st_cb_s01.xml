@@ -321,6 +321,15 @@
   <string id="CB_S01_X_ACK">
     <text>Понял.</text>
   </string>
+  <string id="CB_S01_X_BOLTS_DESC">
+    <text>Мешочек болтов от осведомителя. Бросайте болт перед собой, чтобы проверять аномалии. Памятный предмет брифинга; штатный болт для броска остаётся отдельным предметом.</text>
+  </string>
+  <string id="CB_S01_X_BOLTS_NAME">
+    <text>Мешочек болтов</text>
+  </string>
+  <string id="CB_S01_X_BOLTS_RECEIVED">
+    <text>Получено от осведомителя: мешочек болтов.</text>
+  </string>
   <string id="CB_S01_X_BRIEFED">
     <text>Задание: найти Чупренко и блок управления во дворе НИИ «Агропром».</text>
   </string>
