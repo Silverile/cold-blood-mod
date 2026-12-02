@@ -82,8 +82,15 @@ local function encode_utf8(n)
     return string.char(224+math.floor(n/4096),128+math.floor(n/64)%64,128+n%64)
 end
 local function name_utf8(name)
-    if type(name)~="string" or #name==0 or #name>256 or name:find("[%z\1-\31\127]") then
+    if type(name)~="string" or #name==0 or #name>256 then
         return nil,"name must be a nonempty string, <=256 bytes, without control characters"
+    end
+    -- CoC disables decimal string escapes; a numeric-escape pattern rejects digits.
+    for i=1,#name do
+        local b=name:byte(i)
+        if b<32 or b==127 then
+            return nil,"name must be a nonempty string, <=256 bytes, without control characters"
+        end
     end
     if utf8_valid(name) then return name end
     local out={}

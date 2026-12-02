@@ -107,11 +107,13 @@ current_level="l05_bar";update();assert(actor.moves==before+1) -- wrong arrival 
 local raw_cp1251=string.char(226,251,241,238,242,234,224)
 actor.pos={x=22.5,y=3,z=99};assert(tp.mark(raw_cp1251)) -- vysotka
 assert(tp.go("высотка"));assert(#tp.list()==23)
-local data=contents();assert(not data:find("[\128-\255]"))
+local data=contents();for i=1,#data do assert(data:byte(i)<128) end
 assert(not data:find("point_636f72646f6e",1,true)) -- do not persist unresolved presets
 CB_MARKS_SAMPLE=data
 assert(data:find("game_vertex = 123",1,true));assert(data:find("level_vertex = 321",1,true))
 assert(not tp.mark("bad\nname"));assert(not tp.go("missing"))
+for b=0,31 do assert(not tp.mark("bad"..string.char(b).."name")) end
+assert(not tp.mark("bad"..string.char(127).."name"))
 assert(not tp.mark(string.rep(string.char(198),200))) -- CP1251 expands beyond canonical size limit
 local native_open=io.open
 io.open=function(path,mode) if mode=="wb" then return nil,"test write denied",13 end;return native_open(path,mode) end
@@ -137,6 +139,7 @@ assert(tp.mark("new_mark"));assert(not contents():find("point_626172",1,true))
 actor.pos={x=999,y=0,z=999};assert(tp.mark("bar"));assert(tp.go("bar"));assert(actor.pos.x==999)
 assert(tp.reset("bar"));assert(tp.go("bar"));assert(actor.pos.x==60)
 assert(not tp.reset("new_mark"));assert(not tp.reset("unknown"))
+assert(tp.mark("digits_0123456789"));assert(tp.go("digits_0123456789"))
 assert(not tp.go("agroprom_loners")) -- old faction-labelled preset retired
 actor.pos={x=10,y=2,z=3};assert(tp.mark("agroprom_loners"));tp=fresh()
 actor.pos={x=0,y=0,z=0};assert(tp.go("agroprom_loners"));assert(actor.pos.x==10)

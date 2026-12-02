@@ -15,6 +15,10 @@ def main():
     else:
         luajit = root / 'tools/xray-16/bin/arm64/Release/xrLuaJIT.dylib'
     lib = ctypes.CDLL(str(luajit))
+    if '--coc-escapes' in sys.argv:
+        lib.lj_allow_escape_sequences.argtypes = [ctypes.c_int]
+        lib.lj_allow_escape_sequences(0)
+        print('cb_tp: CoC decimal string escapes disabled')
     lib.luaL_newstate.restype = ctypes.c_void_p
     lib.luaL_openlibs.argtypes = [ctypes.c_void_p]
     lib.luaL_loadbuffer.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t, ctypes.c_char_p]
