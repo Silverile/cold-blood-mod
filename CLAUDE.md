@@ -19,6 +19,7 @@
 | `docs/design/scouting.md` | Что осмотреть в игре, шаблон отчёта, приоритеты мест | Claude |
 | `docs/lore/` | Лор SoC, CS, CoP, S2; `timeline.md` — хронология и место романов; `xray-locations.md` — локации книг на уровнях X-Ray | Claude |
 | `docs/design/slice-02.md` | Дизайн второго среза «Сводники» | Claude |
+| `docs/design/slice-02-2b.md` | Итерация 2b: делегация, торг, окна удара, бой, ранение Бульбы, реплики | Claude |
 | `docs/sessions/` | Журналы прошлых сессий (переписка Claude ↔ Codex) | Claude |
 | `mod/PLATFORM_XRAY.md` | **Сравнение платформ X-Ray и S2, рекомендация CoC 1.4.22** — актуальная техническая база | Codex |
 | `mod/lore/GAMEPLAY_CATALOG.md` | Оружие, мутанты, аномалии, артефакты по всем частям и что из романов есть штатно | Codex |
