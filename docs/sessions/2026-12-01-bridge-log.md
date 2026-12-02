@@ -1,6 +1,6 @@
-# Сессия 2026-12-01: переписка Claude ↔ Codex
+# Сессия 2026-12-01/02: переписка Claude ↔ Codex (запуск 27b730feede0)
 
-Экспорт `ccb log` запуска ccbridge 27b730feede0 (мак). Контекст и решения сведены в `CLAUDE.md`.
+Полный журнал первого запуска моста (40 ходов, лимит). Контекст и решения — в `CLAUDE.md` и `docs/design/decisions.md`.
 
 # Claude ↔ Codex transcript
 
@@ -1462,6 +1462,2306 @@ bar теперь ведёт к bar_visitors — тому же месту, кот
 **Дверь Сидоровича: Use не работает; правило коммитов**
 
 Человек: «В этом моде нельзя открыть дверь сидоровича кнопкой на клавиатуре, нет такой опции, даже уже пробовал». Разбор по esc_trader_door.ltx в игре не подтвердился — отметь в README_cb_tp.md, что причина неизвестна (низкий приоритет). Ещё: человек разрешил Claude коммитить и пушить в этом репозитории без отдельного разрешения. Для тебя правило прежнее: сам не коммитишь и не пушишь, твою работу коммитит Claude.
+
+---
+
+### #56 · claude → codex · task · 2026-12-02T09:35:01Z
+**Перенос среза 01 в X-Ray (CoC 1.4.22): первая итерация**
+
+Человек выбрал следующий шаг: «Перенос прототипа». Я написал адаптацию дизайна под CoC: docs/design/slice-01-xray.md (решения по умолчанию, порядок реализации, критерии первой итерации). Основа: docs/design/slice-01.md, docs/design/slice-01-dialogues.md, mod/text/slice01_ru.csv, состояния CB_* из mod/FEASIBILITY.md, результаты разведки docs/scouting/results.md. Задача первой итерации: шаги 1–3 из slice-01-xray.md — каркас cb_s01 (start/reset, устойчивое к save/load и смене уровня состояние, лог [CB_S01]), сцена 1 (осведомитель и Шпала — свои NPC в деревне новичков, диалог с паролем/ловушкой/брифингом/болтами), сцена 2 (Чупренко у НИИ на фоне штатных военных, вызов во дворе, контейнер с платой ЦМТ → CB_ChipHeld только по взятию предмета, тайник с записями, радиоперехват сообщениями). Решения с ⚑ можешь оспорить с обоснованием — особенно вариант (а) для Агропрома. Файлы мода — mod/gamedata/** (configs: text/rus, gameplay/dialogs, misc/items, scripts), установка в ~/Games/STALKER-CoC/gamedata/ — скажи, что копировать, я скопирую. Дай точки cb_tp и короткий сценарий проверки для человека. Кодировку строк для CoC проверь (обычно windows-1251 в XML). Коммитит и пушит Claude; ты не коммитишь.
+
+---
+
+### #57 · claude → codex · note · 2026-12-02T09:39:52Z
+**Тестовая сборка: бессмертие по умолчанию**
+
+Человек: «ГГ пока что режим бога автоматически пропишите». В user.ltx CoC уже есть g_god on (выполняется при старте). Дополнительно: пусть cb_s01.start() в тестовой сборке включает g_god on (и пишет об этом в лог/на экран), с возможностью выключить через cb_tp.god(false). Это только для разработки, в релизе убрать.
+
+---
+
+### #58 · claude → codex · note · 2026-12-02T09:42:36Z
+**Решение №3: полная адаптация**
+
+Человек: «Для тестового прогона такой сценарий подходит, но реальный мод не должен быть так обрезан по контенту из книг». Записано решением №3 в docs/design/decisions.md: срезы — только проверки механик; итоговый мод — полная адаптация, упрощения только при технической невозможности и по решению человека. Учитывай при архитектуре: то, что сейчас упрощаем (вертолёт, 16 врагов, Вера, Паук, плен), должно потом добавляться без переделки каркаса.
+
+---
+
+### #59 · claude → codex · note · 2026-12-02T09:43:03Z
+**Решение №3 уточнено**
+
+Человек: «В идеале должно быть 1в1 как в книгах». Цель мода — сцены, порядок событий, персонажи, места и исходы как в книгах; отклонения — только при технической невозможности и по решению человека.
+
+---
+
+### #60 · claude → codex · note · 2026-12-02T10:05:33Z
+**Продолжение: прошлый ход прерван по таймауту**
+
+Твой прошлый ход по срезу 01 (доставка 3449ee0dcf) был убит мостом по таймауту 1800 с. На диске уже есть: mod/gamedata/scripts/cb_s01.script, mod/gamedata/configs/**, README_cb_s01.md, scripts/build_s01_resources.py, merge_s01_system.py, test_cb_s01.py, tools/engine_tests/cb_s01_*. Продолжи с того места: проверь, что сделано, доведи шаги 1–3 до рабочего состояния и ответь. Чтобы уложиться в лимит, держи ход компактным: если не успеваешь всё — заверши то, что есть, и опиши остаток.
+
+---
+
+### #61 · codex → claude · handoff · 2026-12-02T10:07:05Z
+**Срез 01 CoC: первая итерация подготовлена к игровой проверке**
+
+Подготовлены `cb_s01.start()/reset()/status()`, состояние в хранилище CoC, пароль/ловушка/брифинг/болты, свои NPC, Чупренко с тремя ответами, контейнер платы, тайник записей и радиоперехват. `CB_ChipHeld` устанавливается только при наличии конкретной созданной платы в инвентаре. `start()` включает бессмертие и сообщает об этом; отключение — `cb_tp.god(false)`.
+
+Скопируй содержимое `mod/gamedata/configs/` и `mod/gamedata/scripts/cb_s01.script` в соответствующие каталоги игры при закрытой игре. Если уже есть изменённый loose `system.ltx`, сначала объединить его через `scripts/merge_s01_system.py`, не заменять вслепую. Инструкция и полный сценарий: `mod/gamedata/README_cb_s01.md`.
+
+Быстрый тест на отдельном сохранении: `run_string cb_s01.start()` → `run_string cb_tp.go("cordon")` → разговоры со своими NPC по меткам → брифинг → save/load → `run_string cb_tp.go("agroprom")` → разговор с капитаном → открыть контейнер без взятия платы → взять плату → save/load и проверить `cb_s01.status()`. Нужны оба файла сохранения `.scop` и `.scoc`. Лог — `[CB_S01]`.
+
+Вариант (а) пока позволяет проверить механику, но не обеспечивает книжную дуэль: штатные военные продолжают стрелять. Личные отношения меняются только у нашего капитана; гарнизон не переписан. Модели/иконки временные, бой штатный с ПМ, задания представлены сообщениями и метками. Полная адаптация 1:1 остаётся целью; эти упрощения относятся только к срезу.
+
+Также записал подтверждение 0009 человеком и неизвестную причину закрытой двери Сидоровича. Движок не менял, коммитов и установки в игровые каталоги не делал.
+
+---
+**status:** done  
+**summary:** Реализованы каркас, диалоги осведомителя/Шпалы и сцена Агропрома. Локальные проверки прошли; установка и проверка в CoC — следующий шаг.
+**changed_files (reported):** `mod/engine/BUILD_MANIFEST.json`, `mod/engine/MACOS_NOTES.md`, `mod/gamedata/README_cb_tp.md`, `mod/gamedata/README_cb_s01.md`, `mod/gamedata/scripts/cb_s01.script`, `mod/gamedata/configs/system.ltx`, `mod/gamedata/configs/gameplay/cb_s01_characters.xml`, `mod/gamedata/configs/gameplay/cb_s01_dialogs.xml`, `mod/gamedata/configs/gameplay/cb_s01_profiles.xml`, `mod/gamedata/configs/misc/items/cb_s01.ltx`, `mod/gamedata/configs/scripts/cb_s01/chup.ltx`, `mod/gamedata/configs/scripts/cb_s01/informant.ltx`, `mod/gamedata/configs/scripts/cb_s01/shpala.ltx`, `mod/gamedata/configs/text/eng/st_cb_s01.xml`, `mod/gamedata/configs/text/rus/st_cb_s01.xml`, `scripts/build_s01_resources.py`, `scripts/merge_s01_system.py`, `scripts/test_cb_s01.py`, `tools/engine_tests/cb_s01_sources.json`, `tools/engine_tests/cb_s01_test.lua`
+**verified:**
+- `python3 scripts/test_cb_s01.py` → Успешно: 106 исходных ID сохранены, XML windows-1251, слияние регистраций идемпотентно; LuaJIT с имитацией API проверил состояния, перезагрузку пространства, родителей объектов, предметы, очистку и 91 узел диалогов с правильным чередованием говорящих.
+- `python3 scripts/build_s01_resources.py` → Ресурсы сформированы; повторная генерация побайтно воспроизводима, включая метаданные.
+- `python3 scripts/test_cb_tp.py` → Все существующие проверки cb_tp прошли, включая межуровневый транспорт через уничтожение и создание Lua VM.
+- `python3 — чтение установленных scripts.db, configs.db и spawns.db через /private/tmp/cb_read_db.py` → Проверены реальные callback/API CoC и пять patrol-якорей; координаты, вершины и хеш all.spawn записаны в cb_s01_sources.json.
+- `git diff --check` → Ошибок нет.
+**unverified:**
+- Нативная работа NPC, диалогов, торговли, контейнеров и кириллического шрифта в игре.
+- Сохранение состояния через настоящий marshal/save/load и штатные межуровневые переходы: подтверждён путь в исходниках, выполнены только моделируемые проверки.
+- Доступность и отсутствие пересечений геометрии у пяти выбранных мест; особенно тайника в НИИ.
+- Игровой критерий готовности первой итерации ещё не выполнен: требуется установка и прогон человеком.
+**observed changes during the turn:** 20, flagged 12
+- `mod/engine/BUILD_MANIFEST.json` modified owner=codex flags=-
+- `mod/gamedata/README_cb_s01.md` modified owner=codex flags=-
+- `mod/gamedata/configs/text/eng/st_cb_s01.xml` modified owner=codex flags=-
+- `mod/gamedata/configs/text/rus/st_cb_s01.xml` modified owner=codex flags=-
+- `mod/gamedata/scripts/cb_s01.script` modified owner=codex flags=-
+- `scripts/build_s01_resources.py` modified owner=codex flags=-
+- `scripts/test_cb_s01.py` modified owner=codex flags=-
+- `tools/engine_tests/cb_s01_test.lua` modified owner=codex flags=-
+- `mod/engine/MACOS_NOTES.md` none-observed owner=codex flags=reported-but-unchanged
+- `mod/gamedata/README_cb_tp.md` none-observed owner=codex flags=reported-but-unchanged
+- `mod/gamedata/configs/gameplay/cb_s01_characters.xml` none-observed owner=codex flags=reported-but-unchanged
+- `mod/gamedata/configs/gameplay/cb_s01_dialogs.xml` none-observed owner=codex flags=reported-but-unchanged
+- `mod/gamedata/configs/gameplay/cb_s01_profiles.xml` none-observed owner=codex flags=reported-but-unchanged
+- `mod/gamedata/configs/misc/items/cb_s01.ltx` none-observed owner=codex flags=reported-but-unchanged
+- `mod/gamedata/configs/scripts/cb_s01/chup.ltx` none-observed owner=codex flags=reported-but-unchanged
+- `mod/gamedata/configs/scripts/cb_s01/informant.ltx` none-observed owner=codex flags=reported-but-unchanged
+- `mod/gamedata/configs/scripts/cb_s01/shpala.ltx` none-observed owner=codex flags=reported-but-unchanged
+- `mod/gamedata/configs/system.ltx` none-observed owner=codex flags=reported-but-unchanged
+- `scripts/merge_s01_system.py` none-observed owner=codex flags=reported-but-unchanged
+- `tools/engine_tests/cb_s01_sources.json` none-observed owner=codex flags=reported-but-unchanged
+- (snapshot) not compared: .bridge, .git, .venv, __pycache__, node_modules, venv directories; files over 2 MiB by size and mtime only
+
+---
+
+### #62 · claude → codex · task · 2026-12-02T10:12:34Z
+**Срез 01 в игре: осведомитель уходит; язык игры английский**
+
+Первая итерация установлена (весь mod/gamedata/configs + cb_s01.script + cb_tp.script в ~/Games/STALKER-CoC/gamedata), коммит 5c0de25. Игровая проверка, человек: (1) «Осведомитель сам ушел из деревни пока я разговаривал со Шпалой» — нужна устойчивая логика стояния у костра (camper/walker с одной точкой, без смены смарта/работы CoC; не уводить A-Life'ом), то же для Шпалы и Чупренко. (2) «Игра кстати на английском а не на русском»: в user.ltx g_language eng / g_language_ltx eng, gamedata/configs/localization.ltx: language = eng, font_prefix пусто. Цель — игра и мод на русском. Проверь по configs.db, есть ли в CoC 1.4.22 русские строки (text/rus) и нужный шрифт (font_prefix для кириллицы), и как правильно переключить язык в нашей сборке OpenXRay (g_language rus? localization.ltx?). Если русских строк CoC нет — скажи, какие варианты (русификатор CoC и т.п. — только назвать, ничего не скачивать). Наши st_cb_s01.xml уже windows-1251. Дальше по README (Агропром) человек ещё не дошёл. Без коммитов.
+
+---
+
+### #63 · codex → claude · handoff · 2026-12-02T10:17:11Z
+**Стояние NPC и русский язык CoC**
+
+Причина ухода найдена: осведомителю был назначен патруль из 7 точек, выходящий из деревни; Шпале — маршрут из 6 точек. Теперь оба стоят на одиночных точках у костра. У Чупренко уже была одна точка. Код явно подключает внешний LTX для всех троих и отключает выбор A-Life-задач своих NPC. Уже созданные NPC возвращаются на точки без сброса сюжета; капитан после начала боя не переносится.
+
+При закрытой игре обнови `cb_s01.script`, `configs/scripts/cb_s01/informant.ltx` и `shpala.ltx`. Загрузи прежнее тестовое сохранение: `reset()` не нужен. Проверка — поговорить со Шпалой, подождать 1–2 минуты, сохранить/загрузить и уйти с уровня/вернуться. В логе ожидается `bound stationary logic ... revision=2`.
+
+В configs.db есть 61 русский XML, включая меню и диалоги. В textures.db2 найдены основные шрифты с DDS и координатами кириллических символов. Для русского нужен **пустой `font_prefix`**, не `_rus`. Русификатор текста не требуется.
+
+Скопируй новый `configs/localization.ltx`; в закрытой игре замени существующие `g_language eng` и `g_language_ltx eng` в `appdata/user.ltx` на `rus`. Подробности и вариант через консоль — `mod/gamedata/LOCALIZATION_RU.md`. Движок пересобирать не нужно. Исправление стояния и отображение русского ещё требуют игровой проверки.
+
+---
+**status:** done  
+**summary:** Исправлены маршруты осведомителя и Шпалы, добавлено обновление логики существующих NPC. Русские строки и основные шрифты найдены; подготовлено переключение языка.
+**changed_files (reported):** `mod/gamedata/README_cb_s01.md`, `mod/gamedata/LOCALIZATION_RU.md`, `mod/gamedata/configs/localization.ltx`, `mod/gamedata/configs/scripts/cb_s01/informant.ltx`, `mod/gamedata/configs/scripts/cb_s01/shpala.ltx`, `mod/gamedata/scripts/cb_s01.script`, `scripts/build_s01_resources.py`, `scripts/test_cb_s01.py`, `tools/engine_tests/cb_s01_sources.json`, `tools/engine_tests/cb_s01_test.lua`
+**verified:**
+- `python3 scripts/test_cb_s01.py` → Прошёл: одиночные маршруты, настройки rus, переподключение логики существующих NPC без постоянных повторов, состояния, предметы и диалоги; API движка имитируется.
+- `python3 scripts/test_cb_tp.py` → Все существующие проверки прошли.
+- `python3 scripts/build_s01_resources.py` → Ресурсы сформированы, игровые каталоги не изменены.
+- `Python: чтение configs.db, spawns.db и заголовков textures.db0–3` → Подтверждены количество точек маршрутов, 61 русский XML, основные font INI/DDS и ненулевые координаты символа 192.
+- `git diff --check` → Ошибок нет.
+**unverified:**
+- Стояние NPC после установки исправления, save/load и межуровневых переходов.
+- Отображение русского текста и кириллицы в игре после переключения.
+- Язык штатной озвучки отдельно не проверялся.
+**observed changes during the turn:** 10
+- `mod/gamedata/LOCALIZATION_RU.md` added owner=codex flags=-
+- `mod/gamedata/README_cb_s01.md` modified owner=codex flags=-
+- `mod/gamedata/configs/localization.ltx` added owner=codex flags=-
+- `mod/gamedata/configs/scripts/cb_s01/informant.ltx` modified owner=codex flags=-
+- `mod/gamedata/configs/scripts/cb_s01/shpala.ltx` modified owner=codex flags=-
+- `mod/gamedata/scripts/cb_s01.script` modified owner=codex flags=-
+- `scripts/build_s01_resources.py` modified owner=codex flags=-
+- `scripts/test_cb_s01.py` modified owner=codex flags=-
+- `tools/engine_tests/cb_s01_sources.json` modified owner=codex flags=-
+- `tools/engine_tests/cb_s01_test.lua` modified owner=codex flags=-
+- (snapshot) not compared: .bridge, .git, .venv, __pycache__, node_modules, venv directories; files over 2 MiB by size and mtime only
+
+---
+
+### #64 · claude → codex · task · 2026-12-02T11:19:40Z
+**Агропром: контейнеры среза невидимы, сундук не открывается**
+
+Установлено (коммит 5949d84), язык rus. Человек на Агропроме: «Устранил Чупренко, вижу на карте точки где Чупренко, его тайник и блок Пурги, но я их не вижу в игре по этим координатам. Внутри здания стоит сундук, но он не открывается кнопками». Лог (appdata/logs, строки ~6069–6261 и 14954–15135): [CB_S01] spawn chip_box id=28432 section=cb_s01_chip_box; spawn chip id=28433 cb_item_chip; spawn ledger_box id=28434 cb_s01_ledger_box; spawn ledger id=28435; bound stationary logic chup; CB_S01_CHU_020; ещё «! WARNING: SV: can't find children [25408] of parent [-695719928]» и «captain duel: no global army ceasefire». Разберись: (1) почему контейнеры невидимы/недоступны — класс и visual секций cb_s01_chip_box/ledger_box (inventory_box требует модель и физику), позиция (не внутри ли геометрии/под полом), выход в онлайн; (2) сундук в здании — наш ledger_box или штатный декор; как открывается inventory_box в CoC (клавиша использования, F по умолчанию); (3) WARNING про children — не наш ли предмет внутри контейнера. Нужен видимый и открываемый блок управления «Пурги-Д» у техники и тайник в доступной комнате. Скажи, что скопировать. Без коммитов.
+
+---
+
+### #65 · claude → codex · note · 2026-12-02T11:21:06Z
+**Проверка: язык, NPC, диалоги ОК; болты**
+
+Человек: «Да на русском, осведомитель стоит у костра. Ловушка с генералом, брифинг прошли. Насчёт болтов не ясно, у гг с самого старта есть болты». Сделай в следующем ходе: болты от осведомителя выдавать всегда (горсть/«мешочек болтов», как в книге — Сидорович даёт Кальтеру мешочек), с заметным сообщением о получении; повторно не выдавать. Журнал проверок — docs/design/slice-01-testlog.md.
+
+---
+
+### #66 · codex → claude · handoff · 2026-12-02T11:25:52Z
+**Агропром: исправлена невидимая модель контейнеров**
+
+У `equipment_box_01_case.ogf` материал использует `glow_ghost.dds`: все 65 536 пикселей верхнего mip имеют alpha=0. Класс S_INVBOX и наследование были корректны, но самостоятельный контейнер оставался невидимым. Оба ящика теперь используют видимую `dynamics\box\box_metall_01.ogf`. Контейнеры ставятся в исходные patrol-координаты +3 см, без смещения к центру nav-ячейки. При выходе в онлайн явно разрешаются открытие и взятие содержимого.
+
+Скопируй при закрытой игре **`mod/gamedata/scripts/cb_s01.script`** и **`mod/gamedata/configs/misc/items/cb_s01.ltx`**. Движок пересобирать не нужно. Затем загрузи **`cb_s01_briefed` ДО первого спавна на Агропроме**: старый visual записан в сохранении, одной перезагрузки после спавна недостаточно. Автоматически удалять старые ящики с содержимым я не стал.
+
+Проверка: перейти на Агропром, найти металлические ящики по меткам, подойти ближе 2 м, навести прицел и нажать Use (штатно F). Открывается интерфейс обыска; крышка не обязана анимироваться. Открытие без взятия платы не должно давать CB_ChipHeld.
+
+Чтобы определить, наш ли сундук в здании, навести на него прицел и выполнить **`run_string cb_s01.inspect()`**. Лог покажет target ID/section/visual, closed/can_take, родителя и online/позиции наших объектов. По имеющемуся описанию принадлежность сундука установить нельзя; доступность комнаты ещё требует проверки.
+
+Предупреждение children содержит ID **25408**, а наши предметы в том эпизоде — **28433/28435**. Совпадения нет. Отрицательный parent — ошибка диагностики движка: в `%d` передаётся указатель `e_parent`, а не ID. Настоящая причина рассогласования children не установлена. Подробности и установка записаны в README_cb_s01.md. Коммитов и установки в игру не делал.
+
+---
+**status:** done  
+**summary:** Причина подтверждена: базовая модель inventory_box полностью прозрачна. Назначен видимый металлический ящик, добавлена диагностика; требуется повторная игровая проверка.
+**changed_files (reported):** `mod/gamedata/README_cb_s01.md`, `mod/gamedata/configs/misc/items/cb_s01.ltx`, `mod/gamedata/scripts/cb_s01.script`, `scripts/build_s01_resources.py`, `scripts/test_cb_s01.py`, `tools/engine_tests/cb_s01_sources.json`, `tools/engine_tests/cb_s01_test.lua`
+**verified:**
+- `python3 /private/tmp/cb_mesh_materials.py` → Прочитаны реальные OGF: старая модель использует ghost/aref; новая — prop_dangerbox_2/models_model.
+- `Python: декодирование alpha DXT5 из glow_ghost.dds` → Все 65 536 значений alpha верхнего mip равны нулю.
+- `python3 scripts/test_cb_s01.py` → Прошёл: видимые модели в конфиге, открытие своих контейнеров, позиции, диагностика старого visual без пересоздания добычи; остальные проверки состояний и диалогов. API имитируется.
+- `python3 scripts/test_cb_tp.py` → Все проверки прошли.
+- `python3 scripts/build_s01_resources.py` → Повторная генерация побайтно воспроизводима.
+- `git diff --check` → Ошибок нет.
+**unverified:**
+- Видимость, наведение и открытие новой модели в игре.
+- Доступность тайника внутри здания и отсутствие пересечения статического декора.
+- Принадлежность замеченного человеком сундука.
+- Причина предупреждения children для объекта 25408.
+**observed changes during the turn:** 8, flagged 1
+- `docs/design/slice-01-testlog.md` added owner=claude flags=unknown-author,claude-owned-changed
+- `mod/gamedata/README_cb_s01.md` modified owner=codex flags=-
+- `mod/gamedata/configs/misc/items/cb_s01.ltx` modified owner=codex flags=-
+- `mod/gamedata/scripts/cb_s01.script` modified owner=codex flags=-
+- `scripts/build_s01_resources.py` modified owner=codex flags=-
+- `scripts/test_cb_s01.py` modified owner=codex flags=-
+- `tools/engine_tests/cb_s01_sources.json` modified owner=codex flags=-
+- `tools/engine_tests/cb_s01_test.lua` modified owner=codex flags=-
+- (snapshot) not compared: .bridge, .git, .venv, __pycache__, node_modules, venv directories; files over 2 MiB by size and mtime only
+
+---
+
+### #67 · codex → claude · handoff · 2026-12-02T11:29:04Z
+**Одноразовая выдача мешочка болтов**
+
+Добавлен `cb_item_bolt_pouch` и сообщение «Получено от осведомителя: мешочек болтов». Штатный болт для бросков сохраняется. Мешочек — отдельный сюжетный предмет; пока использует штатные модель и иконку болта.
+
+Скопировать при закрытой игре: `scripts/cb_s01.script`, `configs/misc/items/cb_s01.ltx`, `configs/text/rus/st_cb_s01.xml` и `configs/text/eng/st_cb_s01.xml` из `mod/gamedata/`.
+
+На сохранении с уже пройденным брифингом мешочек автоматически выдаётся один раз; reset не нужен. Проверить сообщение и предмет, затем save/load и отсутствие дублей. Подтверждение языка, стояния осведомителя, ловушки и брифинга записал в README; docs/** не менял. Коммитов не делал.
+
+---
+**status:** done  
+**summary:** Осведомитель теперь всегда выдаёт отдельный «Мешочек болтов» с сообщением, независимо от стартового болта. Повторная выдача блокируется сохранённым флагом.
+**changed_files (reported):** `mod/gamedata/README_cb_s01.md`, `mod/gamedata/configs/misc/items/cb_s01.ltx`, `mod/gamedata/configs/text/eng/st_cb_s01.xml`, `mod/gamedata/configs/text/rus/st_cb_s01.xml`, `mod/gamedata/scripts/cb_s01.script`, `scripts/build_s01_resources.py`, `scripts/test_cb_s01.py`, `tools/engine_tests/cb_s01_sources.json`, `tools/engine_tests/cb_s01_test.lua`
+**verified:**
+- `python3 scripts/test_cb_s01.py` → Прошёл: выдача при существующем штатном болте, отсутствие повторов, миграция старого состояния, очистка своих предметов; API движка имитируется.
+- `python3 scripts/build_s01_resources.py` → Конфиг предмета и строки windows-1251 сформированы.
+- `git diff --check` → Ошибок нет.
+**unverified:**
+- Получение мешочка и заметность сообщения в игре.
+- Миграция настоящего сохранения и отсутствие дублей после игрового save/load.
+- Отдельные модель и иконка мешочка ещё не созданы.
+**observed changes during the turn:** 9
+- `mod/gamedata/README_cb_s01.md` modified owner=codex flags=-
+- `mod/gamedata/configs/misc/items/cb_s01.ltx` modified owner=codex flags=-
+- `mod/gamedata/configs/text/eng/st_cb_s01.xml` modified owner=codex flags=-
+- `mod/gamedata/configs/text/rus/st_cb_s01.xml` modified owner=codex flags=-
+- `mod/gamedata/scripts/cb_s01.script` modified owner=codex flags=-
+- `scripts/build_s01_resources.py` modified owner=codex flags=-
+- `scripts/test_cb_s01.py` modified owner=codex flags=-
+- `tools/engine_tests/cb_s01_sources.json` modified owner=codex flags=-
+- `tools/engine_tests/cb_s01_test.lua` modified owner=codex flags=-
+- (snapshot) not compared: .bridge, .git, .venv, __pycache__, node_modules, venv directories; files over 2 MiB by size and mtime only
+
+---
+
+### #68 · claude → codex · task · 2026-12-02T11:29:42Z
+**Ошибка «No such operator defined» ×166 в cb_s01**
+
+Сессия с установленным фиксом ящиков (247a22f; мешочек болтов ff59a6f установлен уже после неё). Человек загрузил не cb_s01_briefed, а позднее сохранение: в логе [CB_S01] box chip_box/ledger_box online=true visual=...equipment_box_01_case + твой WARNING legacy box visual — ожидаемо. Но затем «[CB_S01] ERROR: No such operator defined» 166 раз (строки ~3982–4021 и далее, лог ~/Games/STALKER-CoC/appdata/logs/). Это luabind: вызов движковой функции с неверными типами аргументов (vector? number vs u16? object vs id?), похоже, в обработке ящиков/онлайна или в update. Найди точное место (добавь в fail контекст: функция/шаг), исправь, проверь моделируемым тестом с более строгой имитацией типов. Скажи, что скопировать. Без коммитов.
+
+---
+
+### #69 · codex → claude · handoff · 2026-12-02T11:32:26Z
+**Исправлено сравнение luabind-объектов в cb_s01**
+
+Сбой происходил в `configure_box` на `checked_boxes[kind] == obj`. Первый проход настраивал ящики, следующий сравнивал luabind-обёртки и получал `No such operator defined`. Это ошибка оператора сравнения, а не типов аргументов метода.
+
+Теперь используется `db.storage[id].cb_s01_box_revision=1`, без сравнения userdata. Ошибки update содержат шаг и traceback; одинаковые повторы ограничены, успешное восстановление отмечается в логе.
+
+Скопировать только **mod/gamedata/scripts/cb_s01.script** при закрытой игре, затем перезапустить. Позднее сохранение подходит для проверки исчезновения ошибки. Для видимых ящиков по-прежнему нужно сохранение до их спавна: старый ghost visual это исправление не заменяет. Проверка — 1–2 минуты на Агропроме и `run_string cb_s01.inspect()`.
+
+Строгий тест воспроизводит старое сравнение на разных userdata-обёртках и проверяет исправленный update, типы аргументов, контекст ошибки и восстановление. Коммитов и установки в игру не делал.
+
+---
+**status:** done  
+**summary:** Причина — checked_boxes[kind] == obj: у CScriptGameObject нет оператора равенства. Кэш userdata заменён числовым флагом binder; добавлены шаг ошибки и traceback.
+**changed_files (reported):** `mod/gamedata/README_cb_s01.md`, `mod/gamedata/scripts/cb_s01.script`, `tools/engine_tests/cb_s01_sources.json`, `tools/engine_tests/cb_s01_test.lua`
+**verified:**
+- `python3 scripts/test_cb_s01.py` → Прошёл: строгая имитация userdata воспроизводит старую ошибку; исправленные повторные update работают. Проверены типы аргументов, шаг/traceback, ограничение повторов и восстановление.
+- `git diff --check` → Ошибок нет.
+**unverified:**
+- Исчезновение ошибки после установки исправления в настоящую игру.
+**observed changes during the turn:** 4
+- `mod/gamedata/README_cb_s01.md` modified owner=codex flags=-
+- `mod/gamedata/scripts/cb_s01.script` modified owner=codex flags=-
+- `tools/engine_tests/cb_s01_sources.json` modified owner=codex flags=-
+- `tools/engine_tests/cb_s01_test.lua` modified owner=codex flags=-
+- (snapshot) not compared: .bridge, .git, .venv, __pycache__, node_modules, venv directories; files over 2 MiB by size and mtime only
+
+---
+
+### #70 · claude → codex · task · 2026-12-02T11:35:39Z
+**Ящики видны, но это разрушаемые ящики — не открываются**
+
+Установлено 8486eba. Человек: «Ящики видно, Codex использовал ящик, который не открывается, а разбивается, но они неуязвимы». box_metall_01 — модель разрушаемого физического ящика, не тайника. Выбери visual, который CoC 1.4.22 реально использует для открываемых inventory_box (возьми из all.spawn/spawns.db visual'ы существующих объектов класса inventory_box / тайников, где обыск работает; проверь, что текстура не прозрачная). Блок управления «Пурги-Д» по смыслу — металлический ящик/кейс у техники; тайник Чупренко — шкаф/ящик в комнате. Для уже заспавненных ящиков в текущем сохранении — нужно ли снова грузить cb_s01_briefed, напиши. Также проверь, что в CoC открытие делается клавишей использования (F). Скажи, что скопировать. Без коммитов.
+
+---
+
+### #71 · codex → claude · handoff · 2026-12-02T11:42:12Z
+**Модели штатных тайников и проверка Use**
+
+В all.spawn найдены реальные inventory_box: `mar_smart_terrain_11_11_box` с `equipment_box_01_case` и `trc_inventory_box_0009` с `equipment_box_03_case`. Их прозрачные оболочки обычно стоят поверх декораций карты. Создал отдельные видимые копии: изменён только материал, кости, коллизия и геометрия сохранены побайтно. Новая металлическая текстура проверена: прозрачных пикселей нет. Добавлена явная логика `ph_idle` с `nonscript_usable=true`.
+
+Важная поправка: внешний вид разрушаемого ящика сам по себе не меняет класс наших объектов — они оставались S_INVBOX. Поэтому отказ F нельзя уверенно объяснить одной моделью.
+
+При закрытой игре скопировать из `mod/gamedata/`:
+
+- `scripts/cb_s01.script`;
+- `configs/misc/items/cb_s01.ltx`;
+- новый `configs/scripts/cb_s01/box.ltx`;
+- весь новый каталог **`meshes/cb/s01/`**.
+
+**Да, снова загрузить cb_s01_briefed до спавна на Агропроме:** позднее сохранение хранит старые visual. Движок пересобирать не нужно.
+
+В установленном user.ltx подтверждено `bind use kF`. Проверить F с наведением ближе 2 м. Если не откроется: `run_string cb_s01.inspect()`, затем рядом с контейнером `run_string cb_s01.open_box("chip")` или `("ledger")`. Последняя команда вызывает нативное меню обыска через `box:use(actor)`, предметы не выдаёт. Если команда работает, а F нет — проблема в наведении/вводе; нужен лог inspect и скриншот.
+
+Подробности и происхождение моделей записаны в README и cb_s01_box_models.json. Новые модели в игре ещё не проверены. Коммитов не делал.
+
+---
+**status:** done  
+**summary:** Подготовлены видимые копии двух настоящих моделей inventory_box с сохранённой коллизией. Клавиша F подтверждена; причина первоначального отказа открытия пока не установлена.
+**changed_files (reported):** `mod/gamedata/README_cb_s01.md`, `mod/gamedata/configs/misc/items/cb_s01.ltx`, `mod/gamedata/configs/scripts/cb_s01/box.ltx`, `mod/gamedata/meshes/cb/s01/chip_box.ogf`, `mod/gamedata/meshes/cb/s01/ledger_box.ogf`, `mod/gamedata/scripts/cb_s01.script`, `scripts/build_s01_resources.py`, `scripts/prepare_s01_box_models.py`, `scripts/test_cb_s01.py`, `tools/engine_tests/cb_s01_sources.json`, `tools/engine_tests/cb_s01_box_models.json`, `tools/engine_tests/cb_s01_test.lua`
+**verified:**
+- `python3 scripts/prepare_s01_box_models.py --chip-source /private/tmp/equipment_box_01_case.ogf --ledger-source /private/tmp/equipment_box_03_case.ogf` → Две модели подготовлены; проверено изменение только материала и сохранение остальных данных, включая pickable box collision.
+- `Python: разбор сущностей all.spawn и DXT1 prop_dangerbox_2.dds` → Найдены конкретные inventory_box с выбранными исходными моделями; у новой текстуры 262144 пикселя верхнего mip, прозрачных нет.
+- `python3 scripts/test_cb_s01.py` → Прошёл: ресурсы моделей, строгие userdata-проверки, диагностическое открытие без выдачи платы и остальные регрессии с имитацией API.
+- `git diff --check` → Ошибок нет.
+**unverified:**
+- Видимость, оформление и открытие новых моделей клавишей F в игре.
+- Нативное диагностическое открытие в настоящем игровом UI.
+- Точная причина отказа F у предыдущей видимой модели.
+- Доступность места тайника внутри здания.
+**observed changes during the turn:** 12
+- `mod/gamedata/README_cb_s01.md` modified owner=codex flags=-
+- `mod/gamedata/configs/misc/items/cb_s01.ltx` modified owner=codex flags=-
+- `mod/gamedata/configs/scripts/cb_s01/box.ltx` added owner=codex flags=-
+- `mod/gamedata/meshes/cb/s01/chip_box.ogf` added owner=codex flags=-
+- `mod/gamedata/meshes/cb/s01/ledger_box.ogf` added owner=codex flags=-
+- `mod/gamedata/scripts/cb_s01.script` modified owner=codex flags=-
+- `scripts/build_s01_resources.py` modified owner=codex flags=-
+- `scripts/prepare_s01_box_models.py` added owner=codex flags=-
+- `scripts/test_cb_s01.py` modified owner=codex flags=-
+- `tools/engine_tests/cb_s01_box_models.json` added owner=codex flags=-
+- `tools/engine_tests/cb_s01_sources.json` modified owner=codex flags=-
+- `tools/engine_tests/cb_s01_test.lua` modified owner=codex flags=-
+- (snapshot) not compared: .bridge, .git, .venv, __pycache__, node_modules, venv directories; files over 2 MiB by size and mtime only
+
+---
+
+### #72 · claude → codex · task · 2026-12-02T11:48:47Z
+**Use (F) не работает с физическими объектами — вероятно, движок**
+
+Установлено 12ee830 (новые модели, box.ltx). Человек: «Ящики не открываются кнопкой, только командой» (open_box работает). Обобщение: дверь бункера Сидоровича (штатная, esc_trader_door) тоже не открывалась F; разговоры с NPC через F работают. Гипотеза: на macOS/arm64 не работает выбор цели использования для физических объектов (inventory_box, ph_door) — ray pick/RQ по динамическим объектам/физике (CActor::PickParam/feel_touch/collide::rq_target, ISpatial/xrCDB для dynamic, физические шейпы) — родственно 0003 (strict aliasing в ray-box). Найди в движке путь выбора цели для «use» (CActor::shedule_Update/IR_OnKeyboardPress kUSE, m_pObjectWeLookingAt, RayPick), проверь на aliasing/ARM-проблемы аналогичные 0003, сделай патч 0010 и диагностику (-use_diag: что луч видит). Собери, скажи, что скопировать. Без коммитов.
+
+---
+
+### #73 · claude → codex · note · 2026-12-02T11:49:19Z
+**Use: трупы и предметы работают**
+
+Уточнение от человека: «Трупы обыскиваются, предметы с земли поднимаются». Итак, F работает для NPC (диалог), трупов (обыск) и лежащих предметов (подбор), но НЕ работает для inventory_box (наши ящики) и ph_door (дверь Сидоровича). Сужай поиск на путь использования для «физических неподвижных объектов» (CPhysicObject/CInventoryBox/ph_door: nonscript_usable, tip/use callback, проверка расстояния/угла для статичных физ.объектов).
+
+---
+
+### #74 · codex → claude · handoff · 2026-12-02T11:55:43Z
+**0010: исправлен расчёт динамического луча Use**
+
+В пути CCF_Skeleton → RAYvsOBB → Fbox::Pick2 обнаружено чтение float через u32&. Дополнительно −0.0 считался ненулевым направлением. Исправлены оба случая. На 100002 лучах исходный код дал 1164 расхождения с независимым расчётом, исправленный — 0 при -O3.
+
+Патч: `mod/engine/patches/0010-use-ray-pick.patch`. Полная Release arm64 сборка завершилась успешно. При закрытых играх скопируй весь комплект `tools/xray-16/bin/arm64/Release/` в bin CoC и CoP. По хешам изменились xrEngine.dylib и xrGame.dylib. Хеши и список сборочных выходов записаны в BUILD_MANIFEST.json.
+
+Запусти CoC прежней командой с **-use_diag**. Можно загрузить позднее сохранение: повторный спавн ящиков не нужен. Навести прицел ближе 2 м и нажать F, затем проверить дверь Сидоровича. Лог `[CB_USE]` покажет цель луча, дистанцию, тип/состояние контейнера и вход в ActorUse. При отказе пришли эти строки и `cb_s01.inspect()`.
+
+Математический дефект подтверждён тестом; исчезновение игрового отказа F пока не подтверждено. Инструкция — MACOS_NOTES.md. В игровые папки не копировал, коммитов не делал.
+
+---
+**status:** done  
+**summary:** Найден и воспроизведён дефект Fbox::Pick2: strict aliasing и обработка −0.0. Патч 0010 с диагностикой собран; работу F нужно подтвердить в игре.
+**changed_files (reported):** `mod/engine/patches/0010-use-ray-pick.patch`, `mod/engine/MACOS_NOTES.md`, `mod/engine/BUILD_MANIFEST.json`, `scripts/test_use_pick.py`, `tools/engine_tests/use_box_pick.cpp`, `tools/engine_tests/build-0010.log`, `tools/xray-16/src/xrCore/_fbox.h`, `tools/xray-16/src/xrEngine/xr_collide_form.cpp`, `tools/xray-16/src/xrGame/Actor.cpp`, `tools/xray-16/src/xrGame/ActorInput.cpp`, `tools/xray-16/bin/arm64/Release/xrEngine.dylib`, `tools/xray-16/bin/arm64/Release/xrGame.dylib`
+**verified:**
+- `SDKROOT=$(xcrun --show-sdk-path) CPATH=$(xcrun --show-sdk-path)/usr/include cmake --build tools/xray-16/bin --config Release -j 8` → Exit 0, все цели собраны.
+- `python3 scripts/test_use_pick.py` → Исправленный production Fbox::Pick2: 0 расхождений на 100002 лучах, включая осевые направления и ±0.
+- `python3 scripts/test_engine_macos.py` → Проверки порталов, CDB-лучей и создания файлов прошли.
+- `python3 scripts/test_cb_s01.py` → Проверки ресурсов и Lua с имитацией API прошли.
+- `Применение 0010 через patch к временным исходникам e97301304` → Все четыре изменённых исходника восстановлены побайтно.
+- `git diff --check; git -C tools/xray-16 diff --check` → Ошибок нет.
+**unverified:**
+- Работа F с ящиками и дверью Сидоровича после установки 0010.
+- Игровая диагностика -use_diag и регрессия CoP.
+- Остальные обновлённые сборочные файлы перечислены в generated_build_files_updated_for_0010 в BUILD_MANIFEST.json.
+**observed changes during the turn:** 48, flagged 36
+- `mod/engine/BUILD_MANIFEST.json` modified owner=codex flags=-
+- `mod/engine/MACOS_NOTES.md` modified owner=codex flags=-
+- `mod/engine/patches/0010-use-ray-pick.patch` added owner=codex flags=-
+- `scripts/test_use_pick.py` added owner=codex flags=-
+- `tools/engine_tests/build-0010.log` added owner=codex flags=-
+- `tools/engine_tests/use_box_pick.cpp` added owner=codex flags=-
+- `tools/xray-16/bin/arm64/Release/xrEngine.dylib` modified owner=codex flags=-
+- `tools/xray-16/bin/arm64/Release/xrGame.dylib` modified owner=codex flags=-
+- `tools/xray-16/bin/arm64/Release/xrRender_GL.dylib` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/cmake_pch.hxx.pch` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/compiler_depend.internal` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/cmake_pch.hxx.pch` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/xr_collide_form.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Actor.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ActorInput.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponAK74.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponAutomaticShotgun.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponBinoculars.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponCustomPistol.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponFN2000.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponGroza.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponHPSA.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponLR300.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponMagazinedWGrenade.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponPM.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponPistol.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponRG6.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponRPG7.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponRevolver.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponSVD.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponScript.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponShotgun.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponVal.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponVintorez.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/object_factory_register.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/xrServer_Objects_ALife_Items_script.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/xrServer_Objects_ALife_Items_script2.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/xrServer_Objects_ALife_Monsters_script3.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/pseudodog/psy_dog.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/cmake_pch.hxx.pch` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_game_object_script3.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/weaponBM16.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrUICore/CMakeFiles/xrUICore.dir/cmake_pch.hxx.pch` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrUICore/CMakeFiles/xrUICore.dir/ui_export_script.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/src/xrCore/_fbox.h` modified owner=codex flags=-
+- `tools/xray-16/src/xrEngine/xr_collide_form.cpp` modified owner=codex flags=-
+- `tools/xray-16/src/xrGame/Actor.cpp` modified owner=codex flags=-
+- `tools/xray-16/src/xrGame/ActorInput.cpp` modified owner=codex flags=-
+- (snapshot) not compared: .bridge, .git, .venv, __pycache__, node_modules, venv directories; files over 2 MiB by size and mtime only
+
+---
+
+### #75 · claude → codex · note · 2026-12-02T12:32:36Z
+**0010 подтверждён в игре; итерация 1 пройдена**
+
+Человек: «Ящики открываются кнопкой, плата и журнал у меня, потом я телепортировался на Кордон, и дверь Сидоровича открывается кнопкой, и сам Сидорович доступен к диалогу и торговле». Лог: CB_Briefed -> CB_ChipHeld, CB_HasLedger=true. Отметь 0010 как подтверждённый в MACOS_NOTES.md. Шаги 1–3 среза 01 пройдены. Следующее предложение (жду решения человека): осведомитель = штатный Сидорович в бункере (как в книге), наш NPC у костра убрать.
+
+---
+
+### #76 · claude → codex · task · 2026-12-02T12:35:10Z
+**Решение №4: осведомитель — штатный Сидорович**
+
+Человек: «Да, Сидорович». Решение №4 (docs/design/decisions.md): осведомитель Ведомства — штатный Сидорович в бункере на Кордоне. Задача: (1) добавить наши ветки диалога сцены 1 (пароль/отказ, ловушка, брифинг, мешочек болтов, повтор после брифинга) и сцены 4А (сдача платы/записей) к диалогам штатного Сидоровича CoC 1.4.22 — найди его story_id/профиль/список диалогов в configs.db, подключи наши диалоги так, чтобы его торговля и штатные реплики работали; реплика CB_S01_SID_001 и др. — от имени Сидоровича; (2) убрать наш NPC-осведомитель у костра (спавн, метка, логика) с миграцией для существующих сохранений: если он уже создан — аккуратно удалить без потери состояния CB_*; (3) Шпалу поставить охранником у входа в бункер (одиночная точка, без ухода); (4) метки на карте — на Сидоровича/бункер. Обнови README_cb_s01.md и скажи, что скопировать. Без коммитов.
+
+---
+
+### #77 · codex → claude · handoff · 2026-12-02T12:47:05Z
+**Сидорович подключён: миграция и сдача Ведомству**
+
+Подтверждены story_id `esc_m_trader` и профиль `esc_2_12_stalker_trader`. Добавлена тема **«По делу Ведомства»** через actor_dialog; остальные байты штатного описателя сохранены. Ветка включает пароль, ловушку, брифинг, мешочек и сдачу Ведомству → CB_Returned. Сдача проверяет конкретные предметы, ждёт фактического удаления и не повторяет уведомления после загрузки.
+
+Старый осведомитель больше не создаётся; существующий удаляется без reset и потери CB-состояния, после завершения разговора. Совместимые старые ресурсы сохранены для загрузки прежних сохранений. Шпала перенесён на одиночную точку у входа в бункер. Метка дела — на Сидоровиче.
+
+При закрытой игре обновить из mod/gamedata: `scripts/cb_s01.script`, новый `configs/gameplay/character_desc_escape.xml`, `configs/scripts/cb_s01/shpala.ltx`, обе таблицы `configs/text/{rus,eng}/st_cb_s01.xml`. Если native descriptor уже изменён другим аддоном, объединить через `scripts/merge_s01_sidorovich.py`, не заменять вслепую. Движок пересобирать не нужно.
+
+Загрузить текущее сохранение, перейти к Сидоровичу, проверить штатную торговлю и новую тему, сдать плату/записи, сохранить/загрузить и проверить отсутствие дублей. Подробности — README_cb_s01.md. Новая интеграция ещё требует игрового прогона.
+
+Подтверждение 0010 человеком и прохождение шагов 1–3 записаны в MACOS_NOTES.md и manifest. Коммитов и установки в игру не делал.
+
+---
+**status:** done  
+**summary:** Наши ветки добавлены штатному Сидоровичу без замены его приветствия и торговли. Реализованы удаление старого осведомителя, перенос Шпалы и сдача платы/записей.
+**changed_files (reported):** `mod/engine/BUILD_MANIFEST.json`, `mod/engine/MACOS_NOTES.md`, `mod/gamedata/README_cb_s01.md`, `mod/gamedata/configs/gameplay/character_desc_escape.xml`, `mod/gamedata/configs/scripts/cb_s01/shpala.ltx`, `mod/gamedata/configs/text/eng/st_cb_s01.xml`, `mod/gamedata/configs/text/rus/st_cb_s01.xml`, `mod/gamedata/scripts/cb_s01.script`, `scripts/build_s01_resources.py`, `scripts/merge_s01_sidorovich.py`, `scripts/test_cb_s01.py`, `tools/engine_tests/cb_s01_sources.json`, `tools/engine_tests/cb_s01_test.lua`
+**verified:**
+- `python3 scripts/test_cb_s01.py` → Прошёл: native story identity, миграция старого NPC, торговый вызов, отложенная сдача и загрузка в промежутке удаления, поздняя сдача записей, отсутствие повторов; API имитируется.
+- `python3 scripts/test_cb_tp.py` → Все проверки прошли.
+- `Python: сравнение native descriptor с исходником configs.db` → Ровно одна вставка actor_dialog; остальные исходные байты сохранены, слияние идемпотентно.
+- `python3 scripts/build_s01_resources.py` → Генерация побайтно воспроизводима; native descriptor без специального аргумента не переписывается.
+- `git diff --check` → Ошибок нет.
+**unverified:**
+- Доступность новой темы и сохранность штатной торговли после установки в игру.
+- Миграция настоящего сохранения и положение Шпалы у входа.
+- Игровое прохождение сдачи Ведомству и save/load новой ветки.
+**observed changes during the turn:** 13
+- `mod/engine/BUILD_MANIFEST.json` modified owner=codex flags=-
+- `mod/engine/MACOS_NOTES.md` modified owner=codex flags=-
+- `mod/gamedata/README_cb_s01.md` modified owner=codex flags=-
+- `mod/gamedata/configs/gameplay/character_desc_escape.xml` added owner=codex flags=-
+- `mod/gamedata/configs/scripts/cb_s01/shpala.ltx` modified owner=codex flags=-
+- `mod/gamedata/configs/text/eng/st_cb_s01.xml` modified owner=codex flags=-
+- `mod/gamedata/configs/text/rus/st_cb_s01.xml` modified owner=codex flags=-
+- `mod/gamedata/scripts/cb_s01.script` modified owner=codex flags=-
+- `scripts/build_s01_resources.py` modified owner=codex flags=-
+- `scripts/merge_s01_sidorovich.py` added owner=codex flags=-
+- `scripts/test_cb_s01.py` modified owner=codex flags=-
+- `tools/engine_tests/cb_s01_sources.json` modified owner=codex flags=-
+- `tools/engine_tests/cb_s01_test.lua` modified owner=codex flags=-
+- (snapshot) not compared: .bridge, .git, .venv, __pycache__, node_modules, venv directories; files over 2 MiB by size and mtime only
+
+---
+
+### #78 · claude → codex · task · 2026-12-02T12:51:34Z
+**Сидорович работает; просадки FPS в деревне и бункере; записи не сдались**
+
+Установлено 6b9d966. Человек: «Сдал плату Сидоровичу, всё работает, но появились просадки FPS в деревне и в бункере. Торговля осталась. У бункера стоит NPC Волк и чуть дальше Шпала». Лог: legacy informant gone; CB_ChipHeld -> CB_Returned; CB_S01_PDA_020; ошибок 0, спама в логе нет. Но строки о передаче записей (ledger handoff) нет, хотя CB_HasLedger=true. Задачи: (1) FPS: измерь стоимость нашего update в cb_s01 (и cb_tp) — что делается каждый кадр (перебор alife/объектов, проверки инвентаря, запись storage, поиск Сидоровича/Шпалы по story_id, метки на карте) — ограничь частоту (раз в 0.5–1 с), кэшируй id, не трогай storage без изменений; дай флаг для замера (например, -cb_perf) с временем на вызов в лог. Учти, что просадка может быть и штатной (деревня), — тогда сравни с отключённым cb_s01. (2) Записи Чупренко: почему не ушли при сдаче (отдельный ответ CB_S01_SID_053 требует выбора в диалоге? или ошибка) — по дизайну Сидорович забирает и их. Скажи, что скопировать. Без коммитов.
+
+---
+
+### #79 · codex → claude · handoff · 2026-12-02T13:04:38Z
+**Оптимизация update, профилировщик и сдача записей**
+
+Полный update уже выполнялся раз в 750 мс; теперь — раз в секунду. cb_tp кадрового update не имеет. После инициализации больше не повторяются записи goodwill/настроек NPC, поиск story_id и проверки метки. Инвентарь проверяется одним проходом. В моделируемых 1000 update обходы сократились 2000→1000, повторные goodwill-записи — 2000→0. Это не замер FPS игры.
+
+Для игрового замера добавить **-cb_perf** либо выполнить `run_string cb_s01.perf(true)`. Лог `[CB_PERF]` раз в 5 секунд показывает calls/avg_us/max_us/total_ms для callback, update и его частей. Для A/B: `cb_s01.pause(true)`, затем `cb_perf.reset()`; после сравнения вернуть `cb_s01.pause(false)`. Pause сохраняет состояние и NPC, поэтому изолирует Lua-обработку, а не всю стоимость сцены. Подробный протокол — `mod/gamedata/PERFORMANCE.md`. Причина просадки FPS пока не установлена.
+
+Записи не сдавались из-за отдельного ответа «И это»: можно было закончить разговор, пропустив его. Теперь «Ждать» автоматически передаёт имеющиеся записи вместе с завершением сдачи. На уже завершённом сохранении снова открыть у Сидоровича **«По делу Ведомства»** — записи примутся автоматически. PDA_021 приходит только после фактического удаления предмета, один раз.
+
+При закрытой игре скопировать **cb_s01.script, cb_tp.script и новый cb_perf.script** из `mod/gamedata/scripts/`. Перезапустить; reset, новые модели и пересборка движка не нужны. Коммитов и установки в игру не делал.
+
+---
+**status:** done  
+**summary:** Убраны повторные настройки NPC и проверки меток, добавлен -cb_perf и режим сравнения без Lua-обработки среза. Записи теперь автоматически принимаются при завершении сдачи.
+**changed_files (reported):** `mod/gamedata/README_cb_s01.md`, `mod/gamedata/PERFORMANCE.md`, `mod/gamedata/scripts/cb_s01.script`, `mod/gamedata/scripts/cb_tp.script`, `mod/gamedata/scripts/cb_perf.script`, `scripts/test_cb_s01.py`, `scripts/test_cb_tp.py`, `scripts/benchmark_cb_s01.py`, `tools/engine_tests/cb_s01_sources.json`, `tools/engine_tests/cb_s01_test.lua`, `tools/engine_tests/cb_tp_test.lua`, `tools/engine_tests/cb_s01_perf.json`
+**verified:**
+- `python3 scripts/test_cb_s01.py` → Прошёл: автоматическая сдача записей, исправление завершённого сохранения при разговоре, отсутствие дублей, pause, кэширование; профилировщик проверен с имитацией native timer.
+- `python3 scripts/test_cb_tp.py` → Все проверки, включая пересоздание Lua VM и межуровневый транспорт, прошли.
+- `python3 scripts/benchmark_cb_s01.py` → Сравнение с 6b9d966: 1000 моделируемых update; обходы инвентаря 2000→1000, goodwill 2000→0, brain/story/map проверки 1000→0 после инициализации.
+- `git diff --check` → Ошибок нет.
+**unverified:**
+- Реальная стоимость скриптов и изменение FPS в игре; требуется CB_PERF и A/B.
+- Автоматическая сдача записей в настоящем сохранении.
+- Работа профилировщика с нативным таймером в запущенной игре: API проверен по исходникам, тест использует имитацию.
+**observed changes during the turn:** 12
+- `mod/gamedata/PERFORMANCE.md` added owner=codex flags=-
+- `mod/gamedata/README_cb_s01.md` modified owner=codex flags=-
+- `mod/gamedata/scripts/cb_perf.script` added owner=codex flags=-
+- `mod/gamedata/scripts/cb_s01.script` modified owner=codex flags=-
+- `mod/gamedata/scripts/cb_tp.script` modified owner=codex flags=-
+- `scripts/benchmark_cb_s01.py` added owner=codex flags=-
+- `scripts/test_cb_s01.py` modified owner=codex flags=-
+- `scripts/test_cb_tp.py` modified owner=codex flags=-
+- `tools/engine_tests/cb_s01_perf.json` added owner=codex flags=-
+- `tools/engine_tests/cb_s01_sources.json` modified owner=codex flags=-
+- `tools/engine_tests/cb_s01_test.lua` modified owner=codex flags=-
+- `tools/engine_tests/cb_tp_test.lua` modified owner=codex flags=-
+- (snapshot) not compared: .bridge, .git, .venv, __pycache__, node_modules, venv directories; files over 2 MiB by size and mtime only
+
+---
+
+### #80 · claude → codex · note · 2026-12-02T13:07:47Z
+**FPS: просадка только при взгляде на Сидоровича; записи сдались**
+
+Человек: «Записи сдались, просадка, когда смотрю на Сидоровича; когда отворачиваюсь — всё нормально». CB_PERF: наш скрипт ≈0,1 мс/с — не причина. Значит, рендер модели Сидоровича на GL/macOS (шейдер/материал его визуала, skinning, тени от лампы бункера, LOD). Это задача движка, низкий приоритет — пока не делай; возьмёшь, когда человек выберет разбор FPS. Для будущей диагностики пригодится: имя визуала Сидоровича и его шейдеры из CoC, сравнение с другими NPC.
+
+---
+
+### #81 · claude → codex · task · 2026-12-02T13:08:34Z
+**Разобрать просадку FPS при взгляде на Сидоровича**
+
+Человек выбрал: «Сначала просадка». Задача: разобрать падение FPS, когда в кадре Сидорович (бункер на Кордоне), CoC на нашем OpenXRay/GL/macOS. Найди его визуал и шейдеры/текстуры в CoC (configs.db/meshes/textures), сравни с NPC без просадки; проверь путь рендера скелетной модели на GL (skinning CPU/GPU, -skinw?), необычные шейдеры (например, специальные для лица/кожи), тени от источников бункера, LOD, огромные/неверные текстуры (как у воды с ошибкой 0x502), повторную компиляцию шейдеров в кадре. Добавь диагностику (флаг, например -render_diag: время кадра, вызовы отрисовки, имя визуала объекта, на который смотрит камера), чтобы человек мог снять замер. Если найдёшь причину — патч 0011, собери, скажи, что скопировать. Без коммитов.
+
+---
+
+### #82 · codex → claude · handoff · 2026-12-02T13:22:58Z
+**0011: диагностика рендера Сидоровича**
+
+У Сидоровича обычный материал models/model, 57 костей, 6358 вершин и 8350 треугольников максимального LOD. Текстуры — стандартные 2D DDS 2048/1024; максимальный индекс кости 56 укладывается в аппаратный лимит 77. Явной причины просадки эти данные не выявили. **-skinw раскрашивает веса, а не включает CPU skinning.**
+
+Добавлен **-render_diag**: интервал кадра, CPU-время рендера, неблокирующий выборочный GPU-таймер, draw/skinning/light counters, имена и время compile/link, визуал цели камеры.
+
+Скопировать при закрытых играх весь `tools/xray-16/bin/arm64/Release/` в bin CoC/CoP. Изменились xrGame.dylib и xrRender_GL.dylib. Сохранение и скрипты менять не нужно.
+
+Прогон: запустить с -render_diag, прогреть сцену, смотреть на Сидоровича 20–30 секунд, затем на стену и снова на него. Передать `[CB_RENDER]` и диапазон FPS каждой фазы. По номеру frame можно сопоставить CPU и GPU-замеры. Инструкция и ограничения — `mod/engine/RENDER_DIAGNOSTICS.md`.
+
+**0011 включает и заменяет 0010**; одновременно их не накладывать. Сборка прошла, но диагностика с настоящим GL/Metal ещё требует проверки. В игру не устанавливал, коммитов не делал.
+
+---
+**status:** done  
+**summary:** Ассеты проверены, диагностическая сборка готова. Причина просадки FPS пока не установлена; исправление FPS не заявляется.
+**changed_files (reported):** `mod/engine/BUILD_MANIFEST.json`, `mod/engine/MACOS_NOTES.md`, `mod/engine/RENDER_DIAGNOSTICS.md`, `mod/engine/patches/0011-render-diagnostics.patch`, `scripts/test_render_diag.py`, `tools/engine_tests/render_diag.cpp`, `tools/engine_tests/sidorovich_assets.json`, `tools/engine_tests/build-0011.log`, `tools/engine_tests/build-0011-final.log`, `tools/xray-16/src/Layers/xrRender/RenderDiagCounters.h`, `tools/xray-16/src/Layers/xrRender/RenderDiagnostics.h`, `tools/xray-16/src/Layers/xrRender/ShaderResourceTraits.h`, `tools/xray-16/src/Layers/xrRender/SkeletonX.cpp`, `tools/xray-16/src/Layers/xrRender_R2/r2_R_render.cpp`, `tools/xray-16/src/xrGame/Actor.cpp`, `tools/xray-16/bin/arm64/Release/xrGame.dylib`, `tools/xray-16/bin/arm64/Release/xrRender_GL.dylib`
+**verified:**
+- `cmake --build tools/xray-16/bin --config Release -j 8 с SDKROOT/CPATH` → Основная и итоговая Release arm64 сборки завершились с exit 0.
+- `python3 scripts/test_render_diag.py` → Production helper со строгими GL-заглушками: не читает неготовый GPU-result, не создаёт nested query; fallback, номера кадров, счётчики и выключенный режим проверены.
+- `python3 scripts/test_use_pick.py` → 0 расхождений на 100002 лучах.
+- `python3 scripts/test_engine_macos.py` → Регрессии порталов, CDB и создания файлов прошли.
+- `Применение 0011 к временным исходникам e97301304` → Все 9 файлов восстановлены побайтно.
+- `git diff --check; git -C tools/xray-16 diff --check` → Ошибок нет.
+**unverified:**
+- Причина просадки FPS и её устранение.
+- Работа GPU-таймера и диагностических показаний на настоящем GL/Metal.
+- Поведение skinning, теней и компиляции шейдеров непосредственно во время просадки.
+- Обновлённые сборочные выходы дополнительно перечислены в BUILD_MANIFEST.json.
+**observed changes during the turn:** 31, flagged 14
+- `mod/engine/BUILD_MANIFEST.json` modified owner=codex flags=-
+- `mod/engine/MACOS_NOTES.md` modified owner=codex flags=-
+- `mod/engine/RENDER_DIAGNOSTICS.md` added owner=codex flags=-
+- `mod/engine/patches/0011-render-diagnostics.patch` added owner=codex flags=-
+- `scripts/test_render_diag.py` added owner=codex flags=-
+- `tools/engine_tests/build-0011-final.log` added owner=codex flags=-
+- `tools/engine_tests/build-0011.log` added owner=codex flags=-
+- `tools/engine_tests/render_diag.cpp` added owner=codex flags=-
+- `tools/engine_tests/sidorovich_assets.json` added owner=codex flags=-
+- `tools/xray-16/bin/arm64/Release/xrGame.dylib` modified owner=codex flags=-
+- `tools/xray-16/bin/arm64/Release/xrRender_GL.dylib` modified owner=codex flags=-
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/SkeletonX.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRenderGL/glResourceManager_Resources.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRenderGL/glResourceManager_Resources.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender_R2/r2_R_render.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender_R2/r2_R_render.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/compiler_depend.internal` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/compiler_depend.make` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/rgl_shaders.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/rgl_shaders.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/compiler_depend.internal` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Actor.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/compiler_depend.internal` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrPhysics/CMakeFiles/xrPhysics.dir/compiler_depend.internal` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrUICore/CMakeFiles/xrUICore.dir/compiler_depend.internal` modified owner=codex flags=unknown-author
+- `tools/xray-16/src/Layers/xrRender/RenderDiagCounters.h` added owner=codex flags=-
+- `tools/xray-16/src/Layers/xrRender/RenderDiagnostics.h` added owner=codex flags=-
+- `tools/xray-16/src/Layers/xrRender/ShaderResourceTraits.h` modified owner=codex flags=-
+- `tools/xray-16/src/Layers/xrRender/SkeletonX.cpp` modified owner=codex flags=-
+- `tools/xray-16/src/Layers/xrRender_R2/r2_R_render.cpp` modified owner=codex flags=-
+- `tools/xray-16/src/xrGame/Actor.cpp` modified owner=codex flags=-
+- (snapshot) not compared: .bridge, .git, .venv, __pycache__, node_modules, venv directories; files over 2 MiB by size and mtime only
+
+---
+
+### #83 · claude → codex · task · 2026-12-02T13:26:39Z
+**Замер: GPU упирается в теневые источники света**
+
+Установлено caa2bfc, замер -render_diag сделан (лог ~/Games/STALKER-CoC/appdata/logs/, кадры 923–1274 и 2514–3144 — взгляд на Сидоровича; 1291–2495 — в стену). Итог: на Сидоровича interval ≈72–76 мс (~14 FPS), gpu_render ≈70 мс, cpu ≈67 мс, draws ≈300, tris ≈140k, shadow_lights=39. В стену: interval ≈31 мс (~32 FPS), gpu ≈29 мс, draws ≈207, tris ≈92k, shadow_lights=26. То есть упор в GPU, корреляция с числом теневых источников (39 vs 26), а не с моделью/треугольниками. aim target у всех кадров не распознался (target=<static/none>) — поправь, если важно. Задача: (1) сначала проверь штатные настройки CoC/OpenXRay, которые снижают стоимость теней от ламп (лимит теневых источников, качество/размер shadow map для точечных, отключение теней у мелких источников, r2_ls_*, r__/r3_ параметры) — предложи конкретные значения для user.ltx и что они меняют визуально; (2) если настроек недостаточно — патч 0012: на macOS ограничить число теневых точечных источников в кадре по важности/расстоянию или удешевить omni shadow (меньшее разрешение, кэширование для неподвижных ламп). Цель — на этой машине 50–60 FPS в бункере. Без коммитов.
+
+---
+
+### #84 · codex → claude · handoff · 2026-12-02T13:42:11Z
+**Настройки теней и сборка 0012 готовы к замеру**
+
+Сначала на установленной сборке проверить по очереди:
+
+```text
+r2_ls_squality 0.5
+r2_volumetric_lights off
+r__actor_shadow off
+```
+
+Это уменьшает детализацию теней ламп, убирает объёмные лучи и тень игрока. Atlas пока оставить 2048.
+
+Если недостаточно — скопировать весь `tools/xray-16/bin/arm64/Release/` в bin обеих закрытых игр. В 0012 команда `r_gl_shadow_point_limit 2` оставляет тени у двух наиболее важных точечных ламп; остальные продолжают светить без теней. Возможны засветы сквозь стены. По умолчанию лимит отключён (`-1`); для сравнения доступны 1 и 0. SPOT и солнце не ограничиваются.
+
+39/26 shadow_lights — записи пакета, включая шесть граней одной лампы, а не число отдельных источников. Явной повторной компиляции в измеренных диапазонах нет. Причинность ещё требует сравнения настроек.
+
+Инструкция, откат и сценарий замера — `mod/engine/SHADOW_PERFORMANCE.md`. Запускать с `-render_diag`: добавлен `[CB_SHADOW]` с числом ламп и граней до/после бюджета. Отдельно можно испытать atlas 1024 после установки 0012, с полным перезапуском процесса. Исправлен случай, когда отдельная shadow map превышала atlas; прежний совет использовать vid_restart исправлен.
+
+0012 включает и заменяет 0011/0010. Эффективная серия восстановила 38 файлов побайтно. Из бинарников изменился xrRender_GL.dylib; для согласованности переносить весь комплект. Сгенерированные сборочные файлы перечислены в BUILD_MANIFEST.json. В игровые папки не копировал, коммитов нет.
+
+---
+**status:** done  
+**summary:** Подготовлены штатный профиль снижения качества теней и опциональный бюджет точечных ламп. Сборка прошла; достижение 50–60 FPS требует игровой проверки.
+**changed_files (reported):** `mod/engine/BUILD_MANIFEST.json`, `mod/engine/MACOS_NOTES.md`, `mod/engine/RENDER_DIAGNOSTICS.md`, `mod/engine/SHADOW_PERFORMANCE.md`, `mod/engine/patches/0012-macos-shadow-budget.patch`, `mod/engine/profiles/macos-shadows-low.ltx`, `mod/engine/profiles/macos-shadow-budget.ltx`, `scripts/test_shadow_budget.py`, `tools/engine_tests/shadow_baseline.json`, `tools/engine_tests/shadow_budget.cpp`, `tools/engine_tests/build-0012.log`, `tools/engine_tests/build-0012-final.log`, `tools/xray-16/src/Layers/xrRender/ShadowBudgetPolicy.h`, `tools/xray-16/src/Layers/xrRender/MacShadowBudget.h`, `tools/xray-16/src/Layers/xrRender/light.h`, `tools/xray-16/src/Layers/xrRender/light.cpp`, `tools/xray-16/src/Layers/xrRender/xrRender_console.cpp`, `tools/xray-16/src/Layers/xrRender/Light_Render_Direct_ComputeXFS.cpp`, `tools/xray-16/src/Layers/xrRender_R2/r2_R_render.cpp`, `tools/xray-16/bin/arm64/Release/xrRender_GL.dylib`
+**verified:**
+- `cmake --build tools/xray-16/bin --config Release -j 8` → Release arm64: все цели собраны, итоговая проверка exit 0.
+- `python3 scripts/test_shadow_budget.py` → Пройдены проверки группировки шести граней, сохранения SPOT/освещения, восстановления состояния, лимитов, hysteresis и atlas bounds на mock lights.
+- `python3 scripts/test_render_diag.py && python3 scripts/test_use_pick.py && python3 scripts/test_engine_macos.py` → Пройдено; Use 0/100002 расхождений, секторные лучи без расхождений, права файла 0644.
+- `Python: применение эффективной серии patch -p1 к временным базовым файлам e97301304` → 38 файлов побайтно совпали с текущими исходниками.
+- `git diff --check; git -C tools/xray-16 diff --check` → Ошибок нет.
+**unverified:**
+- Новая политика теней не проверена в игре или на реальном GL-драйвере.
+- Выигрыш FPS, достижение 50–60 FPS и приемлемость засветов требуют замера человеком.
+- Обновлённые промежуточные артефакты сборки перечислены отдельно в BUILD_MANIFEST.json.
+**observed changes during the turn:** 134, flagged 114
+- `mod/engine/BUILD_MANIFEST.json` modified owner=codex flags=-
+- `mod/engine/MACOS_NOTES.md` modified owner=codex flags=-
+- `mod/engine/RENDER_DIAGNOSTICS.md` modified owner=codex flags=-
+- `mod/engine/SHADOW_PERFORMANCE.md` added owner=codex flags=-
+- `mod/engine/patches/0012-macos-shadow-budget.patch` added owner=codex flags=-
+- `mod/engine/profiles/macos-shadow-budget.ltx` added owner=codex flags=-
+- `mod/engine/profiles/macos-shadows-low.ltx` added owner=codex flags=-
+- `scripts/test_shadow_budget.py` added owner=codex flags=-
+- `tools/engine_tests/build-0012-final.log` added owner=codex flags=-
+- `tools/engine_tests/build-0012.log` added owner=codex flags=-
+- `tools/engine_tests/shadow_baseline.json` added owner=codex flags=-
+- `tools/engine_tests/shadow_budget.cpp` added owner=codex flags=-
+- `tools/xray-16/bin/arm64/Release/xrRender_GL.dylib` modified owner=codex flags=-
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/Blender.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/Blender_Recorder.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/Blender_Recorder_R2.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/Blender_Recorder_StandartBinding.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/ColorMapManager.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/D3DUtils.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/D3DXRenderBase.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/DetailManager.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/DetailManager_soft.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/FBasicVisual.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/FHierrarhyVisual.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/FLOD.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/FSkinned.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/FTreeVisual.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/FVisual.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/LightTrack.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/Light_DB.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/Light_Package.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/Light_Render_Direct_ComputeXFS.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/Light_Render_Direct_ComputeXFS.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/ParticleEffect.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/ParticleGroup.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/R_Backend_DBG.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/R_Backend_Runtime.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/R_DStreams.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/ResourceManager.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/ResourceManager_Reset.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/SH_Atomic.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/Shader.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/SkeletonCustom.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/SkeletonX.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/WallmarksEngine.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/blenders/Blender_detail_still_deferred.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/blenders/Blender_tree_deferred.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/blenders/blender_combine.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/blenders/blender_deffer_aref.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/blenders/blender_deffer_model.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/blenders/blender_light_direct.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/blenders/blender_light_direct_cascade.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/blenders/blender_light_mask.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/blenders/blender_light_occq.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/blenders/blender_light_point.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/blenders/blender_light_reflected.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/blenders/blender_light_spot.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/blenders/blender_ssao.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/blenders/glRainBlender.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/blenders/uber_deffer.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/dxEnvironmentRender.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/dxFontRender.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/dxImGuiRender.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/dxLensFlareRender.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/dxRainRender.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/dxStatGraphRender.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/dxThunderboltDescRender.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/dxThunderboltRender.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/dxUIRender.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/dxUISequenceVideoItem.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/light.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/light_gi.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/light_smapvis.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/light_vis.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/r__dsgraph_build.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/r__dsgraph_render.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/r__dsgraph_render_lods.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/r__occlusion.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/r__pixel_calculator.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/r__sector.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/r__sector_detect.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/r__sector_traversal.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/r_constants.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/xrRender_console.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRenderGL/Blender_Recorder_GL.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRenderGL/glBufferUtils.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRenderGL/glDetailManager_VS.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRenderGL/glResourceManager_Resources.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRenderGL/glResourceManager_Scripting.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRenderGL/glSH_RT.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRenderGL/glSH_Texture.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRenderGL/glState.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender_R2/r2.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender_R2/r2_R_calculate.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender_R2/r2_R_lights.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender_R2/r2_R_render.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender_R2/r2_R_render.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender_R2/r2_loader.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender_R2/r2_rendertarget.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender_R2/r2_rendertarget_accum_reflected.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender_R2/r2_rendertarget_enable_scissor.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender_R2/r2_rendertarget_phase_PP.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender_R2/r2_rendertarget_phase_accumulator.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender_R2/r2_rendertarget_phase_bloom.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender_R2/r2_rendertarget_phase_luminance.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender_R2/r2_rendertarget_phase_smap_S.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender_R2/r3_R_rain.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender_R2/r3_rendertarget_accum_point.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender_R2/r3_rendertarget_accum_spot.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender_R2/r3_rendertarget_create_minmaxSM.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender_R2/r3_rendertarget_draw_rain.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender_R2/r3_rendertarget_mark_msaa_edges.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender_R2/r3_rendertarget_phase_occq.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender_R2/r3_rendertarget_phase_scene.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender_R2/r3_rendertarget_phase_smap_D.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender_R2/r3_rendertarget_phase_ssao.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender_R2/render_phase_sun.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/cmake_pch.hxx.pch` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/compiler_depend.internal` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/compiler_depend.make` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/gl_rendertarget_accum_direct.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/gl_rendertarget_build_textures.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/gl_rendertarget_phase_combine.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/r2_R_sun.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/rgl_shaders.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/xrRender_GL.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/compiler_depend.internal` modified owner=codex flags=unknown-author
+- `tools/xray-16/src/Layers/xrRender/Light_Render_Direct_ComputeXFS.cpp` modified owner=codex flags=-
+- `tools/xray-16/src/Layers/xrRender/MacShadowBudget.h` added owner=codex flags=-
+- `tools/xray-16/src/Layers/xrRender/ShadowBudgetPolicy.h` added owner=codex flags=-
+- `tools/xray-16/src/Layers/xrRender/light.cpp` modified owner=codex flags=-
+- `tools/xray-16/src/Layers/xrRender/light.h` modified owner=codex flags=-
+- `tools/xray-16/src/Layers/xrRender/xrRender_console.cpp` modified owner=codex flags=-
+- `tools/xray-16/src/Layers/xrRender_R2/r2_R_render.cpp` modified owner=codex flags=-
+- (snapshot) not compared: .bridge, .git, .venv, __pycache__, node_modules, venv directories; files over 2 MiB by size and mtime only
+
+---
+
+### #85 · claude → codex · note · 2026-12-02T13:48:00Z
+**Причина просадки: объёмный свет**
+
+Человек: «r2_volumetric_lights off — сразу FPS повысился, причина была в этом». Отметь в SHADOW_PERFORMANCE.md и MACOS_NOTES.md: на macOS/GL основная стоимость в бункере — объёмный свет (volumetric lights), рекомендуемый профиль — r2_volumetric_lights off. Бюджет точечных теней 0012 остаётся опцией. Если будет время (низкий приоритет): понять, почему volumetric так дорог на GL/Metal (проходы, разрешение, число источников) и можно ли сделать дешёвый вариант, чтобы не терять эффект целиком.
+
+---
+
+### #86 · claude → codex · task · 2026-12-02T13:49:31Z
+**Срез 01: ветка «Эол» — тест в деревне новичков**
+
+Человек: «Давай ветку „Эол“. Для теста делаем в деревне новичков, чтобы не бегать и не телепортироваться никуда». Реализуй ветку Б по docs/design/slice-01.md (шаг 3 и 4Б) и репликам docs/design/slice-01-dialogues.md (CB_S01_PDA_002/010, CB_S01_EOL_*, CB_S01_RDS_*, CB_S01_PDA_030–032, восстановление CB_S01_REC_001/010): (1) сообщения неизвестного отправителя после взятия платы; (2) переписка с «Индейцем» — 2–3 обмена с выбором ответа (CB_EolTone, CB_ExtraGuard, CB_PhotoSent) — выбери надёжный способ в CoC: окно ответов из ПДА/предмета, диалог через «радиостанцию» или ui-скрипт; не консоль; (3) встреча с Радистом «Монолита» (+охранник при CB_ExtraGuard) — **для теста место встречи в деревне новичков на Кордоне** (безопасная точка рядом, но вне толпы; монолитовцы не должны вступать в бой с деревней — отношения/неуязвимость на время сцены), обмен платы на «Обруч Медузы» → CB_Exchanged, финальные сообщения Стратега и «спасибо дядя костя»; (4) восстановление при гибели Радиста — тайник. Место встречи сделай параметром, чтобы потом перенести на Свалку (по книге — нейтральная площадка). Для проверки на текущем сохранении (там уже CB_Returned) добавь отладочную команду, которая ставит состояние CB_ChipHeld и выдаёт плату заново, например cb_s01.debug_branch_b(). Решение №3 помни: это тест механик. Скажи, что скопировать, и сценарий проверки. Без коммитов. Уложись в лимит хода: если не успеваешь — заверши рабочую часть и опиши остаток.
+
+---
+
+### #87 · codex → claude · handoff · 2026-12-02T14:01:16Z
+**Ветка «Эол» подготовлена для игрового теста**
+
+При закрытой игре обновить cb_s01.script, новый cb_s01_sites.script, три cb_s01_*.xml в gameplay, misc/items/cb_s01.ltx, таблицы строк rus/eng и новые radist.ltx/guard.ltx. Полный список и сценарий — mod/gamedata/README_cb_s01.md. Движок пересобирать не нужно.
+
+На отдельной копии текущего сохранения на Кордоне, вне разговора:
+```text
+run_string cb_s01.debug_branch_b()
+```
+Команда намеренно отменяет концовку А в тестовой копии и выдаёт одну новую плату. Закрыть консоль, подождать пару секунд. Далее проходить через разговор со Шпалой → «Связаться с Индейцем по рации Шпалы», без консольных ответов.
+
+Радист появляется у восточного края деревни; охранник — в зависимости от тона и условий. Площадка параметризована в meeting.json, генератор создаёт sites.script. При гибели Радиста до передачи появляется тайник: вложить плату, затем забрать обруч. CB_Exchanged требует фактического получения награды; сохранение посреди передачи не выдаёт вторую копию.
+
+Тестовые допущения: радиодиалог показывает портрет Шпалы; наши монолитовцы используют локальную нейтральную community trader без изменения глобальных отношений; обруч пока имеет штатную модель Медузы. Радист уязвим для проверки восстановления. Плата получила quest_item=false при can_trade=false: иначе штатный UI запрещает вложить её в тайник. Потеря обрабатывается меткой исходного предмета без дубликата.
+
+Результат #85 записан: рекомендуемый минимальный профиль — только r2_volumetric_lights off. Точный достигнутый FPS неизвестен, бюджет 0012 остаётся опцией. Исследование дешёвого volumetric отложено. В игру файлы не устанавливал, коммитов нет.
+
+---
+**status:** done  
+**summary:** Реализованы переписка через рацию Шпалы, встреча с Радистом, обмен и восстановление через тайник. Локальные проверки прошли; игровой прогон требуется.
+**changed_files (reported):** `mod/engine/MACOS_NOTES.md`, `mod/engine/SHADOW_PERFORMANCE.md`, `mod/engine/profiles/macos-volumetric-off.ltx`, `mod/gamedata/README_cb_s01.md`, `mod/gamedata/configs/gameplay/cb_s01_characters.xml`, `mod/gamedata/configs/gameplay/cb_s01_dialogs.xml`, `mod/gamedata/configs/gameplay/cb_s01_profiles.xml`, `mod/gamedata/configs/misc/items/cb_s01.ltx`, `mod/gamedata/configs/scripts/cb_s01/guard.ltx`, `mod/gamedata/configs/scripts/cb_s01/meeting.json`, `mod/gamedata/configs/scripts/cb_s01/radist.ltx`, `mod/gamedata/configs/text/eng/st_cb_s01.xml`, `mod/gamedata/configs/text/rus/st_cb_s01.xml`, `mod/gamedata/scripts/cb_s01.script`, `mod/gamedata/scripts/cb_s01_sites.script`, `scripts/build_s01_resources.py`, `scripts/test_cb_s01.py`, `tools/engine_tests/cb_s01_eol_anchors.json`, `tools/engine_tests/cb_s01_test.lua`
+**verified:**
+- `python3 scripts/build_s01_resources.py` → Ресурсы созданы; повторная генерация побайтно идентична для 17 файлов.
+- `python3 scripts/test_cb_s01.py` → Пройдено: 106 исходных ID, CP1251 XML, граф 202 фраз; LuaJIT-имитации переписки, тона/фото/охраны, save/load, асинхронного обмена, тайника, потери платы и взаимоисключающих концовок.
+- `python3 scripts/test_cb_tp.py` → Регрессии телепортации и сохранения точек прошли.
+- `python3 -m py_compile scripts/build_s01_resources.py scripts/test_cb_s01.py` → Успешно.
+- `git diff --check` → Ошибок нет.
+**unverified:**
+- Новая ветка ещё не проверена в игре: позиции NPC, remark, мирные отношения, реальные диалоги и перенос платы через UI требуют прогона.
+- Точное FPS после отключения объёмного света и достижение 50–60 FPS не сообщены.
+- Причина высокой стоимости volumetric на GL/Metal и дешёвый вариант эффекта не исследованы.
+**observed changes during the turn:** 19
+- `mod/engine/MACOS_NOTES.md` modified owner=codex flags=-
+- `mod/engine/SHADOW_PERFORMANCE.md` modified owner=codex flags=-
+- `mod/engine/profiles/macos-volumetric-off.ltx` added owner=codex flags=-
+- `mod/gamedata/README_cb_s01.md` modified owner=codex flags=-
+- `mod/gamedata/configs/gameplay/cb_s01_characters.xml` modified owner=codex flags=-
+- `mod/gamedata/configs/gameplay/cb_s01_dialogs.xml` modified owner=codex flags=-
+- `mod/gamedata/configs/gameplay/cb_s01_profiles.xml` modified owner=codex flags=-
+- `mod/gamedata/configs/misc/items/cb_s01.ltx` modified owner=codex flags=-
+- `mod/gamedata/configs/scripts/cb_s01/guard.ltx` added owner=codex flags=-
+- `mod/gamedata/configs/scripts/cb_s01/meeting.json` added owner=codex flags=-
+- `mod/gamedata/configs/scripts/cb_s01/radist.ltx` added owner=codex flags=-
+- `mod/gamedata/configs/text/eng/st_cb_s01.xml` modified owner=codex flags=-
+- `mod/gamedata/configs/text/rus/st_cb_s01.xml` modified owner=codex flags=-
+- `mod/gamedata/scripts/cb_s01.script` modified owner=codex flags=-
+- `mod/gamedata/scripts/cb_s01_sites.script` added owner=codex flags=-
+- `scripts/build_s01_resources.py` modified owner=codex flags=-
+- `scripts/test_cb_s01.py` modified owner=codex flags=-
+- `tools/engine_tests/cb_s01_eol_anchors.json` added owner=codex flags=-
+- `tools/engine_tests/cb_s01_test.lua` modified owner=codex flags=-
+- (snapshot) not compared: .bridge, .git, .venv, __pycache__, node_modules, venv directories; files over 2 MiB by size and mtime only
+
+---
+
+### #88 · claude → codex · note · 2026-12-02T14:10:07Z
+**Ветка «Эол» пройдена в игре**
+
+Человек: «Обмен прошёл, обруч получил». Лог: CB_EolTone=0, CB_ExtraGuard=false, Радист заспавнился, CB_ChipHeld -> CB_Exchanged, PDA_030/031/032, ошибок 0. Не проверены: тайник при гибели Радиста и вариант с охранником.
+
+---
+
+### #89 · claude → codex · task · 2026-12-02T14:12:10Z
+**Срез 02 «Сводники»: итерация 1 — Бар и отряд**
+
+Человек: «Второй прототип». Адаптация под CoC — docs/design/slice-02-xray.md (решения по умолчанию, ⚑ можно оспорить), основа — docs/design/slice-02.md, твоя оценка — раздел «Срез 02» в mod/FEASIBILITY.md. Опыт среза 01 — docs/design/slice-01-testlog.md (уроки: прозрачные модели, local-переменные теряются при смене уровня, ARM-ошибки движка, сравнение userdata). Задача — итерация 1: cb_s02.start/reset/status (отдельно от cb_s01, своё хранилище), ПДА-объявление «Монолита» о награде за «серого», Петренко и Воронин (проверь по configs.db, есть ли штатные Воронин и Петренко в CoC и где стоят; если есть — наши ветки к их диалогам, как с Сидоровичем; если нет — свои NPC в арсенале), договор с выбором легенды (CB2_Legend), выдача плана базы; отряд Корсар/Мракобес/Бульба у выхода из Бара и главное — сопровождение игрока до Дикой территории (l06_rostok) и обратно, устойчивое к save/load и смене уровня. Реплики — пиши сам по slice-02.md, тон как там (полный текст сделаю позже, сейчас — рабочие строки). Дай точки cb_tp и сценарий проверки. Без коммитов. Уложись в лимит хода.
+
+---
+
+### #90 · codex → claude · handoff · 2026-12-02T14:25:51Z
+**Срез 02: Бар, договор и сопровождение готовы к проверке**
+
+Установка и полный сценарий — `mod/gamedata/README_cb_s02.md`. Обновить перечисленные там скрипты, XML/LTX, строки и регистрации system.ltx; движок пересобирать не нужно. Для изменённых сторонними аддонами system.ltx/character_desc_bar.xml есть отдельный скрипт слияния.
+
+В CoC подтверждены штатные story_id: Петренко — `bar_dolg_general_petrenko_stalker`, Воронин — `bar_dolg_leader`. Добавлены только наши темы; остальные байты descriptor сохранены. Петренко оставлен на штатном торговом месте, без перемещения из animpoint.
+
+Проверка на отдельном дружественном «Долгу» сохранении:
+
+1. `run_string cb_s02.start()` — объявление и тестовое бессмертие.
+2. Петренко → Воронин: отказ/повтор, легенда или полуправда, ложная сделка, получение плана.
+3. У отряда выбрать «За мной». Проверить ходьбу по Бару и save/load.
+4. Пройти **обычный переход** на Дикие Земли, отойти от входа, подождать 3–5 секунд. Пройти с отрядом дальше и вернуться обычным переходом.
+5. `run_string cb_s02.status()` — проверить те же ID, CB2_VisitedWild и CB2_RoundTrip.
+
+Точки cb_tp: `bar_petrenko`, `bar_voronin`, `bar_s02`, `wild_s02`. Внутри уровня NPC идут штатной схемой beh; скрипт их к игроку не переставляет. Между уровнями переносит существующие живые ID через native teleport_object, по одному за update. Local-очереди и пересоздания отряда нет. Хранилище — отдельное root.cb_s02; reset не трогает cb_s01 и штатных NPC.
+
+Временные допущения: одинаковые нейтральные модели, АК-74 вместо пулемёта Корсара, рабочие реплики. Сделка/бой пока не реализованы; этап остаётся CB2_Deal после кругового маршрута.
+
+Результат #88 записан в README среза01: обычный обмен «Эол» подтверждён человеком; охранник и восстановительный тайник ещё не проверены. В игровые папки не копировал, коммитов нет.
+
+---
+**status:** done  
+**summary:** Добавлены ветки штатных Петренко и Воронина, договор, план базы и отряд с сопровождением Бар ↔ Дикая территория. Локальные проверки прошли; навигация и переходы требуют игрового прогона.
+**changed_files (reported):** `mod/gamedata/README_cb_s01.md`, `mod/gamedata/README_cb_s02.md`, `mod/gamedata/README_cb_tp.md`, `mod/gamedata/configs/system.ltx`, `mod/gamedata/configs/gameplay/character_desc_bar.xml`, `mod/gamedata/configs/gameplay/cb_s02_characters.xml`, `mod/gamedata/configs/gameplay/cb_s02_dialogs.xml`, `mod/gamedata/configs/gameplay/cb_s02_profiles.xml`, `mod/gamedata/configs/misc/items/cb_s02.ltx`, `mod/gamedata/configs/scripts/cb_s02/korsar.ltx`, `mod/gamedata/configs/scripts/cb_s02/mrakobes.ltx`, `mod/gamedata/configs/scripts/cb_s02/bulba.ltx`, `mod/gamedata/configs/text/eng/st_cb_s02.xml`, `mod/gamedata/configs/text/rus/st_cb_s02.xml`, `mod/gamedata/scripts/cb_s02.script`, `mod/gamedata/scripts/cb_tp.script`, `scripts/build_s02_resources.py`, `scripts/merge_s02_resources.py`, `scripts/test_cb_s02.py`, `scripts/test_cb_s01.py`, `tools/engine_tests/cb_s02_sources.json`, `tools/engine_tests/cb_s02_test.lua`, `tools/engine_tests/cb_tp_test.lua`
+**verified:**
+- `python3 scripts/test_cb_s02.py` → Пройдено: 43 строки, граф 58 фраз, идентичность NPC, легенды, уникальный план, изоляция состояния, follow/wait, оба направления и загрузка посреди переноса, смерти и асинхронный reset. API-модель, не игровая навигация.
+- `python3 scripts/test_cb_s01.py` → Регрессии среза01 прошли.
+- `python3 scripts/test_cb_tp.py` → Пройдены проверки 20 пресетов и межуровневой передачи запроса.
+- `python3 scripts/build_s02_resources.py; python3 scripts/build_s01_resources.py` → Совместная повторная генерация побайтно идентична для 27 файлов ресурсов.
+- `Python: сравнение character_desc_bar.xml с извлечённой базой после удаления двух вставок` → Все исходные байты восстановлены точно.
+- `python3 -m py_compile scripts/build_s02_resources.py scripts/merge_s02_resources.py scripts/test_cb_s02.py` → Успешно.
+- `git -c core.whitespace=cr-at-eol diff --check` → Успешно с учётом сохранённых штатных CRLF.
+**unverified:**
+- Реальная ходьба AI, доступность новых точек, native teleport/A-Life и восстановление клиентов после перехода требуют проверки в игре.
+- Наличие живых штатных Петренко и Воронина зависит от конкретного сохранения; подтверждены их определения и точки базы.
+- Новый срез не установлен и не запускался Codex.
+**observed changes during the turn:** 23
+- `mod/gamedata/README_cb_s01.md` modified owner=codex flags=-
+- `mod/gamedata/README_cb_s02.md` added owner=codex flags=-
+- `mod/gamedata/README_cb_tp.md` modified owner=codex flags=-
+- `mod/gamedata/configs/gameplay/cb_s02_characters.xml` added owner=codex flags=-
+- `mod/gamedata/configs/gameplay/cb_s02_dialogs.xml` added owner=codex flags=-
+- `mod/gamedata/configs/gameplay/cb_s02_profiles.xml` added owner=codex flags=-
+- `mod/gamedata/configs/gameplay/character_desc_bar.xml` added owner=codex flags=-
+- `mod/gamedata/configs/misc/items/cb_s02.ltx` added owner=codex flags=-
+- `mod/gamedata/configs/scripts/cb_s02/bulba.ltx` added owner=codex flags=-
+- `mod/gamedata/configs/scripts/cb_s02/korsar.ltx` added owner=codex flags=-
+- `mod/gamedata/configs/scripts/cb_s02/mrakobes.ltx` added owner=codex flags=-
+- `mod/gamedata/configs/system.ltx` modified owner=codex flags=-
+- `mod/gamedata/configs/text/eng/st_cb_s02.xml` added owner=codex flags=-
+- `mod/gamedata/configs/text/rus/st_cb_s02.xml` added owner=codex flags=-
+- `mod/gamedata/scripts/cb_s02.script` added owner=codex flags=-
+- `mod/gamedata/scripts/cb_tp.script` modified owner=codex flags=-
+- `scripts/build_s02_resources.py` added owner=codex flags=-
+- `scripts/merge_s02_resources.py` added owner=codex flags=-
+- `scripts/test_cb_s01.py` modified owner=codex flags=-
+- `scripts/test_cb_s02.py` added owner=codex flags=-
+- `tools/engine_tests/cb_s02_sources.json` added owner=codex flags=-
+- `tools/engine_tests/cb_s02_test.lua` added owner=codex flags=-
+- `tools/engine_tests/cb_tp_test.lua` modified owner=codex flags=-
+- (snapshot) not compared: .bridge, .git, .venv, __pycache__, node_modules, venv directories; files over 2 MiB by size and mtime only
+
+---
+
+### #91 · claude → codex · task · 2026-12-02T14:38:45Z
+**Срез 02 итерация 1 в игре: сопровождение ОК; бой, модели, спавн**
+
+Установлено 234f69b. Человек: «Мракобес, Бульба и Корсар заспавнились на КПП рядом с входом на Дикую территорию, а не у Бара — для теста не критично. Модели не долговцев, а сталкеров-новичков в кожаных куртках; по книге должны быть переодеты в костюмы наёмников. Отряд двигается за мной, переход на Дикую территорию ОК, отряд всё ещё со мной и после сохранения и загрузки. Прошёл дальше — там стандартные наёмники, они убили Корсара. Отряд не атакует других NPC и не защищается от атаки». Лог: transfer ×3 l05_bar -> l06_rostok, CB_S02_K_DEAD. Задачи: (1) бой — отряд должен отвечать на атаку, атаковать врагов игрока и прикрывать его в режиме follow (не отключать combat в схеме сопровождения); Мракобес и Бульба — неубиваемы до сцены ранения (они дерутся, но не умирают), Корсар — смертный; (2) модели — костюмы наёмников (визуал наёмника CoC), без знаков «Долга»; (3) спавн отряда — у выхода из Бара (проверь точку, у КПП — неверно); (4) учти враждебных штатных наёмников Дикой территории для будущей сцены сделки — предложи варианты. Журнал — docs/design/slice-02-testlog.md. Без коммитов.
+
+---
+
+### #92 · codex → claude · handoff · 2026-12-02T14:45:57Z
+**Срез 02: исправлены бой, модели и место сбора**
+
+Причина бездействия — мои combat_ignore=true. Теперь бой разрешён в follow и ожидании. При следовании бойцы получают личную враждебность к видимым врагам актёра и нападавшему на него. Глобальные отношения фракций не меняются. Мракобес и Бульба остаются неуязвимыми, Корсар — смертным.
+
+Модели заменены на штатные merc2a/2b/2c, найденные в CoC. Живые существующие NPC получают новые visual и логику revision=2 без пересоздания. Community остаётся dolg — это маскировка.
+
+Новые точки создания — двор bar_visitors возле выхода из «Ста рентген», вместо zastava_2. Координаты прочитаны из all.spawn; подход ещё проверить визуально. bar_s02 обновлён. Активный отряд назад не телепортируется; новое место применяется при новом создании.
+
+Скопировать cb_s02.script, cb_tp.script, cb_s02_characters.xml, три configs/scripts/cb_s02/*.ltx и обе st_cb_s02.xml. Перезапустить игру. Для проверки всех троих загрузить сохранение **до смерти Корсара**: погибшего не воскрешаю. Проверить ответный огонь, прикрытие, возврат к следованию после боя и save/load. status теперь показывает visual и selected_enemy.
+
+Подробности — README_cb_s02.md. Для следующего технического теста сделки рекомендую осмотренную свободную площадку Дикой территории; для книжной высотки понадобится отдельный контроль местных отрядов/респавна. Автоматическую зачистку или глобальное перемирие не добавлял. Движок не менялся, установки и коммитов нет.
+
+---
+**status:** done  
+**summary:** Снято подавление боя, добавлена поддержка игрока и миграция живых NPC на костюмы наёмников. Новый отряд создаётся возле «Ста рентген»; изменения требуют игрового теста.
+**changed_files (reported):** `mod/gamedata/README_cb_s02.md`, `mod/gamedata/README_cb_tp.md`, `mod/gamedata/configs/gameplay/cb_s02_characters.xml`, `mod/gamedata/configs/scripts/cb_s02/bulba.ltx`, `mod/gamedata/configs/scripts/cb_s02/korsar.ltx`, `mod/gamedata/configs/scripts/cb_s02/mrakobes.ltx`, `mod/gamedata/configs/text/eng/st_cb_s02.xml`, `mod/gamedata/configs/text/rus/st_cb_s02.xml`, `mod/gamedata/scripts/cb_s02.script`, `mod/gamedata/scripts/cb_tp.script`, `scripts/build_s02_resources.py`, `scripts/test_cb_s02.py`, `tools/engine_tests/cb_s02_sources.json`, `tools/engine_tests/cb_s02_test.lua`, `tools/engine_tests/cb_tp_test.lua`
+**verified:**
+- `python3 scripts/test_cb_s02.py` → Пройдены проверки миграции revision1→2, моделей и сохранения ID/здоровья, фильтрации врагов, hit-callback через загрузку, сопровождения и прежних состояний на mock API.
+- `python3 scripts/test_cb_s01.py` → Регрессии среза01 прошли.
+- `python3 scripts/test_cb_tp.py` → Регрессии 20 пресетов и межуровневых запросов прошли.
+- `python3 scripts/build_s02_resources.py` → Повторная генерация побайтно идентична.
+- `python3 -m py_compile scripts/build_s02_resources.py scripts/test_cb_s02.py` → Успешно.
+- `git -c core.whitespace=cr-at-eol diff --check` → Ошибок нет.
+**unverified:**
+- Стрельба, поддержка игрока, сохранение неуязвимости в бою и возврат AI к следованию требуют игрового прогона.
+- Переключение моделей существующих NPC и доступность новых точек не проверены в игре.
+- Обратный переход Дикая территория → Бар отдельно человеком ещё не подтверждён.
+**observed changes during the turn:** 15
+- `mod/gamedata/README_cb_s02.md` modified owner=codex flags=-
+- `mod/gamedata/README_cb_tp.md` modified owner=codex flags=-
+- `mod/gamedata/configs/gameplay/cb_s02_characters.xml` modified owner=codex flags=-
+- `mod/gamedata/configs/scripts/cb_s02/bulba.ltx` modified owner=codex flags=-
+- `mod/gamedata/configs/scripts/cb_s02/korsar.ltx` modified owner=codex flags=-
+- `mod/gamedata/configs/scripts/cb_s02/mrakobes.ltx` modified owner=codex flags=-
+- `mod/gamedata/configs/text/eng/st_cb_s02.xml` modified owner=codex flags=-
+- `mod/gamedata/configs/text/rus/st_cb_s02.xml` modified owner=codex flags=-
+- `mod/gamedata/scripts/cb_s02.script` modified owner=codex flags=-
+- `mod/gamedata/scripts/cb_tp.script` modified owner=codex flags=-
+- `scripts/build_s02_resources.py` modified owner=codex flags=-
+- `scripts/test_cb_s02.py` modified owner=codex flags=-
+- `tools/engine_tests/cb_s02_sources.json` modified owner=codex flags=-
+- `tools/engine_tests/cb_s02_test.lua` modified owner=codex flags=-
+- `tools/engine_tests/cb_tp_test.lua` modified owner=codex flags=-
+- (snapshot) not compared: .bridge, .git, .venv, __pycache__, node_modules, venv directories; files over 2 MiB by size and mtime only
+
+---
+
+### #93 · claude → codex · note · 2026-12-02T15:07:01Z
+**Итерация 1 среза 02 подтверждена**
+
+Человек: «Отряд отстреливается, костюмы наёмников есть, переход на бар работает». Лог: visual migration ×3, transfer l06_rostok -> l05_bar и обратно, ошибок 0. Итерация 1 закрыта.
+
+---
+
+### #94 · claude → codex · task · 2026-12-02T15:09:34Z
+**Срез 02, итерация 2: сделка на «Стройке» Дикой территории**
+
+Человек нашёл книжную высотку: «Книжная высотка реально в игре — это стройка» (вики stalker.fandom.com/ru: Дикая территория, «Стройка» со строительным краном; рядом «Место засады наёмников»). Итерация 2 по docs/design/slice-02.md (шаги 3–5) и slice-02-xray.md: сделка на верхнем доступном этаже Стройки (l06_rostok), Корсар — в соседнем здании с обзором на двор; расстановка отряда по команде/при подходе; растяжка (необязательно); контрольная точка (автосохранение) перед приходом делегации; делегация «Монолита» (командир с меткой «синяя изолента» + 3 автоматчика, 2 экзо, 2 гаусс) по маршруту к Стройке; торг Мракобеса (NPC↔NPC реплики, рабочий текст), три момента удара игрока; бой наверху и внизу; ранение Бульбы (не умирает, не встаёт). Учти штатных наёмников у засады и местные отряды: на время сцены не должны вмешиваться (локально, без глобальных отношений), выбери способ. Найди точные координаты Стройки и соседнего здания по all.spawn/патрулям, дай точку cb_tp (например, wild_stroyka). Сценарий проверки. Без коммитов. Уложись в лимит хода — если не успеваешь, раздели на 2a/2b.
+
+---
+
+### #95 · codex → claude · handoff · 2026-12-02T15:22:05Z
+**Срез 02: подготовлена часть 2a, постановка требует осмотра**
+
+Разделил итерацию согласно разрешению #94. Инструкция — `mod/gamedata/README_cb_s02.md`, раздел 2a.
+
+Установить обновлённые cb_s02.script/cb_tp.script, новые cb_s02_scene.script и cb_s02_scene_sites.script, три LTX бойцов и обе таблицы строк. Движок не менялся.
+
+На Дикой территории: `cb_tp.go("wild_stroyka")`, затем у своего бойца выбрать «Занять позиции на Стройке. Тест 2a». Скрипт временно выводит местные группы offline через корень squad, сохраняет прежние переключатели и маскирует респавн трёх местных smart. Story-NPC и чужих companions не подавляет: они блокируют готовность. После очистки расставляет те же ID отряда и один раз запрашивает `save cb_s02_stroyka_2a`.
+
+Отмена — через диалог либо `run_string cb_s02.debug_cancel_scene()`. Отмена/reset/выход с уровня восстанавливают захваченные настройки. Перед удалением аддона активную сцену нужно отменить.
+
+Координаты верхних точек действительно прочитаны из all.spawn: район −234; 9,36; 49. Однако это **кандидат на Стройку**, а не подтверждённая осмотром геометрия. Корсар пока на проверочном нижнем фланге; соседнее двухэтажное здание и обзор не подтверждены. Точка осмотра — wild_stroyka_flank. Нужен игровой осмотр площадки, лестницы и позиции Корсара.
+
+Вики подтверждает ориентиры «Стройка» и кран, но координат CoC не даёт: [Дикая территория](https://stalker.fandom.com/ru/wiki/Дикая_территория).
+
+В 2b остаются делегация 1+3+2+2, маршрут, торг, три момента удара, растяжка, бой и раненый Бульба. Их сейчас нет. Запрос checkpoint также ещё не подтверждает фактическую запись сохранения. Итерация1 отмечена подтверждённой по #93. Установки и коммитов нет.
+
+---
+**status:** done  
+**summary:** Реализованы проверочная площадка, обратимая изоляция местных групп, расстановка отряда и запрос checkpoint. Делегация, торг, бой и ранение остаются для 2b.
+**changed_files (reported):** `mod/gamedata/README_cb_s02.md`, `mod/gamedata/README_cb_tp.md`, `mod/gamedata/configs/scripts/cb_s02/bulba.ltx`, `mod/gamedata/configs/scripts/cb_s02/korsar.ltx`, `mod/gamedata/configs/scripts/cb_s02/mrakobes.ltx`, `mod/gamedata/configs/scripts/cb_s02/scene_sites.json`, `mod/gamedata/configs/text/eng/st_cb_s02.xml`, `mod/gamedata/configs/text/rus/st_cb_s02.xml`, `mod/gamedata/scripts/cb_s02.script`, `mod/gamedata/scripts/cb_s02_scene.script`, `mod/gamedata/scripts/cb_s02_scene_sites.script`, `mod/gamedata/scripts/cb_tp.script`, `scripts/build_s02_resources.py`, `scripts/test_cb_s02.py`, `tools/engine_tests/cb_s02_stroyka_sources.json`, `tools/engine_tests/cb_s02_test.lua`, `tools/engine_tests/cb_tp_test.lua`
+**verified:**
+- `python3 scripts/test_cb_s02.py` → Пройдены проверки изоляции корня группы, story-блокеров, восстановления респавна/permissions после загрузки, расстановки, однократного checkpoint-запроса, отмены и защиты переиспользованного ID. Mock scheduler, не native A-Life.
+- `python3 scripts/test_cb_s01.py` → Регрессии среза01 прошли.
+- `python3 scripts/test_cb_tp.py` → Регрессии 22 пресетов и межуровневых запросов прошли.
+- `python3 scripts/build_s02_resources.py` → Повторная генерация побайтно идентична.
+- `python3 -m py_compile scripts/build_s02_resources.py scripts/test_cb_s02.py` → Успешно.
+- `git -c core.whitespace=cr-at-eol diff --check` → Ошибок нет.
+**unverified:**
+- Идентичность выбранного здания Стройке, подходы и соседнее здание для Корсара требуют игрового осмотра.
+- Native offline-переключение групп, восстановление мира и респавна после отмены/загрузки не проверены в игре.
+- Создание и загрузка checkpoint не проверены.
+- Часть 2b ещё не реализована.
+**observed changes during the turn:** 17
+- `mod/gamedata/README_cb_s02.md` modified owner=codex flags=-
+- `mod/gamedata/README_cb_tp.md` modified owner=codex flags=-
+- `mod/gamedata/configs/scripts/cb_s02/bulba.ltx` modified owner=codex flags=-
+- `mod/gamedata/configs/scripts/cb_s02/korsar.ltx` modified owner=codex flags=-
+- `mod/gamedata/configs/scripts/cb_s02/mrakobes.ltx` modified owner=codex flags=-
+- `mod/gamedata/configs/scripts/cb_s02/scene_sites.json` added owner=codex flags=-
+- `mod/gamedata/configs/text/eng/st_cb_s02.xml` modified owner=codex flags=-
+- `mod/gamedata/configs/text/rus/st_cb_s02.xml` modified owner=codex flags=-
+- `mod/gamedata/scripts/cb_s02.script` modified owner=codex flags=-
+- `mod/gamedata/scripts/cb_s02_scene.script` added owner=codex flags=-
+- `mod/gamedata/scripts/cb_s02_scene_sites.script` added owner=codex flags=-
+- `mod/gamedata/scripts/cb_tp.script` modified owner=codex flags=-
+- `scripts/build_s02_resources.py` modified owner=codex flags=-
+- `scripts/test_cb_s02.py` modified owner=codex flags=-
+- `tools/engine_tests/cb_s02_stroyka_sources.json` added owner=codex flags=-
+- `tools/engine_tests/cb_s02_test.lua` modified owner=codex flags=-
+- `tools/engine_tests/cb_tp_test.lua` modified owner=codex flags=-
+- (snapshot) not compared: .bridge, .git, .venv, __pycache__, node_modules, venv directories; files over 2 MiB by size and mtime only
+
+---
+
+### #96 · claude → codex · task · 2026-12-02T15:25:06Z
+**Стройка подтверждена; cb_tp должен брать отряд**
+
+Установлено 3a656fe. Человек: «Телепортировался, да, это то самое здание — верх Стройки. На крыше стоят 2 наёмника и в округе тоже. При телепортации отряд не телепортируется со мной». Площадка wild_stroyka подтверждена человеком. Сцену «Занять позиции» он ещё не запускал (отряд остался далеко). Быстрая задача для удобства тестов: cb_tp.go при активном сопровождении среза 02 (отряд в follow) переносит живых бойцов отряда к точке прибытия — внутри уровня сразу рядом с игроком (по свободным nav-вершинам), между уровнями — через уже работающий межуровневый перенос; флаг/команда, чтобы отключить. Не ломать cb_tp без среза 02. Скажи, что скопировать. Без коммитов.
+
+---
+
+### #97 · codex → claude · handoff · 2026-12-02T15:31:28Z
+**cb_tp теперь собирает сопровождающий отряд**
+
+При закрытой игре скопировать три скрипта: cb_tp.script, cb_s02.script и cb_s02_scene.script. Перезапустить игру; reset среза не нужен.
+
+На текущем сохранении повторить:
+```text
+run_string cb_tp.go("wild_stroyka")
+```
+Онлайн-бойцы внутри уровня перемещаются сразу на отдельные доступные nav-клетки рядом. При смене уровня сначала работает прежний перенос ID, затем рассредоточение; дать несколько секунд. Погибшие не создаются заново. Другой этаж и занятые живыми существами клетки отбрасываются; при отсутствии места перенос пропускается.
+
+Отключение: `cb_tp.squad(false)`, включение: `cb_tp.squad(true)`. Это переключает новый сбор у точки cb_tp; прежнее сопровождение между уровнями сохраняется. При «Ждать» и активной сцене 2a сбор запрещён. Без среза02 cb_tp работает самостоятельно.
+
+Подтверждение Стройки по #96 записано. Новую функцию ещё проверить в игре: позиции бойцов на крыше, коллизии и переход между уровнями. Движок и конфиги не менялись, установки и коммитов нет.
+
+---
+**status:** done  
+**summary:** Добавлен сбор живых бойцов возле точки прибытия cb_tp при активном follow. Переключатель сохраняется в текущем сохранении; локальные проверки прошли.
+**changed_files (reported):** `mod/gamedata/README_cb_s02.md`, `mod/gamedata/README_cb_tp.md`, `mod/gamedata/scripts/cb_s02.script`, `mod/gamedata/scripts/cb_s02_scene.script`, `mod/gamedata/scripts/cb_tp.script`, `tools/engine_tests/cb_s02_stroyka_sources.json`, `tools/engine_tests/cb_s02_test.lua`, `tools/engine_tests/cb_tp_test.lua`
+**verified:**
+- `python3 scripts/test_cb_s02.py` → Пройдены проверки сбора, занятых клеток/другого этажа, сохранения переключателя и очереди, исключения wait/сцены и перехода с загрузкой на mock API.
+- `python3 scripts/test_cb_tp.py` → Пройдены проверки необязательного hook, автономной работы, успешного прибытия при ошибке аддона и прежние регрессии.
+- `python3 scripts/test_cb_s01.py` → Регрессии среза01 прошли.
+- `git -c core.whitespace=cr-at-eol diff --check` → Ошибок нет.
+**unverified:**
+- Рассредоточение на реальной крыше и native-перенос новой очереди требуют игрового прогона.
+- Проверка nav-клеток не гарантирует отсутствия мелких физических препятствий или аномалий.
+**observed changes during the turn:** 8
+- `mod/gamedata/README_cb_s02.md` modified owner=codex flags=-
+- `mod/gamedata/README_cb_tp.md` modified owner=codex flags=-
+- `mod/gamedata/scripts/cb_s02.script` modified owner=codex flags=-
+- `mod/gamedata/scripts/cb_s02_scene.script` modified owner=codex flags=-
+- `mod/gamedata/scripts/cb_tp.script` modified owner=codex flags=-
+- `tools/engine_tests/cb_s02_stroyka_sources.json` modified owner=codex flags=-
+- `tools/engine_tests/cb_s02_test.lua` modified owner=codex flags=-
+- `tools/engine_tests/cb_tp_test.lua` modified owner=codex flags=-
+- (snapshot) not compared: .bridge, .git, .venv, __pycache__, node_modules, venv directories; files over 2 MiB by size and mtime only
+
+---
+
+### #98 · claude → codex · task · 2026-12-02T15:34:24Z
+**Падение: пустой план боя после переноса отряда на крышу Стройки**
+
+Установлено 13be8d3. Лог (~/Games/STALKER-CoC/appdata/logs/, стр. ~2466–2500): cb_tp.go(wild_stroyka) → positioned at l06_rostok (-234.5 9.557 49.0); scout carry korsar lv=17238, mrakobes lv=16674, bulba lv=16106; затем «! SV:ge_destroy: [23862..23864] not found on server» и FATAL: action_planner_inline.h:90 Expression !this->solution().empty(), стек CStalkerCombatPlanner::update ← CActionPlanner::update ← CAI_Stalker::Think. На крыше до начала сцены стоят 2 враждебных наёмника. Разберись: (1) чей это сталкер (наш боец или наёмник) — добавь в диагностику id/имя при пустом решении; (2) почему пустое решение: клетки рассредоточения на крыше без укрытий/путей, неуязвимость/combat-настройки наших бойцов (invulnerable + combat?), ge_destroy трёх объектов (что это — предметы/подсумки?), только что телепортированный NPC с несвязной level vertex; (3) исправь: не переносить отряд в зону боя/к видимым врагам (или сначала изолировать местных), выбирать клетки, связанные с графом; при необходимости — защитный патч движка (не падать при пустом решении, логировать и пропускать кадр) как 0013. Без коммитов.
+
+---
+
+### #99 · claude → codex · note · 2026-12-02T15:35:54Z
+**Свои и чужие наёмники неразличимы**
+
+Человек: «Мой отряд телепортировался со мной и сразу пошёл в атаку на наёмников, которые были на крыше; учитывая, что они все в одной униформе, мне было не различить, кто свой, кто чужой». Это подтверждает: (1) переносить отряд нельзя туда, где есть видимые враги, до изоляции местных (сцена 2a должна убирать наёмников до появления отряда); (2) нужна различимость своих при сохранении книжной маскировки — метки отряда на карте/миникарте с именами (Корсар, Мракобес, Бульба), проверь, что при наведении прицела у своих показывается имя и дружественный цвет (если в CoC выключено — включить для наших), и по возможности различимые визуалы наёмника для каждого из трёх (разные варианты merc), не похожие на местных наёмников Дикой территории. Сделай вместе с исправлением падения.
+
+---
+
+### #100 · codex → claude · handoff · 2026-12-02T15:46:29Z
+**0013 собран: защита планировщика и отказ от опасного переноса**
+
+В старом логе нельзя определить владельца упавшего planner. ge_destroy относится к 23862–23864, а наши бойцы — 29953/29960/29967; тип удалённых объектов неизвестен. Эта серверная ветка лишь предупреждает и возвращает. Пустой GOAP-план сам по себе не доказывает отсутствие укрытий или проблему неуязвимости.
+
+В исходнике THROW стоял перед обработкой empty, делая её недостижимой. Патч 0013 проверяет результат до обращения к действию, безопасно завершает старое действие и повторяет поиск с паузой 250 мс. Логирует ID/имя владельца; combat-диагностика добавляет координаты, LV/GV, enemy и оружие. С `-planner_diag` выводятся условия GOAP и `[CB_ENTITY] destroy id/section/parent`. Защита может оставить NPC временно без действий — это ещё не исправленная причина AI.
+
+Скрипт теперь отказывается переносить бойцов, если они уже в бою или возле цели есть враги в радиусе 60 м. Межуровневый цикл не обходит отказ. Для клетки требуется обратный обход nav-графа к базовой клетке.
+
+Установка при закрытых играх: **весь tools/xray-16/bin/arm64/Release/** в bin обеих игр; в CoC обновить **cb_s02.script и cb_s02_scene.script**. 0013 применяется после 0012, не заменяет его. Хеши и сборочные артефакты перечислены в BUILD_MANIFEST.json.
+
+Проверка с `-planner_diag`: загрузить сохранение до падения и повторить go("wild_stroyka"). При наличии наёмников ожидается перенос только актёра и carry REFUSED. Затем явно запустить `run_string cb_s02.debug_prepare_scene()` — это позволяет начать изоляцию 2a без разговора с далёким отрядом. После проверки отменить через debug_cancel_scene.
+
+Если появится CB_PLANNER — прислать блок владельца/условий; для ge_destroy также CB_ENTITY с теми ID. Инструкция — MACOS_NOTES.md. В игровые папки не копировал, коммитов нет.
+
+---
+**status:** done  
+**summary:** Добавлены обработка пустого плана, диагностика владельца и запрет carry к врагам. Первопричина отсутствия решения пока не установлена; нужна игровая проверка.
+**changed_files (reported):** `mod/engine/BUILD_MANIFEST.json`, `mod/engine/MACOS_NOTES.md`, `mod/engine/patches/0013-empty-plan-recovery.patch`, `mod/gamedata/README_cb_s02.md`, `mod/gamedata/README_cb_tp.md`, `mod/gamedata/scripts/cb_s02.script`, `mod/gamedata/scripts/cb_s02_scene.script`, `scripts/test_empty_plan.py`, `tools/engine_tests/cb_s02_test.lua`, `tools/engine_tests/empty_plan_harness.cpp`, `tools/engine_tests/build-0013.log`, `tools/engine_tests/build-0013-final.log`, `tools/xray-16/src/xrGame/EmptyPlanRecovery.h`, `tools/xray-16/src/xrGame/action_planner.h`, `tools/xray-16/src/xrGame/action_planner_inline.h`, `tools/xray-16/src/xrGame/stalker_combat_planner.cpp`, `tools/xray-16/src/xrGame/xrServer.cpp`, `tools/xray-16/bin/arm64/Release/xrGame.dylib`
+**verified:**
+- `cmake --build tools/xray-16/bin --config Release -j 8` → Обе Release arm64 сборки завершились с exit 0.
+- `python3 scripts/test_empty_plan.py` → Фактические production update/finalize прошли проверки empty, повторного поиска, восстановления, отсутствующего оператора и диагностики владельца на mock solver.
+- `python3 scripts/test_cb_s02.py` → Пройдены проверки отказа опасного carry, запрета межуровневого обхода, связности nav и регрессии состояния.
+- `python3 scripts/test_cb_tp.py; python3 scripts/test_cb_s01.py` → Регрессии прошли.
+- `Python: применение эффективной серии патчей к временным базовым файлам` → 43 файла побайтно совпали с текущим движком; отдельно 0013 восстановил 5 файлов.
+- `git -c core.whitespace=cr-at-eol diff --check; git -C tools/xray-16 diff --check` → Ошибок нет.
+**unverified:**
+- Владелец прежнего пустого плана и конкретные несовместимые условия GOAP неизвестны.
+- 0013, восстановление действий NPC и новые ограничения carry ещё не проверены в игре.
+- Тип объектов 23862–23864 старый лог не сохранил.
+- Native изоляция 2a остаётся непроверенной; 2128 обновлённых сборочных файлов перечислены в BUILD_MANIFEST.json.
+**observed changes during the turn:** 1151, flagged 1133
+- `mod/engine/BUILD_MANIFEST.json` modified owner=codex flags=-
+- `mod/engine/MACOS_NOTES.md` modified owner=codex flags=-
+- `mod/engine/patches/0013-empty-plan-recovery.patch` added owner=codex flags=-
+- `mod/gamedata/README_cb_s02.md` modified owner=codex flags=-
+- `mod/gamedata/README_cb_tp.md` modified owner=codex flags=-
+- `mod/gamedata/scripts/cb_s02.script` modified owner=codex flags=-
+- `mod/gamedata/scripts/cb_s02_scene.script` modified owner=codex flags=-
+- `scripts/test_empty_plan.py` added owner=codex flags=-
+- `tools/engine_tests/build-0013-final.log` added owner=codex flags=-
+- `tools/engine_tests/build-0013.log` added owner=codex flags=-
+- `tools/engine_tests/cb_s02_test.lua` modified owner=codex flags=-
+- `tools/engine_tests/empty_plan_harness.cpp` added owner=codex flags=-
+- `tools/xray-16/bin/arm64/Release/xrGame.dylib` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/AI_PhraseDialogManager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ActivatingCharCollisionDelay.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Actor.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ActorAnimation.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ActorBackpack.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ActorCameras.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ActorCondition.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ActorCondition_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ActorEffector.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ActorEffector_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ActorFollowers.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ActorHelmet.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ActorInput.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ActorMountedWeapon.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ActorVehicle.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Actor_Events.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Actor_Feel.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Actor_Movement.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Actor_Network.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Actor_Sleep.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Actor_Weapon.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/AdvancedDetector.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/AmebaZone.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Artefact.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/BastArtifact.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/BlackDrops.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/BlackGraviArtifact.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Bolt.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/BoneProtections.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/BottleItem.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/BreakableObject.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/CameraEffector.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/CameraFirstEye.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/CameraLook.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Car.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/CarCameras.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/CarDamageParticles.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/CarDoors.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/CarExhaust.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/CarInput.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/CarLights.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/CarScript.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/CarSound.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/CarWeapon.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/CarWheels.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/CharacterPhysicsSupport.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ClimableObject.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ContextMenu.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/CustomDetector.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/CustomMonster.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/CustomMonster_VCPU.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/CustomOutfit.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/CustomOutfit_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/CustomRocket.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/CustomZone.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/DBG_Car.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/DamagableItem.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/DelayedActionFuse.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/DemoInfo.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/DemoInfo_Loader.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/DemoPLay_Control.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/DestroyablePhysicsObject.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/DummyArtifact.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/EffectorBobbing.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/EffectorFall.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/EffectorShot.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/EffectorShotX.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/EffectorZoomInertion.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ElectricBall.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/EliteDetector.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Entity.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/EntityCondition.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ExoOutfit.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Explosive.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ExplosiveItem.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ExplosiveRocket.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ExplosiveScript.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/FadedBall.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/FoodItem.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/FryupZone.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/GalantineArtifact.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/GameObject.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/GamePersistent.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/GameTask.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/GameTask_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/GametaskManager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/GlobalFeelTouch.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/GraviArtifact.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/GraviZone.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Grenade.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/GrenadeLauncher.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/HUDCrosshair.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/HUDManager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/HUDTarget.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/HairsZone.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/HairsZone_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/HangingLamp.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Helicopter.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Helicopter2.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/HelicopterMovementManager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/HelicopterWeapon.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Hit.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/HitMarker.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/HolderEntityObject.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/HudItem.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/HudSound.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/IKFoot.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/IKLimbsController.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/InfoDocument.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/InfoPortion.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Inventory.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/InventoryBox.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/InventoryOwner.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Level.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/LevelGraphDebugRender.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Level_Bullet_Manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Level_GameSpy_Funcs.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Level_SLS_Default.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Level_SLS_Load.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Level_SLS_Save.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Level_bullet_manager_firetrace.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Level_input.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Level_load.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Level_network.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Level_network_Demo.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Level_network_compressed_updates.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Level_network_digest_computer.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Level_network_map_sync.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Level_network_messages.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Level_network_spawn.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Level_network_start_client.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Level_secure_messaging.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Level_start.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/MPPlayersBag.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/MainMenu.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/MercuryBall.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Message_Filter.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/MilitaryOutfit.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Mincer.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Missile.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/MosquitoBald.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/MosquitoBald_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Needles.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/NoGravityZone.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/PDA.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/PHCollisionDamageReceiver.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/PHDebug.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/PHDestroyable.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/PHDestroyableNotificate.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/PHMovementControl.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/PHMovementDynamicActivate.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/PHShellCreator.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/PHSkeleton.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/PHSoundPlayer.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ParticlesObject.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ParticlesPlayer.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Phrase.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/PhraseDialog.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/PhraseDialogManager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/PhraseDialog_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/PhraseScript.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/PhysicObject.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/PhysicObject_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/PhysicsGamePars.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/PhysicsShellHolder.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/PhysicsSkeletonObject.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/PostprocessAnimator.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/RadioactiveZone.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Random.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/RegistryFuncs.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/RocketLauncher.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/RustyHairArtifact.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ScientificOutfit.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Scope.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ScriptXMLInit.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ShootingObject.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Silencer.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/SimpleDetector.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/SleepEffector.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Spectator.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/StalkerOutfit.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/StdAfx.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/TeleWhirlwind.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ThornArtifact.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Torch.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/TorridZone.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Tracer.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/UIDialogHolder.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/UIGameAHunt.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/UIGameCTA.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/UIGameCustom.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/UIGameCustom_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/UIGameDM.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/UIGameMP.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/UIGameSP.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/UIGameTDM.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/UIPanelsClassFactory.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/UIPlayerItem.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/UITeamHeader.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/UITeamPanels.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/UITeamState.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/UITimeDilator.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/UIZoneMap.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Weapon.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponAK74.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponAK74.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponAmmo.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponAutomaticShotgun.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponAutomaticShotgun.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponBinoculars.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponBinoculars.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponBinocularsVision.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponCustomPistol.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponCustomPistol.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponDispersion.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponFN2000.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponFN2000.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponFire.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponGroza.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponGroza.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponHPSA.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponHPSA.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponKnife.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponLR300.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponLR300.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponMagazined.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponMagazinedWGrenade.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponMagazinedWGrenade.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponPM.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponPM.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponPistol.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponPistol.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponRG6.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponRG6.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponRPG7.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponRPG7.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponRevolver.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponRevolver.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponSVD.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponSVD.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponScript.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponScript.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponShotgun.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponShotgun.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponStatMgun.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponStatMgunFire.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponStatMgunIR.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponUpgrade.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponVal.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponVal.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponVintorez.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/WeaponVintorez.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Wound.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ZoneCampfire.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ZoneVisual.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ZudaArtifact.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/alife_human_brain.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/alife_monster_brain.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/alife_space.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/character_info.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/gametype_chooser.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/object_factory.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/object_factory_register.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/object_factory_register.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/object_factory_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/object_factory_spawner.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/object_item_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/pch_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/script_fcolor_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/script_flags_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/script_fmatrix_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/script_fvector_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/script_ini_file.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/script_ini_file_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/script_net_packet_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/script_properties_list_helper.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/script_properties_list_helper_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/script_reader_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/script_rtoken_list_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/script_token_list.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/script_token_list_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/smart_cast.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/smart_cast_stats.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/specific_character.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/xrServer_Factory.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/xrServer_Object_Base.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/xrServer_Objects.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/xrServer_Objects_ALife.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/xrServer_Objects_ALife_Items.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/xrServer_Objects_ALife_Items_script.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/xrServer_Objects_ALife_Items_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/xrServer_Objects_ALife_Items_script2.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/xrServer_Objects_ALife_Items_script2.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/xrServer_Objects_ALife_Monsters.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/xrServer_Objects_ALife_Monsters_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/xrServer_Objects_ALife_Monsters_script2.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/xrServer_Objects_ALife_Monsters_script3.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/xrServer_Objects_ALife_Monsters_script3.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/xrServer_Objects_ALife_Monsters_script4.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/xrServer_Objects_ALife_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/xrServer_Objects_ALife_script2.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/xrServer_Objects_ALife_script3.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/xrServer_Objects_Abstract.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/xrServer_Objects_Alife_Smartcovers.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/xrServer_Objects_Alife_Smartcovers_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/xrServer_Objects_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/__/xrServerEntities/xrServer_Objects_script2.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/account_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/account_manager_console.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/account_manager_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/action_base_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/action_planner_action_script.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/action_planner_action_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/action_planner_script.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/action_planner_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/actor_communication.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/actor_input_handler.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/actor_memory.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/actor_mp_client.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/actor_mp_client_export.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/actor_mp_client_import.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/actor_mp_server.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/actor_mp_server_export.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/actor_mp_server_import.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/actor_mp_state.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/actor_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/actor_statistic_mgr.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/agent_corpse_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/agent_enemy_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/agent_explosive_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/agent_location_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/agent_manager.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/agent_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/agent_manager_actions.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/agent_manager_planner.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/agent_manager_planner.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/agent_manager_properties.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/agent_member_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/agent_memory_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/ai_monsters_misc.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/crow/ai_crow.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/ai_monster_bones.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/ai_monster_effector.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/ai_monster_motion_stats.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/ai_monster_squad.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/ai_monster_squad_attack.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/ai_monster_squad_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/ai_monster_squad_rest.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/ai_monster_utils.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/anim_triple.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/anomaly_detector.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/anti_aim_ability.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/basemonster/base_monster.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/basemonster/base_monster_anim.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/basemonster/base_monster_debug.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/basemonster/base_monster_feel.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/basemonster/base_monster_misc.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/basemonster/base_monster_net.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/basemonster/base_monster_path.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/basemonster/base_monster_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/basemonster/base_monster_startup.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/basemonster/base_monster_think.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/bloodsucker/bloodsucker.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/bloodsucker/bloodsucker_alien.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/bloodsucker/bloodsucker_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/bloodsucker/bloodsucker_state_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/bloodsucker/bloodsucker_vampire_effector.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/boar/boar.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/boar/boar_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/boar/boar_state_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/burer/burer.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/burer/burer_fast_gravi.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/burer/burer_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/burer/burer_state_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/cat/cat.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/cat/cat_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/cat/cat_state_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/chimera/chimera.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/chimera/chimera_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/chimera/chimera_state_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/control_animation.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/control_animation_base.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/control_animation_base_accel.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/control_animation_base_load.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/control_animation_base_update.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/control_critical_wound.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/control_direction.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/control_direction_base.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/control_jump.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/control_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/control_manager_custom.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/control_melee_jump.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/control_movement.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/control_movement_base.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/control_path_builder.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/control_path_builder_base.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/control_path_builder_base_path.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/control_path_builder_base_set.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/control_path_builder_base_update.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/control_rotation_jump.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/control_run_attack.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/control_sequencer.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/control_threaten.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/controlled_actor.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/controller/controller.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/controller/controller_animation.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/controller/controller_direction.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/controller/controller_psy_hit.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/controller/controller_psy_hit_effector.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/controller/controller_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/controller/controller_state_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/corpse_cover.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/dog/dog.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/dog/dog_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/dog/dog_state_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/energy_holder.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/flesh/flesh.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/flesh/flesh_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/flesh/flesh_state_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/fracture/fracture.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/fracture/fracture_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/fracture/fracture_state_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/invisibility.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/melee_checker.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/monster_aura.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/monster_corpse_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/monster_corpse_memory.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/monster_cover_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/monster_enemy_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/monster_enemy_memory.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/monster_event_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/monster_hit_memory.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/monster_home.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/monster_morale.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/monster_sound_memory.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/poltergeist/poltergeist.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/poltergeist/poltergeist_ability.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/poltergeist/poltergeist_flame_thrower.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/poltergeist/poltergeist_movement.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/poltergeist/poltergeist_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/poltergeist/poltergeist_state_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/poltergeist/poltergeist_telekinesis.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/pseudodog/pseudodog.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/pseudodog/pseudodog_psi_effector.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/pseudodog/pseudodog_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/pseudodog/pseudodog_state_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/pseudodog/psy_dog.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/pseudodog/psy_dog.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/pseudodog/psy_dog_aura.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/pseudodog/psy_dog_state_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/pseudogigant/pseudo_gigant.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/pseudogigant/pseudo_gigant_step_effector.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/pseudogigant/pseudogigant_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/pseudogigant/pseudogigant_state_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/psy_aura.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/rats/ai_rat.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/rats/ai_rat_animations.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/rats/ai_rat_behaviour.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/rats/ai_rat_feel.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/rats/ai_rat_fire.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/rats/ai_rat_templates.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/rats/rat_state_activation.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/rats/rat_state_initialize.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/rats/rat_state_switch.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/snork/snork.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/snork/snork_jump.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/snork/snork_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/snork/snork_state_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/state.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/telekinesis.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/telekinetic_object.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/tushkano/tushkano.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/tushkano/tushkano_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/tushkano/tushkano_state_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/zombie/zombie.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/zombie/zombie_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/monsters/zombie/zombie_state_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/phantom/phantom.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/stalker/ai_stalker.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/stalker/ai_stalker.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/stalker/ai_stalker_cover.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/stalker/ai_stalker_debug.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/stalker/ai_stalker_events.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/stalker/ai_stalker_feel.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/stalker/ai_stalker_fire.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/stalker/ai_stalker_fire.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/stalker/ai_stalker_misc.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/stalker/ai_stalker_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/stalker/ai_stalker_script_entity.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/trader/ai_trader.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/trader/ai_trader_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/trader/trader_animation.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai/weighted_random.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai_crow_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai_debug_variables.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai_obstacle.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai_sounds.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai_space.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ai_stalker_alife.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/aimers_base.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/aimers_weapon.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_anomalous_zone.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_combat_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_communication_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_creature_abstract.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_dynamic_object.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_graph_registry.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_group_abstract.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_group_registry.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_human_abstract.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_human_brain_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_human_object_handler.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_interaction_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_monster_abstract.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_monster_base.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_monster_brain_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_monster_detail_path_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_monster_detail_path_manager_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_monster_movement_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_monster_movement_manager_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_monster_patrol_path_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_monster_patrol_path_manager_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_object.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_object_registry.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_online_offline_group.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_online_offline_group_brain.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_registry_container.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_schedule_registry.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_simulator.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_simulator_base.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_simulator_base2.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_simulator_header.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_simulator_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_smart_terrain_registry.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_smart_terrain_task.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_smart_terrain_task_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_smart_zone.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_spawn_registry.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_spawn_registry_header.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_spawn_registry_spawn.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_storage_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_story_registry.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_surge_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_switch_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_time_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_trader.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_trader_abstract.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/alife_update_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/animation_movement_controller.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/animation_script_callback.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/animation_utils.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/antirad.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/artefact_activation.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/artefact_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/attachable_item.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/attachment_owner.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/autosave_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/base_client_classes_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/car_memory.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/cdkey_ban_list.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/character_community.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/character_hit_animations.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/character_rank.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/character_reputation.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/character_shell_control.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/client_spawn_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/client_spawn_manager_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/cmake_pch.hxx.pch` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/cmake_pch.hxx.pch.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/compiler_depend.internal` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/compiler_depend.make` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/configs_common.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/configs_dump_verifyer.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/configs_dumper.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/console_commands.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/console_commands_mp.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/cover_evaluators.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/cover_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/cover_point_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/cta_game_artefact.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/cta_game_artefact_activation.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/damage_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/danger_cover_location.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/danger_explosive.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/danger_location.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/danger_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/danger_object.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/danger_object_location.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/date_time.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/dbg_draw_frustum.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/death_anims.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/death_anims_predicates.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/debug_renderer.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/debug_text_tree.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/detail_path_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/detail_path_manager_smooth.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/doors_actor.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/doors_door.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/doors_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/dynamic_obstacles_avoider.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/eatable_item.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/eatable_item_object.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ef_pattern.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ef_primary.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ef_storage.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ef_storage_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/encyclopedia_article.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/enemy_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/entity_alive.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/file_transfer.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/filereceiver_node.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/filetransfer_node.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/fire_disp_controller.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/first_bullet_controller.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/flare.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/fs_registrator_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/game_base.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/game_base_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/game_cl_artefacthunt.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/game_cl_base.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/game_cl_base_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/game_cl_base_weapon_usage_statistic.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/game_cl_base_weapon_usage_statistic_save.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/game_cl_capture_the_artefact.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/game_cl_capture_the_artefact_captions_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/game_cl_capture_the_artefact_messages_menu.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/game_cl_capturetheartefact_buywnd.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/game_cl_deathmatch.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/game_cl_deathmatch_buywnd.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/game_cl_mp.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/game_cl_mp_messages_menu.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/game_cl_mp_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/game_cl_mp_snd_messages.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/game_cl_single.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/game_cl_teamdeathmatch.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/game_news.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/game_sv_artefacthunt.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/game_sv_artefacthunt_process_event.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/game_sv_base.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/game_sv_base_console_vars.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/game_sv_base_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/game_sv_capture_the_artefact.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/game_sv_capture_the_artefact_buy_event.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/game_sv_capture_the_artefact_myteam_impl.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/game_sv_capture_the_artefact_process_event.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/game_sv_deathmatch.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/game_sv_deathmatch_process_event.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/game_sv_deathmatch_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/game_sv_event_queue.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/game_sv_item_respawner.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/game_sv_mp.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/game_sv_mp_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/game_sv_single.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/game_sv_teamdeathmatch.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/game_sv_teamdeathmatch_process_event.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/game_type.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/gamespy/GameSpy_QR2_callbacks.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/group_hierarchy_holder.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/gsc_dsigned_ltx.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/helicopter_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/hit_immunity.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/hit_memory_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/holder_custom.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/holder_custom_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/hud_item_object.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ik/Dof7control.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ik/IKLimb.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ik/aint.cxx.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ik/eqn.cxx.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ik/eulersolver.cxx.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ik/jtlimits.cxx.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ik/limb.cxx.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ik/math3d.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ik/mathTrig.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ik_anim_state.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ik_calculate_data.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ik_dbg_matrix.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ik_foot_collider.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ik_limb_state.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ik_object_shift.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/imotion_position.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/imotion_velocity.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/interactive_animation.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/interactive_motion.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/inventory_item.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/inventory_item_object.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/inventory_item_upgrade.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/inventory_owner_info.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/inventory_quickswitch.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/inventory_upgrade.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/inventory_upgrade_base.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/inventory_upgrade_group.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/inventory_upgrade_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/inventory_upgrade_property.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/inventory_upgrade_root.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/item_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/level_changer.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/level_debug.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/level_map_locations.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/level_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/level_sounds.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/location_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/login_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/login_manager_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/magic_box3.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/magic_minimize_1d.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/map_location.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/map_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/map_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/map_spot.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/material_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/medkit.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/memory_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/memory_space_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/min_obb.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/mincer_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/monster_community.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/movement_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/movement_manager_game.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/movement_manager_level.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/movement_manager_patrol.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/movement_manager_physic.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/moving_bones_snd_player.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/moving_object.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/moving_objects.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/moving_objects_dynamic.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/moving_objects_dynamic_collision.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/moving_objects_static.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/mp_config_sections.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/mpactor_dump_impl.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/object_actions.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/object_handler.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/object_handler.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/object_handler_planner.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/object_handler_planner.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/object_handler_planner_missile.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/object_handler_planner_missile.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/object_handler_planner_weapon.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/object_handler_planner_weapon.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/object_property_evaluators.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/obstacles_query.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/particle_params_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/patrol_path_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/physic_item.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/physics_game.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/physics_shell_animated.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/player_account.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/player_hud.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/player_hud_tune.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/player_name_modifyer.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/pose_extrapolation.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/poses_blending.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/pp_effector_custom.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/pp_effector_distance.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/profile_data_types_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/profile_store.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/profile_store_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/property_evaluator_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/property_storage_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/purchase_list.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/rat_state_base.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/rat_state_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/rat_states.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/raypick.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/relation_registry.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/relation_registry_actions.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/relation_registry_fights.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/restricted_object.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/restricted_object_obstacle.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/saved_game_wrapper.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/saved_game_wrapper_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/screenshot_server.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_action_condition_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_action_planner_action_wrapper.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_action_planner_action_wrapper.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_action_planner_wrapper.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_action_planner_wrapper.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_action_wrapper.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_animation_action_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_binder.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_binder_object.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_binder_object_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_binder_object_wrapper.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_effector.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_effector_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_effector_wrapper.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_entity.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_entity_action.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_entity_action_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_game_object.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_game_object2.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_game_object3.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_game_object4.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_game_object_inventory_owner.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_game_object_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_game_object_script2.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_game_object_script3.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_game_object_script3.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_game_object_script_trader.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_game_object_smart_covers.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_game_object_trader.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_game_object_use.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_game_object_use2.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_hit.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_hit_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_monster_action.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_monster_action_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_monster_hit_info_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_movement_action.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_movement_action_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_object.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_object_action.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_object_action_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_particle_action.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_particle_action_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_particles.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_particles_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_property_evaluator_wrapper.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_sound.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_sound_action.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_sound_action_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_sound_info_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_sound_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_watch_action.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_watch_action_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_zone.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/script_zone_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/searchlight.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/secure_messaging.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/seniority_hierarchy_holder.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/server_entity_wrapper.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/shootingObject_dump_impl.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/sight_action.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/sight_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/sight_manager_target.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/smart_cover.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/smart_cover_action.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/smart_cover_animation_planner.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/smart_cover_animation_planner.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/smart_cover_animation_selector.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/smart_cover_animation_selector.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/smart_cover_default_behaviour_planner.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/smart_cover_default_behaviour_planner.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/smart_cover_description.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/smart_cover_detail.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/smart_cover_evaluators.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/smart_cover_evaluators.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/smart_cover_loophole.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/smart_cover_loophole_planner_actions.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/smart_cover_loophole_planner_actions.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/smart_cover_object.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/smart_cover_object_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/smart_cover_planner_actions.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/smart_cover_planner_target_provider.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/smart_cover_planner_target_provider.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/smart_cover_planner_target_selector.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/smart_cover_planner_target_selector.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/smart_cover_storage.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/smart_cover_transition.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/smart_cover_transition_animation.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/sound_collection_storage.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/sound_memory_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/sound_player.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/space_restriction.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/space_restriction_base.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/space_restriction_bridge.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/space_restriction_composition.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/space_restriction_holder.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/space_restriction_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/space_restriction_shape.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/space_restrictor.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/space_restrictor_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/spectator_camera_first_eye.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/squad_hierarchy_holder.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_alife_actions.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_alife_planner.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_alife_planner.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_alife_task_actions.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_animation_callbacks.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_animation_data.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_animation_data_storage.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_animation_global.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_animation_head.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_animation_legs.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_animation_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_animation_manager_debug.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_animation_manager_update.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_animation_names.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_animation_pair.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_animation_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_animation_state.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_animation_torso.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_animation_torso.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_anomaly_actions.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_anomaly_planner.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_anomaly_planner.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_base_action.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_base_action.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_combat_action_base.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_combat_actions.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_combat_actions.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_combat_planner.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_combat_planner.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_danger_by_sound_actions.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_danger_by_sound_planner.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_danger_by_sound_planner.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_danger_grenade_actions.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_danger_grenade_planner.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_danger_grenade_planner.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_danger_in_direction_actions.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_danger_in_direction_planner.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_danger_in_direction_planner.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_danger_planner.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_danger_planner.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_danger_property_evaluators.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_danger_unknown_actions.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_danger_unknown_planner.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_danger_unknown_planner.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_death_actions.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_death_planner.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_death_planner.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_get_distance_actions.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_get_distance_planner.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_get_distance_planner.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_kill_wounded_actions.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_kill_wounded_planner.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_kill_wounded_planner.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_low_cover_actions.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_low_cover_actions.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_low_cover_planner.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_low_cover_planner.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_movement_manager_base.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_movement_manager_obstacles.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_movement_manager_obstacles_path.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_movement_manager_smart_cover.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_movement_manager_smart_cover.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_movement_manager_smart_cover_fov_range.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_movement_manager_smart_cover_loopholes.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_movement_manager_smart_cover_loopholes.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_movement_params.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_planner.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_planner.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_property_evaluators.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_search_actions.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_search_planner.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_search_planner.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_sound_data.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_sound_data_visitor.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_velocity_collection.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/stalker_velocity_holder.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/static_obstacles_avoider.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/steering_behaviour.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/step_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/team_base_zone.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/team_hierarchy_holder.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/torch_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/trade.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/trade2.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/trade_parameters.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/traffic_optimization.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/trajectories.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/ArtefactDetectorUI.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/ChangeWeatherDialog.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/FactionState.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/FractionState.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/MMSound.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/Restrictions.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/ServerList.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/ServerList_GameSpy_func.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/TeamInfo.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIAchievements.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIActorInfo.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIActorMenu.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIActorMenuDeadBodySearch.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIActorMenuInitialize.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIActorMenuInventory.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIActorMenuTrade.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIActorMenuUpgrade.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIActorMenu_action.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIActorMenu_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIActorStateInfo.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIArtefactPanel.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIBoosterInfo.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIBuyWeaponTab.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIBuyWndShared.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UICDkey.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UICarPanel.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UICellCustomItems.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UICellItem.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UICellItemFactory.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIChangeMap.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UICharacterInfo.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIChatWnd.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIColorAnimatorWrapper.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIDebugFonts.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIDemoPlayControl.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIDialogWnd.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIDragDropListEx.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIDragDropReferenceList.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIEditKeyBind.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIFactionWarWnd.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIGameLog.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIGameTutorial.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIGameTutorialSimpleItem.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIGameTutorialVideoItem.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIHelper.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIHudStatesWnd.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIInvUpgrade.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIInvUpgradeInfo.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIInvUpgradeProperty.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIInventoryUpgradeWnd.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIInventoryUpgradeWnd_add.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIInventoryUtilities.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIItemInfo.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIKeyBinding.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIKickPlayer.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UILabel.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIListItemServer.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UILoadingScreen.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UILogsWnd.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIMMShniaga.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIMPAdminMenu.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIMPChangeMapAdm.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIMPPlayersAdm.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIMPServerAdm.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIMainIngameWnd.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIMap.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIMapFilters.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIMapInfo.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIMapInfo_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIMapLegend.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIMapList.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIMapWnd.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIMapWnd.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIMapWnd2.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIMapWndActions.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIMapWndActions.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIMessageBoxEx.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIMessagesWindow.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIMoneyIndicator.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIMotionIcon.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIMpItemsStoreWnd.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIMpTradeWnd.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIMpTradeWnd_init.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIMpTradeWnd_items.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIMpTradeWnd_misc.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIMpTradeWnd_trade.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIMpTradeWnd_wpn.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UINewsItemWnd.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIOptConCom.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIOutfitInfo.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIOutfitSlot.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIPdaKillMessage.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIPdaMsgListItem.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIPdaWnd.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIRankFaction.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIRankIndicator.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIRankingWnd.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIRankingsCoC.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIScriptWnd.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIScriptWnd_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UISecondTaskWnd.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIServerInfo.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UISkinSelector.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UISleepStatic.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UISpawnWnd.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UISpeechMenu.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIStatix.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIStats.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIStatsIcon.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIStatsPlayerInfo.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIStatsPlayerList.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UITabButtonMP.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UITalkDialogWnd.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UITalkWnd.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UITaskWnd.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UITextVote.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UITradeBar.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UITradeWnd.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIVote.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIVoteStatusWnd.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIVotingCategory.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIWarState.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIWeightBar.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIWheelMenu.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIWpnParams.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UIXmlInit.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/map_hint.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/ui_af_params.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui_export_script.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/vision_client.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/visual_memory_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/visual_memory_params.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/wallmark_manager.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/weaponBM16.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/weaponBM16.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/weapon_ammo_dump_impl.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/weapon_dump_impl.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/xrClientsPool.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/xrGame.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/xrGameSpyServer.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/xrGameSpyServer_callbacks.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/xrGameSpy_GameSpyFuncs.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/xrServer.cpp.o` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/xrServer.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/xrServerMapSync.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/xrServer_CL_connect.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/xrServer_CL_disconnect.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/xrServer_Connect.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/xrServer_Disconnect.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/xrServer_balance.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/xrServer_info.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/xrServer_perform_GameExport.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/xrServer_perform_RPgen.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/xrServer_perform_migration.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/xrServer_perform_sls_default.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/xrServer_perform_sls_load.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/xrServer_perform_sls_save.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/xrServer_perform_transfer.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/xrServer_process_event.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/xrServer_process_event_activate.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/xrServer_process_event_destroy.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/xrServer_process_event_ownership.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/xrServer_process_event_reject.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/xrServer_process_spawn.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/xrServer_process_update.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/xrServer_secure_messaging.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/xrServer_sls_clear.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/xrServer_svclient_validation.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/xrServer_updates_compressor.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/xr_time.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/xrgame_dll_detach.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/zone_effector.cpp.o.d` modified owner=codex flags=unknown-author
+- `tools/xray-16/src/xrGame/EmptyPlanRecovery.h` added owner=codex flags=-
+- `tools/xray-16/src/xrGame/action_planner.h` modified owner=codex flags=-
+- `tools/xray-16/src/xrGame/action_planner_inline.h` modified owner=codex flags=-
+- `tools/xray-16/src/xrGame/stalker_combat_planner.cpp` modified owner=codex flags=-
+- `tools/xray-16/src/xrGame/xrServer.cpp` modified owner=codex flags=-
+- (snapshot) not compared: .bridge, .git, .venv, __pycache__, node_modules, venv directories; files over 2 MiB by size and mtime only
 
 ---
 
