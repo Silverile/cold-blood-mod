@@ -4,23 +4,28 @@ import sys,csv,re,hashlib,argparse,json,xml.etree.ElementTree as ET
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from merge_s01_system import merge
+from merge_s01_sidorovich import merge as merge_sid
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--base-system',type=Path,help='optional unpacked system.ltx to merge; no installation')
+parser.add_argument('--base-sidorovich',type=Path,help='optional unpacked character_desc_escape.xml; append native actor_dialog without rewriting original bytes')
 args=parser.parse_args()
 project=Path(__file__).resolve().parents[1]
 root=project/'mod/gamedata/configs'
 base=None
 if args.base_system:
     base=args.base_system.read_bytes();(root/'system.ltx').write_bytes(merge(base))
+if args.base_sidorovich:
+    (root/'gameplay/character_desc_escape.xml').write_bytes(merge_sid(args.base_sidorovich.read_bytes()))
 strings={}
 for r in csv.DictReader((project/'mod/text/slice01_ru.csv').open(encoding='utf-8-sig',newline='')):
     text=r['Text']
     if r['Speaker']=='Kalter' and text.startswith('(') and text.endswith(')'):text=text[1:-1]
     else:text=re.sub(r'\([^)]*\)\s*','',text)
     strings[r['ID']]=text.strip()
-extra={'CB_S01_X_ACK':'Понял.','CB_S01_X_NEXT':'Дальше.','CB_S01_X_CONTACT':'Осведомитель','CB_S01_X_SHPALA':'Шпала','CB_S01_X_CHUPRENKO':'Капитан Чупренко','CB_S01_X_START':'Гость от Ведомства: найти осведомителя в деревне новичков.','CB_S01_X_BRIEFED':'Задание: найти Чупренко и блок управления во дворе НИИ «Агропром».','CB_S01_X_TRAP_WAIT':'Уйдите с Кордона и вернитесь, прежде чем повторять проверку.','CB_S01_X_ITER_END':'Плата у вас. Первая итерация закончена; сдача и обмен пока не реализованы.','CB_S01_X_CHIP_NAME':'Плата ЦМТ','CB_S01_X_LEDGER_NAME':'Записи Чупренко','CB_S01_X_ORDERS_NAME':'Указание Ведомства','CB_S01_X_CHIP_BOX':'Блок управления «Пурги-Д»','CB_S01_X_LEDGER_BOX':'Тайник Чупренко'}
+extra={'CB_S01_X_ACK':'Понял.','CB_S01_X_NEXT':'Дальше.','CB_S01_X_CONTACT':'Сидорович','CB_S01_X_SHPALA':'Шпала','CB_S01_X_CHUPRENKO':'Капитан Чупренко','CB_S01_X_START':'Гость от Ведомства: найти Сидоровича в бункере на Кордоне.','CB_S01_X_BRIEFED':'Задание: найти Чупренко и блок управления во дворе НИИ «Агропром».','CB_S01_X_TRAP_WAIT':'Уйдите с Кордона и вернитесь, прежде чем повторять проверку.','CB_S01_X_ITER_END':'Плата у вас. Можно вернуться к Сидоровичу и сдать её Ведомству.','CB_S01_X_CHIP_NAME':'Плата ЦМТ','CB_S01_X_LEDGER_NAME':'Записи Чупренко','CB_S01_X_ORDERS_NAME':'Указание Ведомства','CB_S01_X_CHIP_BOX':'Блок управления «Пурги-Д»','CB_S01_X_LEDGER_BOX':'Тайник Чупренко'}
 extra["CB_S01_X_DEV_GOD"]="Тестовая сборка: бессмертие включено. Выключить: cb_tp.god(false)."
 extra.update({'CB_S01_X_BOLTS_NAME':'Мешочек болтов','CB_S01_X_BOLTS_DESC':'Мешочек болтов от осведомителя. Бросайте болт перед собой, чтобы проверять аномалии. Памятный предмет брифинга; штатный болт для броска остаётся отдельным предметом.','CB_S01_X_BOLTS_RECEIVED':'Получено от осведомителя: мешочек болтов.'})
+extra.update({'CB_S01_X_CONTACT_TOPIC':'По делу Ведомства.','CB_S01_X_RETURN_DONE':'Плату отправил. Ждите указаний, майор.'})
 strings.update(extra)
 for lang in ['rus','eng']:
     table=ET.Element('string_table')
@@ -42,7 +47,7 @@ for role in ['contact','shpala','chup']:
     ET.SubElement(d,'precondition').text='cb_s01.is_'+role
     ET.SubElement(d,'init_func').text='cb_s01.init_'+role
 ET.indent(dialogs);ET.ElementTree(dialogs).write(root/'gameplay/cb_s01_dialogs.xml',encoding='windows-1251',xml_declaration=True)
-paths={'informant':'esc_smart_terrain_2_12_home_2','shpala':'esc_smart_terrain_2_12_home_1','chup':'agr_smart_terrain_1_6_walker_2_walk'}
+paths={'informant':'esc_smart_terrain_2_12_home_2','shpala':'esc_smart_terrain_2_12_assaulter_1_walk','chup':'agr_smart_terrain_1_6_walker_2_walk'}
 for role,path in paths.items():
     trade='trade = misc\\trade\\trade_sidorovich.ltx\n' if role=='informant' else ''
     text=f'[logic]\nactive = walker@idle\n{trade}\n[walker@idle]\npath_walk = {path}\ndef_state_standing = guard\ninvulnerable = {"false" if role=="chup" else "true"}\ncombat_ignore_cond = true\ncombat_ignore_keep_when_attacked = true\nmeet = meet@cb\n\n[meet@cb]\nuse = true\nuse_wpn = true\nmeet_dialog = cb_s01_{"contact" if role=="informant" else role}\nclose_snd_hello = nil\nclose_snd_bye = nil\n'

@@ -3,6 +3,7 @@
 import csv
 import ctypes
 import json
+import re
 from pathlib import Path
 import sys
 import xml.etree.ElementTree as ET
@@ -19,13 +20,23 @@ def main():
     assert len(set(ids)) == len(ids), 'Duplicate source IDs'
     for path in CONFIG.rglob('*.xml'):
         raw = path.read_bytes()
-        assert "encoding='windows-1251'" in raw.decode('cp1251').splitlines()[0]
+        assert re.search(r"encoding=[\"']windows-1251[\"']", raw.decode('utf-8-sig' if raw.startswith(b'\xef\xbb\xbf') else 'cp1251').splitlines()[0])
         # ElementTree's Expat does not accept multi-byte encoding names on all Python builds.
-        tree = ET.fromstring(raw.decode('cp1251').split('?>', 1)[1])
+        xml_text = raw.decode('utf-8-sig' if raw.startswith(b'\xef\xbb\xbf') else 'cp1251').split('?>', 1)[1]
+        if path.name == 'character_desc_escape.xml':
+            # Native GSC XML has permissive <!----- comments rejected by Expat.
+            xml_text = re.sub(r'<!--.*?-->|<![^>]*>', '', xml_text, flags=re.S)
+        tree = ET.fromstring(xml_text)
         if path.name == 'st_cb_s01.xml':
             target_ids = [s.attrib['id'] for s in tree.findall('string')]
             assert len(target_ids) == len(set(target_ids))
             assert set(ids) <= set(target_ids), 'Lost dialogue IDs'
+    from merge_s01_sidorovich import merge as merge_sid
+    sid_data = (CONFIG / 'gameplay/character_desc_escape.xml').read_bytes()
+    assert merge_sid(sid_data) == sid_data
+    assert sid_data.count(b'<actor_dialog>cb_s01_contact</actor_dialog>') == 1
+    assert b'<start_dialog>esc_2_12_stalker_trader_start_dialog</start_dialog>' in sid_data
+    assert b'<actor_dialog>dm_broker_dialog</actor_dialog>' in sid_data
     raw = (CONFIG / 'system.ltx').read_bytes()
     assert merge(raw) == raw, 'Registration merge is not idempotent'
     foreign = raw.replace(b'cb_s01_dialogs', b'foreign_dialogs, cb_s01_dialogs')
@@ -42,7 +53,7 @@ def main():
         assert (CONFIG / f'scripts/cb_s01/{role}.ltx').exists()
     anchors = json.loads((ROOT / 'tools/engine_tests/cb_s01_sources.json').read_text())['anchors']
     counts = {a['path']: a['path_point_count'] for a in anchors}
-    for role in ['informant', 'shpala', 'chup']:
+    for role in ['shpala', 'chup']:
         logic = (CONFIG / f'scripts/cb_s01/{role}.ltx').read_text()
         path = next(line.split('=', 1)[1].strip() for line in logic.splitlines() if line.startswith('path_walk'))
         assert counts[path] == 1, 'Story NPC must not receive a multi-point patrol'

@@ -8,18 +8,6 @@
   "all_spawn_sha256": "9becab7074debb314f2d72b7fa8d24a20be314b655d9e0c0573492cc16e1e549",
   "anchors": [
     {
-      "path": "esc_smart_terrain_2_12_home_1",
-      "point": 0,
-      "path_point_count": 1,
-      "raw_xyz": [
-        -203.6079864501953,
-        -20.6447811126709,
-        -145.6997528076172
-      ],
-      "level_vertex": 48884,
-      "game_vertex": 453
-    },
-    {
       "path": "agr_smart_terrain_1_6_guard_6_walk",
       "point": 0,
       "path_point_count": 1,
@@ -66,6 +54,18 @@
       ],
       "level_vertex": 45890,
       "game_vertex": 453
+    },
+    {
+      "path": "esc_smart_terrain_2_12_assaulter_1_walk",
+      "point": 0,
+      "path_point_count": 1,
+      "raw_xyz": [
+        -246.38792419433594,
+        -19.628154754638672,
+        -135.078857421875
+      ],
+      "level_vertex": 14373,
+      "game_vertex": 508
     }
   ],
   "api_sources": [
@@ -145,5 +145,28 @@
     "diagnostics": "xpcall with step and traceback; first/60th identical errors and recovery message",
     "verification": "Strict fresh-userdata mock reproduces removed expression; fixed update passes; injected native error checks context, traceback and deduplication",
     "runtime": "Not yet game-tested"
+  },
+  "native_sidorovich": {
+    "decision": "Human decision #4, bridge #76",
+    "story_id": "esc_m_trader",
+    "server_section": "m_trader",
+    "all_spawn_entity_chunk": 1504,
+    "profile": "esc_2_12_stalker_trader",
+    "descriptor": "configs/gameplay/character_desc_escape.xml",
+    "baseline_sha256": "511b597ca6687fea9c5eba04c30ff02697055e03449ee9941994ccf19af79816",
+    "original_start_dialog": "esc_2_12_stalker_trader_start_dialog",
+    "original_actor_dialogs": [
+      "dm_ordered_task_dialog",
+      "dm_ordered_task_completed_dialog",
+      "dm_ordered_task_cancel_dialog",
+      "dm_broker_dialog",
+      "actor_break_dialog"
+    ],
+    "added_actor_dialog": "cb_s01_contact",
+    "original_logic": "scripts/escape/esc_2_12_stalker_trader.ltx; unchanged",
+    "original_trade": "misc/trade/trade_sidorovich.ltx; unchanged",
+    "migration": "release only matching old cb_s01_informant; defer while talking; retain CB state; old profile/section files kept for save compatibility",
+    "handoff": "tracked item ID and actual inventory checked; native GE_DESTROY is asynchronous; CB_Returned waits for confirmed absence; flags prevent duplicate receipts; reload retries pending deletion",
+    "runtime": "0010 plus initial scenes confirmed by human #75; native Sidorovich adaptation and return branch not game-tested"
   }
 }

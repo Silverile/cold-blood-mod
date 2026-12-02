@@ -28,6 +28,7 @@ function actor:object(id)
 end
 function actor:object_count() local n=0;for _ in pairs(self.inventory) do n=n+1 end;return n end
 function actor:give_game_news(...) end
+function actor:is_talking() return self.talking or false end
 function actor:force_set_goodwill(v,npc) self.goodwill[npc:id()]=v end
 local life={}
 function life:object(id) return objects[id] end
@@ -51,6 +52,7 @@ function life:create(section,p,lv,gv,parent)
     function cl:set_nonscript_usable(v) assert(type(v)=="boolean");self.usable=v end
     function cl:set_tip_text(v) assert(type(v)=="string");self.tip=v end
     function cl:parent() return parent==1 and actor or online[parent] end
+    function cl:start_trade(who) assert(who==actor and section=="m_trader");self.trade_opens=(self.trade_opens or 0)+1 end
     function cl:use(who) assert(who==actor and self:is_inventory_box());self.native_opens=(self.native_opens or 0)+1;return true end
     online[se.id]=cl
     db.storage[se.id]={ini_filename="<customdata>",active_section="walker@old_patrol"}
@@ -58,7 +60,12 @@ function life:create(section,p,lv,gv,parent)
     return se
 end
 local released={}
-function life:release(se) released[se.id]=true;objects[se.id]=nil;online[se.id]=nil;actor.inventory[se.id]=nil end
+local deferRelease=false
+local pendingRelease={}
+function life:release(se)
+    if deferRelease then pendingRelease[se.id]=true;return end
+    released[se.id]=true;objects[se.id]=nil;online[se.id]=nil;actor.inventory[se.id]=nil
+end
 function alife() return life end
 function system_ini() return {section_exist=function() return true end} end
 function game_graph() return {valid_vertex_id=function() return true end,vertex=function() return {level_id=function() return 1 end} end} end
@@ -99,17 +106,20 @@ local function fresh()
     local env=setmetatable({},{__index=_G})
     local chunk=assert(loadfile(CB_SCRIPT));setfenv(chunk,env);chunk();cb_s01=env;env.on_game_start();return env
 end
+local sid=life:create("m_trader",pos(),5,7,65535)
+local sidid=sid.id
+function get_story_object_id(name) assert(name=="esc_m_trader");return sidid end
 local cb=fresh()
 assert(cb.start());local s=cb.status()
 assert(godCommands==1)
-assert(s.stage=="CB_NotStarted" and s.ids.informant and s.ids.shpala and not s.ids.chup)
-assert(objects[s.ids.informant].parent==65535 and objects[s.ids.shpala].parent==65535)
+assert(s.stage=="CB_NotStarted" and not s.ids.informant and s.ids.shpala and not s.ids.chup)
+assert(objects[s.ids.shpala].parent==65535)
 assert(objects[s.ids.orders].parent==1)
-local informer=s.ids.informant
-assert(cb.start() and cb.status().ids.informant==informer)
+local informer=s.ids.shpala
+assert(cb.start() and cb.status().ids.shpala==informer)
 assert(online[informer].inv and online[informer].goodwill[1]==1000)
 assert(objects[informer].choose_tasks==false and online[informer].moves==1)
-assert(db.storage[informer].ini_filename=="scripts\\cb_s01\\informant.ltx")
+assert(db.storage[informer].ini_filename=="scripts\\cb_s01\\shpala.ltx")
 local bindings=logicBindings;cb.actor_on_first_update();assert(logicBindings==bindings and online[informer].moves==1)
 db.storage[informer].ini_filename="scripts\\some_smart_job.ltx";cb.actor_on_first_update()
 assert(logicBindings==bindings+1 and online[informer].moves==2)
@@ -175,11 +185,43 @@ local chip=s.ids.chip
 actor.inventory[chip]=nil;cb.actor_on_first_update();assert(s.stage=="CB_Recovery")
 actor.inventory[chip]=online[chip];cb.actor_on_first_update();assert(s.stage=="CB_ChipHeld")
 local saveEnd=copy(root);root=copy(saveEnd);cb=fresh();s=cb.status();assert(s.flags.CB_HasLedger and s.flags.CB_ChipTaken and s.stage=="CB_ChipHeld")
+-- Only the native story NPC owns the topic; migrate our legacy NPC without touching flags.
+assert(cb.is_contact(actor,online[sidid]) and not cb.is_contact(actor,online[s.ids.shpala]))
+assert(online[sidid].inv==nil and online[sidid].goodwill[1]==nil)
+assert(cb.trade(actor,online[sidid]) and online[sidid].trade_opens==1)
+local legacy=life:create("cb_s01_informant",pos(),5,7,65535)
+s.ids.informant=legacy.id;s.created.informant=true;marks[legacy.id]=true
+actor.talking=true;cb.actor_on_first_update();assert(objects[legacy.id])
+actor.talking=false;cb.actor_on_first_update();cb.actor_on_first_update()
+assert(not objects[legacy.id] and not s.ids.informant and s.stage=="CB_ChipHeld" and s.flags.CB_HasLedger)
+-- Branch A consumes the tracked items; historical ledger flag alone is insufficient.
+local ledgerid=s.ids.ledger
+actor.inventory[ledgerid]=nil;assert(not cb.can_submit_ledger())
+actor.inventory[ledgerid]=online[ledgerid]
+deferRelease=true
+assert(cb.can_submit_chip());assert(cb.submit_chip(actor,online[sidid]))
+assert(actor.inventory[chip] and objects[chip] and not s.flags.CB_ChipDelivered)
+assert(cb.finish_return(actor,online[sidid]));cb.actor_on_first_update();assert(s.stage=="CB_ChipHeld")
+-- A save before GE_DESTROY completes retries after module/state reload.
+root=copy(root);cb=fresh();s=cb.status();cb.actor_on_first_update();assert(s.stage=="CB_ChipHeld" and pendingRelease[chip])
+deferRelease=false
+for id in pairs(pendingRelease) do if objects[id] then life:release(objects[id]) end;pendingRelease[id]=nil end
+cb.actor_on_first_update()
+assert(not actor.inventory[chip] and not objects[chip] and s.flags.CB_ChipDelivered and s.stage=="CB_Returned")
+assert(not s.flags.CB_LedgerReported)
+actor.inventory[ledgerid]=nil;assert(not cb.can_submit_ledger())
+actor.inventory[ledgerid]=online[ledgerid]
+assert(cb.can_submit_ledger());assert(cb.submit_ledger(actor,online[sidid]))
+assert(not actor.inventory[ledgerid] and s.flags.CB_LedgerDelivered)
+assert(not cb.finish_return(actor,online[sidid]) and s.stage=="CB_Returned")
+local turnInLogs=#logs;cb.submit_chip(actor,online[sidid]);cb.submit_ledger(actor,online[sidid]);cb.finish_return(actor,online[sidid]);cb.actor_on_first_update()
+assert(s.stage=="CB_Returned" and #logs==turnInLogs)
+root=copy(root);cb=fresh();s=cb.status();cb.actor_on_first_update();assert(s.stage=="CB_Returned" and s.flags.CB_ReturnReported)
 local n=nextid;cb.actor_on_first_update();assert(nextid==n)
 -- Owned NPC disappearing must not duplicate; reused ID of another section must never be deleted.
 objects[s.ids.chup]=nil;online[s.ids.chup]=nil;cb.actor_on_first_update();assert(nextid==n)
-local replaced=s.ids.informant;objects[replaced]={id=replaced,section_name=function() return "stalker" end}
-cb.reset();assert(objects[replaced] and not released[replaced]);assert(released[bolt]);assert(objects[fake.id]);assert(cb.status()==nil)
+local replaced=s.ids.shpala;objects[replaced]={id=replaced,section_name=function() return "stalker" end}
+cb.reset();assert(objects[replaced] and not released[replaced]);assert(released[bolt]);assert(objects[fake.id]);assert(cb.status()==nil and objects[sidid] and not released[sidid])
 -- Existing vanilla bolts are preserved; a separate pouch is always granted once.
 root={};current="l01_escape";local vanillaBolt=life:create("bolt",pos(),5,7,1)
 cb=fresh();cb.start();cb.pass_correct();cb.trap_correct();cb.finish_briefing();assert(not cb.status().ids.bolts)
@@ -198,7 +240,7 @@ for _,init in ipairs({"init_contact","init_shpala","init_chup"}) do
     local graph={}
     local dialog={AddPhrase=function(self,label,id,parent,goodwill)
         assert(not graph[id]);assert(id=="0" or graph[parent])
-        local depth=id=="0" and 0 or graph[parent].depth+1
+        local depth=id=="0" and (init=="init_contact" and 1 or 0) or graph[parent].depth+1
         if not label:find("CB_S01_X_",1,true) then
             assert((CB_PLAYERS[label] or false)==(depth%2==1),"wrong speaker turn: "..label)
         end
@@ -211,4 +253,5 @@ for _,init in ipairs({"init_contact","init_shpala","init_chup"}) do
     cb[init](dialog);assert(graph["0"])
 end
 USE_MARSHAL=false;assert(not pcall(cb.start));USE_MARSHAL=true
+print("cb_s01: native Sidorovich identity/legacy migration, async handoff/late ledger/terminal reload OK")
 print("cb_s01: state isolation/reload, spawn parents, password/trap, bolts, item ownership, recovery, cleanup, dialogue graph OK ("..phraseCount.." phrases); mocked engine API")

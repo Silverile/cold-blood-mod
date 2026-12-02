@@ -242,6 +242,11 @@
       "source": "bridge #48/#49",
       "result": "Human: Работает (Cmd+Tab); reported normal CoC exit code 0",
       "scope": "CoC; CoP focus and monitor cropping not separately confirmed"
+    },
+    "use_0010": {
+      "source": "Claude bridge #75",
+      "result": "Human: boxes open with keyboard; chip and ledger acquired; Sidorovich door opens and dialogue/trade work",
+      "scope": "CoC, Agroprom and Cordon; Codex did not visually test"
     }
   },
   "fresh_tree_patch_order": [
@@ -353,7 +358,7 @@
     "ray_test": "Production Fbox::Pick2 vs independent slab, 100002 rays: original -O3 1164 mismatches; original -fno-strict-aliasing 33; fixed -O3 0. Signed zero included.",
     "regressions": "scripts/test_engine_macos.py and scripts/test_cb_s01.py passed",
     "patch": "0010 applied to e97301304 temporary files reconstructs all four changed sources byte-for-byte; no overlap with prior patches",
-    "runtime": "Not tested in game; cannot yet claim F or Sidorovich door fixed"
+    "runtime": "Human confirmed (#75, 2026-12-02): inventory boxes open with F; chip/ledger acquired; Sidorovich door opens with F and vanilla trade/dialogue available. CoP not separately tested."
   },
   "generated_build_files_updated_for_0010": [
     "tools/xray-16/bin/src/xrSound/CMakeFiles/xrSound.dir/SoundRender_Scene.cpp.o",

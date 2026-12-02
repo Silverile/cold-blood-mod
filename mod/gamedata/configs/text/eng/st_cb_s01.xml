@@ -343,13 +343,16 @@
     <text>Капитан Чупренко</text>
   </string>
   <string id="CB_S01_X_CONTACT">
-    <text>Осведомитель</text>
+    <text>Сидорович</text>
+  </string>
+  <string id="CB_S01_X_CONTACT_TOPIC">
+    <text>По делу Ведомства.</text>
   </string>
   <string id="CB_S01_X_DEV_GOD">
     <text>Тестовая сборка: бессмертие включено. Выключить: cb_tp.god(false).</text>
   </string>
   <string id="CB_S01_X_ITER_END">
-    <text>Плата у вас. Первая итерация закончена; сдача и обмен пока не реализованы.</text>
+    <text>Плата у вас. Можно вернуться к Сидоровичу и сдать её Ведомству.</text>
   </string>
   <string id="CB_S01_X_LEDGER_BOX">
     <text>Тайник Чупренко</text>
@@ -363,11 +366,14 @@
   <string id="CB_S01_X_ORDERS_NAME">
     <text>Указание Ведомства</text>
   </string>
+  <string id="CB_S01_X_RETURN_DONE">
+    <text>Плату отправил. Ждите указаний, майор.</text>
+  </string>
   <string id="CB_S01_X_SHPALA">
     <text>Шпала</text>
   </string>
   <string id="CB_S01_X_START">
-    <text>Гость от Ведомства: найти осведомителя в деревне новичков.</text>
+    <text>Гость от Ведомства: найти Сидоровича в бункере на Кордоне.</text>
   </string>
   <string id="CB_S01_X_TRAP_WAIT">
     <text>Уйдите с Кордона и вернитесь, прежде чем повторять проверку.</text>
