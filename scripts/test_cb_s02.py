@@ -23,7 +23,7 @@ def main():
     anchors=json.loads((R/'tools/engine_tests/cb_s02_sources.json').read_text())['anchors']
     by_path={a['path']:a for a in anchors}
     for role in ['korsar','mrakobes','bulba']:
-        logic=(C/f'scripts/cb_s02/{role}.ltx').read_text()
+        logic=(C/f'scripts/cb_s02/{role}.ltx').read_text().split('[walker@scene]',1)[0]
         assert 'target = actor\n' in logic and 'behavior_state = beh_move' in logic
         assert 'actor_squad' not in logic and 'commander' not in logic
         assert logic.count('combat_ignore_cond = false')==2 and logic.count('combat_ignore_keep_when_attacked = false')==2
@@ -32,8 +32,10 @@ def main():
     chars=parse(C/'gameplay/cb_s02_characters.xml')
     for ch in chars.findall('specific_character'):
         assert ch.findtext('visual').startswith('actors\\stalker_merc\\stalker_merc2') and ch.findtext('community')=='dolg'
-    player=['TOPIC_P','TOPIC_V','P_002','LEGEND','HALF','REFUSE','SNIPER','FAKE','ACCEPT','FOLLOW','WAIT','ACK']
-    code='SCRIPT=[=['+str(R/'mod/gamedata/scripts/cb_s02.script')+']=]\nSTRINGS={' + ','.join('["'+k+'"]=true' for k in strings)+'}\n'
+    player=['TOPIC_P','TOPIC_V','P_002','LEGEND','HALF','REFUSE','SNIPER','FAKE','ACCEPT','FOLLOW','WAIT','ACK','SCENE_PREPARE','SCENE_CANCEL']
+    for a in json.loads((R/'tools/engine_tests/cb_s02_stroyka_sources.json').read_text())['anchors']:
+        by_path[a['path']]={'level_vertex':a['lv'],'game_vertex':a['gv'],'path_point_count':a['count'],'raw_xyz':a['xyz']}
+    code='SCENE_SCRIPT=[=['+str(R/'mod/gamedata/scripts/cb_s02_scene.script')+']=]\nSCENE_SITES_SCRIPT=[=['+str(R/'mod/gamedata/scripts/cb_s02_scene_sites.script')+']=]\nSCRIPT=[=['+str(R/'mod/gamedata/scripts/cb_s02.script')+']=]\nSTRINGS={' + ','.join('["'+k+'"]=true' for k in strings)+'}\n'
     code+='PLAYERS={'+','.join('["CB_S02_'+k+'"]=true' for k in player)+'}\nANCHORS={\n'
     for path,a in by_path.items():code+='["'+path+'"]={lv='+str(a['level_vertex'])+',gv='+str(a['game_vertex'])+',count='+str(a['path_point_count'])+',xyz={'+','.join(str(v) for v in a['raw_xyz'])+'}},\n'
     code+='}\n'+(R/'tools/engine_tests/cb_s02_test.lua').read_text()

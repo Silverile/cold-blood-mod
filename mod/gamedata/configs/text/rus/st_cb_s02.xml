@@ -129,4 +129,31 @@
   <string id="CB_S02_OFFLINE">
     <text>Не найден штатный Петренко или Воронин. Дубликат не создаётся: проверьте состояние базы «Долга».</text>
   </string>
+  <string id="CB_S02_SCENE_PREPARE">
+    <text>Занять позиции на Стройке. Тест 2a.</text>
+  </string>
+  <string id="CB_S02_SCENE_PREPARE_ACK">
+    <text>Сначала очистим площадку от посторонних. Затем займём места.</text>
+  </string>
+  <string id="CB_S02_SCENE_CANCEL">
+    <text>Отменить расстановку. Снова за мной.</text>
+  </string>
+  <string id="CB_S02_SCENE_CANCEL_ACK">
+    <text>Снимаемся. Посторонние возвращаются к обычной жизни.</text>
+  </string>
+  <string id="CB_S02_SCENE_CLEARING">
+    <text>Тест 2a: местные отряды временно выводятся offline. Дождитесь расстановки.</text>
+  </string>
+  <string id="CB_S02_SCENE_BLOCKED">
+    <text>Площадка ещё не изолирована: есть online-отряд или защищённый NPC. Делегация не запускается. При необходимости отмените сцену.</text>
+  </string>
+  <string id="CB_S02_SCENE_READY">
+    <text>Тест 2a: позиции заняты, запрошено сохранение cb_s02_stroyka_2a. Осмотрите верхний этаж и фланг Корсара. Делегация и бой будут в 2b.</text>
+  </string>
+  <string id="CB_S02_SCENE_CANCELLED">
+    <text>Расстановка отменена. Переключатели местных отрядов и респавн восстановлены.</text>
+  </string>
+  <string id="CB_S02_SCENE_MISSING">
+    <text>Для постановки нужны живые Мракобес и Бульба. Загрузите прежнее сохранение.</text>
+  </string>
 </string_table>

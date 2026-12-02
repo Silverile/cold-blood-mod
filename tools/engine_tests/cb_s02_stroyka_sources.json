@@ -1,0 +1,56 @@
+{
+  "source": "installed CoC1.4.22 all.spawn chunk3 patrol graphs",
+  "anchors": [
+    {
+      "path": "ros_smart_stalker_killers1_guard_2_walk",
+      "index": 0,
+      "count": 1,
+      "xyz": [
+        -255.30459594726562,
+        -2.300000051036477e-05,
+        20.952495574951172
+      ],
+      "lv": 7857,
+      "gv": 1905
+    },
+    {
+      "path": "ros_smart_stalker_killers1_kamp_1",
+      "index": 0,
+      "count": 1,
+      "xyz": [
+        -234.32691955566406,
+        9.363717079162598,
+        48.9810791015625
+      ],
+      "lv": 16389,
+      "gv": 1901
+    },
+    {
+      "path": "ros_smart_stalker_killers1_sniper_1_walk",
+      "index": 0,
+      "count": 1,
+      "xyz": [
+        -225.73434448242188,
+        9.363715171813965,
+        53.2080192565918
+      ],
+      "lv": 20040,
+      "gv": 1901
+    },
+    {
+      "path": "ros_smart_stalker_killers1_sniper_2_walk",
+      "index": 0,
+      "count": 1,
+      "xyz": [
+        -242.23477172851562,
+        9.3637113571167,
+        59.787208557128906
+      ],
+      "lv": 12883,
+      "gv": 1901
+    }
+  ],
+  "interpretation": "y9.36 merc camp candidate for Stroyka upper floor; geometry identity and neighboring building require human confirmation",
+  "wiki": "https://stalker.fandom.com/ru/wiki/Дикая_территория",
+  "wiki_access": "Direct page blocked; search excerpt confirms Stroyka/construction crane and merc activity, not CoC XYZ"
+}

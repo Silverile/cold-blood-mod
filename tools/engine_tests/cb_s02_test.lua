@@ -17,7 +17,7 @@ function IsStalker(obj) return obj and obj:section()~="cb_s02_base_map" end
 function IsMonster(obj) return false end
 function actor:relation(enemy) return self.enemies[enemy:id()] and game_object.enemy or game_object.friend end
 function actor:id() return 1 end
-function actor:position() return pos() end
+function actor:position() return self.scene_pos or pos() end
 function actor:level_vertex_id() return current=="l05_bar" and 30000 or 60000 end
 function actor:game_vertex_id() return current=="l05_bar" and 1700 or 1900 end
 function actor:give_game_news(...) end
@@ -50,17 +50,19 @@ function life:object(id) assert(type(id)=="number");return objects[id] end
 function life:level_name(id) return ({[5]="l05_bar",[6]="l06_rostok",[1]="l01_escape"})[id] end
 function life:create(section,p,lv,gv,parent)
  assert(type(section)=="string" and type(lv)=="number" and type(gv)=="number" and type(parent)=="number")
- nextid=nextid+1;local se={id=nextid,position=p,m_level_vertex_id=lv,m_game_vertex_id=gv,parent_id=parent,living=true,online=true}
+ nextid=nextid+1;local se={id=nextid,position=p,m_level_vertex_id=lv,m_game_vertex_id=gv,parent_id=parent,living=true,online=true,allow_online=true,allow_offline=true,offline_move=true}
  function se:section_name() return section end
  function se:alive() return self.living end
+ function se:move_offline(v) if v==nil then return self.offline_move end;assert(type(v)=="boolean");self.offline_move=v end
  function se:brain() return {can_choose_alife_tasks=function(_,v) assert(v==false);self.no_jobs=true end} end
  objects[se.id]=se;local cl=cl_for(se);if parent==1 then actor.inventory[se.id]=cl end;return se
 end
 function life:teleport_object(id,gv,lv,p)
  assert(type(id)=="number" and type(gv)=="number" and type(lv)=="number" and p.x and p.y and p.z)
  local se=assert(objects[id]);assert(se:section_name():find('cb_s02_',1,true));assert(se.living)
- assert((gv==1700 and lv==30000) or (gv==1900 and lv==60000),'coherent actor tuple required')
- assert(db.offline_objects[id].level_vertex_id==nil and db.spawned_vertex_by_id[id]==nil,'CoC caches must be invalidated before teleport')
+ local anchored=false;for _,a in pairs(ANCHORS) do if a.gv==gv and a.lv==lv then anchored=true end end
+ assert(anchored or (gv==1700 and lv==30000) or (gv==1900 and lv==60000),'coherent actor or authored patrol tuple required')
+ assert((not db.offline_objects[id] or db.offline_objects[id].level_vertex_id==nil) and db.spawned_vertex_by_id[id]==nil,'CoC caches must be invalidated before teleport')
  teleport_count=teleport_count+1
  se.m_game_vertex_id=gv;se.m_level_vertex_id=lv;se.position=p;se.online=false
  online[id]=nil;db.storage[id]=nil
@@ -69,7 +71,16 @@ function life:release(se)
  if deferred then released[se.id]=true;return end
  objects[se.id]=nil;online[se.id]=nil;db.storage[se.id]=nil;actor.inventory[se.id]=nil
 end
+function life:set_switch_online(id,v) assert(type(v)=='boolean');objects[id].allow_online=v end
+function life:set_switch_offline(id,v) assert(type(v)=='boolean');objects[id].allow_offline=v end
+cse_alife_object={can_switch_online=function(o) return o.allow_online end,can_switch_offline=function(o) return o.allow_offline end}
 function alife() return life end
+axr_companions={companion_squads={}}
+SIMBOARD={smarts_by_names={}}
+for _,name in ipairs({'ros_smart_stalker_killers1','ros_smart_stalker_bandits1','ros_smart_poltergeist2'}) do
+ SIMBOARD.smarts_by_names[name]={respawn_params={sentinel=name},name=function() return name end}
+end
+function get_object_story_id(id) return objects[id] and objects[id].story or nil end
 function game_graph() return {valid_vertex_id=function(_,v) return type(v)=="number" and v>0 end,vertex=function(_,v) return {level_id=function() return v>=1900 and 6 or 5 end} end} end
 local backing=setmetatable({},{__mode="k"});local proxy=newproxy(true)
 getmetatable(proxy).__eq=function() error('No such operator defined',0) end
@@ -81,6 +92,9 @@ level={name=function() return current end,object_by_id=function(id) assert(type(
  map_has_object_spot=function(id,kind) return marks[id] and 1 or 0 end,
  map_add_object_spot_ser=function(id,kind,label) marks[id]=true end,
  map_remove_object_spot=function(id) marks[id]=nil end}
+function level.iterate_online_objects(f)
+ for _,obj in pairs(online) do if f(wrap(obj)) then return end end
+end
 function patrol(path)
  local a=assert(ANCHORS[path]);return {count=function() return a.count end,level_vertex_id=function() return a.lv end,game_vertex_id=function() return a.gv end,point=function() return pos(unpack(a.xyz)) end}
 end
@@ -97,17 +111,25 @@ function time_global() return now end
 function RegisterScriptCallback(name,f) callbacks[name]=f end
 function system_ini() return {section_exist=function() return true end} end
 local god=0
-function get_console() return {execute=function(_,cmd) assert(cmd=='g_god on');god=god+1 end} end
+local scene_saves=0
+function get_console() return {execute=function(_,cmd) if cmd=='g_god on' then god=god+1 else assert(cmd=='save cb_s02_stroyka_2a');scene_saves=scene_saves+1 end end} end
 local pet=life:create('bar_dolg_general_petrenko_stalker',pos(),30000,1700,65535)
 local vor=life:create('bar_dolg_leader',pos(),30000,1700,65535)
 function get_story_object_id(name) return ({bar_dolg_general_petrenko_stalker=pet.id,bar_dolg_leader=vor.id})[name] end
 local function fresh()
+ local site_env=setmetatable({},{__index=_G});local site_chunk=assert(loadfile(SCENE_SITES_SCRIPT));setfenv(site_chunk,site_env);site_chunk();cb_s02_scene_sites=site_env
+ local scene_env=setmetatable({},{__index=_G});local scene_chunk=assert(loadfile(SCENE_SCRIPT));setfenv(scene_chunk,scene_env);scene_chunk();cb_s02_scene=scene_env
  local env=setmetatable({},{__index=_G});env.this=env
  local chunk=assert(loadfile(SCRIPT));setfenv(chunk,env);chunk();cb_s02=env;env.on_game_start();return env
 end
 local function sync_clients()
  for _,se in pairs(objects) do
-  if not online[se.id] and se.m_game_vertex_id==(current=='l05_bar' and 1700 or 1900) then cl_for(se) end
+  local parent=se.group_id and objects[se.group_id] or se
+  if parent.allow_online==false and parent.allow_offline then
+   se.online=false;parent.online=false;online[se.id]=nil;db.storage[se.id]=nil
+  elseif not online[se.id] and ((se.m_game_vertex_id>=1900 and current=='l06_rostok') or (se.m_game_vertex_id<1900 and current=='l05_bar')) and not se.squad_members then
+   se.online=true;cl_for(se)
+  end
  end
 end
 local function advance(cb) now=now+1000;sync_clients();cb.actor_on_update() end
@@ -177,6 +199,60 @@ assert(not root.cb_s02 and root.cb_s01.flags.sentinel and objects[pet.id] and ob
 assert(cb.start());cb.petrenko_report(actor,online[pet.id]);cb.choose_half(actor,online[vor.id]);cb.accept_deal(actor,online[vor.id]);advance(cb)
 s=cb.status();cb.follow(actor,online[s.ids.mrakobes]);objects[s.ids.bulba]=nil;online[s.ids.bulba]=nil;advance(cb)
 assert(s.stage=='CB2_Failed' and not s.flags.CB2_Following and s.flags.CB_TrustKnown==false)
+-- Scene2a: isolate group roots, preserve/reload flags, staged points, checkpoint and cancellation.
+cb.reset();current='l05_bar';actor.scene_pos=nil;assert(cb.start())
+cb.petrenko_report(actor,online[pet.id]);cb.choose_legend(actor,online[vor.id]);cb.accept_deal(actor,online[vor.id]);advance(cb)
+s=cb.status();cb.follow(actor,online[s.ids.mrakobes]);current='l06_rostok'
+for _=1,5 do advance(cb) end
+local center=ANCHORS.ros_smart_stalker_killers1_kamp_1
+actor.scene_pos=pos(unpack(center.xyz))
+local local_group=life:create('local_merc_group',actor:position(),16389,1901,65535)
+online[local_group.id]=nil;db.storage[local_group.id]=nil
+local locals={life:create('local_merc_npc',actor:position(),16389,1901,65535),life:create('local_merc_npc2',actor:position(),16389,1901,65535)}
+for _,se in ipairs(locals) do se.group_id=local_group.id end
+function local_group:squad_members() local i=0;return function() i=i+1;if locals[i] then return {id=locals[i].id} end end end
+local_group.allow_offline=false;local_group.offline_move=true
+local respawn=SIMBOARD.smarts_by_names.ros_smart_stalker_killers1.respawn_params
+local npc_count=nextid;assert(cb.can_scene_prepare())
+assert(cb.prepare_scene(actor,online[s.ids.mrakobes]));assert(s.scene.active and not s.flags.CB2_Following)
+assert(s.scene.isolated[local_group.id] and not s.scene.isolated[locals[1].id])
+assert(not local_group.allow_online and local_group.allow_offline and not local_group.offline_move)
+assert(SIMBOARD.smarts_by_names.ros_smart_stalker_killers1.respawn_params.sentinel==nil)
+-- A protected story NPC blocks progress without being disabled or deleted.
+local vip=life:create('story_test_npc',actor:position(),16389,1901,65535);vip.story='quest_story'
+advance(cb);assert(s.scene.phase=='clearing' and vip.allow_online and not s.scene.isolated[vip.id])
+life:release(vip)
+-- Mimic world reload: original smart config is rebuilt, flags remain in server state.
+SIMBOARD.smarts_by_names.ros_smart_stalker_killers1.cb_s02_scene_respawn=nil
+SIMBOARD.smarts_by_names.ros_smart_stalker_killers1.respawn_params=respawn
+root=copy(root);cb=fresh();s=cb.status()
+for _=1,8 do advance(cb) end
+assert(s.scene.phase=='ready' and s.stage=='CB2_Ambush' and scene_saves==1)
+assert(not locals[1].online and not local_group.online)
+for _,role in ipairs({'mrakobes','bulba'}) do
+ local id=s.ids[role];assert(db.storage[id].active_section=='walker@scene' and objects[id].position.y>9)
+end
+assert(not cb.can_group_orders() and not cb.follow(actor,online[s.ids.mrakobes]))
+root=copy(root);cb=fresh();s=cb.status();for _=1,3 do advance(cb) end
+assert(scene_saves==1 and s.scene.phase=='ready')
+-- A newly spawned local intruder is isolated through the callback, not killed.
+local intruder=life:create('new_local_intruder',actor:position(),16389,1901,65535)
+callbacks.npc_on_net_spawn(online[intruder.id],intruder);assert(s.scene.isolated[intruder.id] and not intruder.allow_online)
+advance(cb);assert(not intruder.online)
+assert(cb.debug_cancel_scene());assert(not s.scene.active and s.flags.CB2_Following and s.stage=='CB2_Deal')
+assert(local_group.allow_online and not local_group.allow_offline and local_group.offline_move)
+assert(intruder.allow_online and SIMBOARD.smarts_by_names.ros_smart_stalker_killers1.respawn_params==respawn)
+assert(objects[locals[1].id] and objects[intruder.id])
+-- Snapshot identifiers must not restore permissions onto an unrelated reused server ID.
+for _=1,3 do advance(cb) end
+assert(cb.prepare_scene(actor,online[s.ids.mrakobes]));advance(cb)
+local snapshot=s.scene.isolated[intruder.id];assert(snapshot)
+local old_section=intruder.section_name;intruder.section_name=function() return 'unrelated_reused_id' end
+intruder.allow_online=false
+cb.debug_cancel_scene();assert(intruder.allow_online==false)
+intruder.section_name=old_section
+cb.reset();assert(root.cb_s01.flags.sentinel and objects[local_group.id])
+print('CB_S02 scene2a: group-root offline isolation, story blockers, respawn mask restore/reload, upper-floor placement, one checkpoint, callback intruders, cancellation/ID reuse OK (mock scheduler, not native A-Life)')
 -- Compile graph, check native/player turn parity and all handlers/labels.
 local phrases=0
 for _,init in ipairs({'petrenko','voronin','korsar','mrakobes','bulba'}) do

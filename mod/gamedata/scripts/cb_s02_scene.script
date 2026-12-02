@@ -1,0 +1,229 @@
+-- Iteration2a only: candidate site, reversible isolation, squad placement, checkpoint.
+local roles={"korsar","mrakobes","bulba"}
+local config=cb_s02_scene_sites.config
+local function logmsg(s) log1("[CB_S02_SCENE] "..tostring(s));if flush1 then flush1() end end
+local function news(key)
+    logmsg(key);db.actor:give_game_news("CB S02",game.translate_string("CB_S02_"..key),"ui_iconsTotal_grouping",0,9000,0)
+end
+local function vec(t) return vector():set(t.x,t.y,t.z) end
+local function pos_table(p) return {x=p.x,y=p.y,z=p.z} end
+local function matching(id,section)
+    local se=id and alife():object(id);return se and se:section_name()==section and se or nil
+end
+local function member(s,kind) return matching(s.ids[kind],"cb_s02_"..kind) end
+local function is_party(s,id)
+    if id==db.actor:id() then return true end
+    for _,kind in ipairs(roles) do if s.ids[kind]==id then return true end end
+    return false
+end
+local function anchor(path)
+    assert(level.name()==config.level and level.patrol_path_exists(path),"scene path missing: "..path)
+    local p=patrol(path);assert(p:count()>0,"scene path empty")
+    local lv,gv=p:level_vertex_id(0),p:game_vertex_id(0)
+    assert(level.valid_vertex(lv) and game_graph():valid_vertex_id(gv),"scene invalid navigation")
+    assert(alife():level_name(game_graph():vertex(gv):level_id())==config.level,"scene wrong game vertex")
+    local raw,nav=p:point(0),level.vertex_position(lv)
+    assert(raw:distance_to_sqr(nav)<16,"scene patrol/nav mismatch; unsafe floor")
+    -- Keep the actual upper-floor nav Y; never use a ground-level nearest vertex.
+    return vector():set(nav.x,nav.y+.15,nav.z),lv,gv
+end
+function active(s) return s and s.scene and s.scene.active or false end
+function can_prepare(s)
+    if not s or s.stage~="CB2_Deal" or active(s) or s.resetting or level.name()~=config.level then return false end
+    local p=anchor(config.center_path)
+    return db.actor:position():distance_to_sqr(p)<=config.prepare_distance^2
+end
+local function smart_list()
+    local result={}
+    for _,name in ipairs(config.respawn_smarts) do
+        local smart=SIMBOARD.smarts_by_names[name]
+        if smart then result[#result+1]=smart end
+    end
+    return result
+end
+local function respawn_mask(enable)
+    -- Parsed condlist tables remain on the smart instance, NEVER in marshal storage.
+    -- On world reload, the original smart config is rebuilt; mask it again from scene.active.
+    for _,smart in ipairs(smart_list()) do
+        if enable then
+            if not smart.cb_s02_scene_respawn then
+                smart.cb_s02_scene_respawn={original=smart.respawn_params}
+                smart.respawn_params={}
+                logmsg("respawn masked smart="..smart:name())
+            end
+        elseif smart.cb_s02_scene_respawn then
+            smart.respawn_params=smart.cb_s02_scene_respawn.original
+            smart.cb_s02_scene_respawn=nil
+            logmsg("respawn restored smart="..smart:name())
+        end
+    end
+end
+local function group_root(se)
+    local gid=se.group_id
+    local group=gid and gid~=65535 and alife():object(gid)
+    return group and group.squad_members and group or se
+end
+local function protected(s,se)
+    if is_party(s,se.id) or get_object_story_id(se.id) then return true end
+    if axr_companions.companion_squads[se.id]~=nil then return true end
+    if se.squad_members then
+        for k in se:squad_members() do if is_party(s,k.id) or get_object_story_id(k.id) then return true end end
+    end
+    return false
+end
+local function mask(s,obj)
+    if not active(s) or not obj or is_party(s,obj:id()) then return end
+    if not (IsStalker(obj) or IsMonster(obj)) or not obj:alive() then return end
+    local center=anchor(config.center_path)
+    if obj:position():distance_to_sqr(center)>config.radius^2 then return end
+    local se=alife():object(obj:id());if not se then return end
+    local target=group_root(se)
+    if protected(s,target) then
+        s.scene.blockers[target.id]=target:section_name()
+        return
+    end
+    local saved=s.scene.isolated[target.id]
+    if saved and saved.section~=target:section_name() then
+        -- Do not overwrite another lifetime's snapshot and then restore its flags onto this object.
+        s.scene.blockers[target.id]=target:section_name();return
+    end
+    if not saved then
+        saved={section=target:section_name(),online=cse_alife_object.can_switch_online(target),offline=cse_alife_object.can_switch_offline(target),move=target:move_offline()}
+        s.scene.isolated[target.id]=saved -- durable BEFORE changing native flags
+        logmsg("isolate id="..target.id.." section="..saved.section)
+    end
+    -- Group root, not its individual members: CoC se_stalker returns true for grouped members.
+    alife():set_switch_offline(target.id,true)
+    alife():set_switch_online(target.id,false)
+    target:move_offline(false)
+    -- Native scheduler performs the actual switch_offline; no release/unregister/teleport.
+end
+function observe(s,obj) if active(s) and level.name()==config.level then mask(s,obj) end end
+local function scan(s)
+    s.scene.blockers={}
+    level.iterate_online_objects(function(obj) mask(s,obj);return false end)
+    local clear=true
+    for id,saved in pairs(s.scene.isolated) do
+        local se=matching(id,saved.section)
+        if se then
+            -- Reapply persisted switches after a save/load or a world scheduler override.
+            alife():set_switch_offline(id,true);alife():set_switch_online(id,false);se:move_offline(false)
+            if se.online then clear=false end
+        end
+    end
+    for _ in pairs(s.scene.blockers) do clear=false end
+    return clear
+end
+function configure(s,kind,npc)
+    if not active(s) or s.scene.phase~="placed" and s.scene.phase~="ready" then return false end
+    local se=member(s,kind);if not se or not se:alive() then return true end
+    npc=npc or level.object_by_id(se.id);if not npc or not npc:alive() then return true end
+    local st=db.storage[se.id];if not st then return true end
+    local filename="scripts\\cb_s02\\"..kind..".ltx"
+    if st.cb_s02_scene_revision~=1 or st.active_section~="walker@scene" then
+        local ini=ini_file(filename)
+        xr_logic.configure_schemes(npc,ini,filename,modules.stype_stalker,"logic","")
+        xr_logic.activate_by_section(npc,ini,"walker@scene","",true)
+        npc:invulnerable(kind~="korsar");se:brain():can_choose_alife_tasks(false)
+        st.cb_s02_scene_revision=1;st.cb_s02_revision=nil
+        logmsg("scene bound "..kind.." id="..se.id)
+    end
+    return true
+end
+local function invalidate(id)
+    if db.offline_objects and db.offline_objects[id] then db.offline_objects[id].level_vertex_id=nil end
+    if db.spawned_vertex_by_id then db.spawned_vertex_by_id[id]=nil end
+end
+function prepare(s)
+    if not can_prepare(s) then return false end
+    for _,kind in ipairs({"mrakobes","bulba"}) do
+        local se=member(s,kind);if not se or not se:alive() then news("SCENE_MISSING");return false end
+    end
+    -- Validate every position before changing any world object.
+    for _,path in pairs(config.positions) do anchor(path) end
+    local sc={active=true,phase="clearing",isolated={},blockers={},originals={},previous_follow=s.flags.CB2_Following or false}
+    for _,kind in ipairs(roles) do
+        local se=member(s,kind)
+        if se and se:alive() then
+            sc.originals[kind]={id=se.id,section=se:section_name(),position=pos_table(se.position),lv=se.m_level_vertex_id,gv=se.m_game_vertex_id}
+        end
+    end
+    s.scene=sc;s.flags.CB2_Following=false;s.actor_attacker=nil
+    respawn_mask(true);scan(s);news("SCENE_CLEARING");return true
+end
+function cancel(s,restore_positions)
+    if not active(s) then return true end
+    local sc=s.scene
+    for id,saved in pairs(sc.isolated) do
+        local se=matching(id,saved.section)
+        if se then
+            alife():set_switch_online(id,saved.online);alife():set_switch_offline(id,saved.offline);se:move_offline(saved.move)
+            logmsg("restore isolation id="..id)
+        end
+    end
+    respawn_mask(false)
+    if restore_positions then
+        for kind,saved in pairs(sc.originals) do
+            local se=matching(saved.id,saved.section)
+            if se and se:alive() then invalidate(se.id);alife():teleport_object(se.id,saved.gv,saved.lv,vec(saved.position)) end
+        end
+    end
+    sc.active=false;sc.phase="cancelled";s.flags.CB2_Following=sc.previous_follow
+    if s.stage=="CB2_Ambush" then s.stage="CB2_Deal" end
+    news("SCENE_CANCELLED");return true
+end
+function update(s)
+    if not active(s) then return false end
+    if s.resetting or level.name()~=config.level then cancel(s,not s.resetting);return false end
+    respawn_mask(true)
+    for _,kind in ipairs({"mrakobes","bulba"}) do
+        local se=member(s,kind)
+        if not se or not se:alive() then cancel(s,false);s.stage="CB2_Failed";news("SCENE_MISSING");return true end
+    end
+    local sc=s.scene
+    local korsar=member(s,"korsar")
+    if korsar and not korsar:alive() and not s.flags.CB2_KorsarDead then s.flags.CB2_KorsarDead=true;news("K_DEAD") end
+    local clear=scan(s)
+    if not clear then
+        -- No auto-start through an unresolved protected NPC / still-online squad.
+        if not sc.warned then sc.warned=true;news("SCENE_BLOCKED") end
+        return true
+    end
+    sc.warned=nil
+    if sc.phase=="clearing" then
+        sc.phase="placing";sc.placed={}
+    end
+    if sc.phase=="placing" then
+        for _,kind in ipairs(roles) do
+            if not sc.placed[kind] then
+                local se=member(s,kind)
+                if se and se:alive() then
+                    local p,lv,gv=anchor(config.positions[kind]);invalidate(se.id)
+                    alife():teleport_object(se.id,gv,lv,p)
+                    logmsg("place "..kind.." id="..se.id.." path="..config.positions[kind])
+                end
+                sc.placed[kind]=true
+                return true -- one persistent placement per update, retries after load are bounded
+            end
+        end
+        sc.phase="placed"
+    end
+    if sc.phase=="placed" or sc.phase=="ready" then
+        local all=true
+        for _,kind in ipairs(roles) do
+            local se=member(s,kind)
+            if se and se:alive() then
+                local obj=level.object_by_id(se.id)
+                local expected=anchor(config.positions[kind])
+                if not obj or obj:position():distance_to_sqr(expected)>4 then all=false else configure(s,kind,obj) end
+            end
+        end
+        if all and sc.phase=="placed" then
+            sc.phase="ready";s.stage="CB2_Ambush";news("SCENE_READY")
+            sc.checkpoint_requested=true -- this means a request, never proof that the save exists
+            logmsg("checkpoint requested cb_s02_stroyka_2a")
+            get_console():execute("save cb_s02_stroyka_2a")
+        end
+    end
+    return true
+end

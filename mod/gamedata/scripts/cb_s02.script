@@ -1,4 +1,4 @@
--- CoC1.4.22 + OpenXRay. Iteration1; ASCII script, CP1251 string tables.
+-- CoC1.4.22 + OpenXRay. Iteration1 + scene2a; ASCII script, CP1251 string tables.
 local version=1
 local roles={"korsar","mrakobes","bulba"}
 local native={petrenko="bar_dolg_general_petrenko_stalker",voronin="bar_dolg_leader"}
@@ -87,6 +87,7 @@ end
 local function configure(s,kind,npc)
     context="configure/"..kind
     local se=owned(s,kind);if not se or not se:alive() or npc_level(se)~=level.name() then return end
+    if cb_s02_scene.configure(s,kind,npc) then return end
     npc=npc or level.object_by_id(se.id);if not npc or not npc:alive() then return end
     local st=db.storage[se.id];if not st then return end
     local filename="scripts\\cb_s02\\"..kind..".ltx"
@@ -174,6 +175,7 @@ local function transfer(s,kind,index,se)
 end
 local function cleanup(s)
     context="reset/cleanup"
+    cb_s02_scene.cancel(s,false)
     local remaining=false
     for _,kind in ipairs({"plan","korsar","mrakobes","bulba"}) do
         local se=owned(s,kind)
@@ -195,6 +197,7 @@ local function update()
     if level.name()=="l05_bar" and (not p or not v) and not s.flags.CB2_NativeMissing then s.flags.CB2_NativeMissing=true;news("OFFLINE") end
     if s.stage=="CB2_NotStarted" or s.stage=="CB2_Arsenal" then return end
     if s.stage=="CB2_Failed" then return end
+    if cb_s02_scene.update(s) then return end
     if level.name()=="l05_bar" then for _,kind in ipairs(roles) do spawn(s,kind) end end
     local all_near=true
     local transferred=false
@@ -241,12 +244,15 @@ end
 function npc_on_net_spawn(npc,se)
     local s=live();if not s or s.resetting or not npc then return end
     for _,kind in ipairs(roles) do if npc:id()==s.ids[kind] then configure(s,kind,npc);return end end
+    cb_s02_scene.observe(s,npc)
 end
+function monster_on_net_spawn(npc) local s=live();if s then cb_s02_scene.observe(s,npc) end end
 function on_game_start()
     RegisterScriptCallback("actor_on_first_update",actor_on_first_update)
     RegisterScriptCallback("actor_on_update",actor_on_update)
     RegisterScriptCallback("npc_on_net_spawn",npc_on_net_spawn)
     RegisterScriptCallback("actor_on_hit_callback",actor_on_hit_callback)
+    RegisterScriptCallback("monster_on_net_spawn",monster_on_net_spawn)
 end
 function start()
     if not ready() then logmsg("ERROR load a separate test save first");return false end
@@ -265,6 +271,7 @@ end
 function status()
     local s=state();if not s then logmsg("inactive");return nil end
     logmsg("stage="..s.stage.." version="..s.version.." level="..level.name().." resetting="..tostring(s.resetting))
+    if s.scene then logmsg("scene phase="..s.scene.phase.." active="..tostring(s.scene.active).." checkpoint_requested="..tostring(s.scene.checkpoint_requested)) end
     for k,v in pairs(s.flags) do logmsg(k.."="..tostring(v)) end
     for k,id in pairs(s.ids) do
         local se=owned(s,k)
@@ -294,13 +301,20 @@ function accept_deal(a,b)
     assert(spawn(s,"plan"),"base plan missing; no duplicate issued")
     stage(s,"CB2_Deal");news("MAP_RECEIVED");return true
 end
+function can_group_orders() local s=live();return s and s.stage=="CB2_Deal" and not cb_s02_scene.active(s) or false end
+function can_scene_prepare() return cb_s02_scene.can_prepare(live()) end
+function can_scene_cancel() return cb_s02_scene.active(live()) end
+function prepare_scene(a,b) if member_is(a,b) then return cb_s02_scene.prepare(live()) end;return false end
+function cancel_scene(a,b) if member_is(a,b) then return cb_s02_scene.cancel(live(),true) end;return false end
+-- Explicit recovery helper if the actor cannot reach a staged NPC.
+function debug_cancel_scene() local s=live();return s and cb_s02_scene.cancel(s,true) or false end
 function follow(a,b)
-    local s=live();if not member_is(a,b) or s.stage~="CB2_Deal" then return false end
+    local s=live();if not member_is(a,b) or not can_group_orders() then return false end
     if not s.flags.CB2_Following then s.flags.CB2_Following=true;news("FOLLOW_NEWS") end
     return true
 end
 function wait(a,b)
-    local s=live();if not member_is(a,b) or s.stage~="CB2_Deal" then return false end
+    local s=live();if not member_is(a,b) or not can_group_orders() then return false end
     s.flags.CB2_Following=false;s.actor_attacker=nil;return true
 end
 function petrenko_greeting() return text(need_petrenko() and "P_001" or "P_REPEAT") end
@@ -342,8 +356,10 @@ for _,role in ipairs(roles) do
     local kind=role
     this["init_"..kind]=function(dialog)
         local add=builder(dialog);local r=add(nil,({korsar="K_001",mrakobes="M_001",bulba="B_001"})[kind])
-        local go=add(r,"FOLLOW","follow");add(go,"FOLLOW_ACK")
-        local stop=add(r,"WAIT","wait");add(stop,"WAIT_ACK")
+        local prep=add(r,"SCENE_PREPARE","prepare_scene","can_scene_prepare");add(prep,"SCENE_PREPARE_ACK")
+        local cancel=add(r,"SCENE_CANCEL","cancel_scene","can_scene_cancel");add(cancel,"SCENE_CANCEL_ACK")
+        local go=add(r,"FOLLOW","follow","can_group_orders");add(go,"FOLLOW_ACK")
+        local stop=add(r,"WAIT","wait","can_group_orders");add(stop,"WAIT_ACK")
         add(r,"ACK")
     end
 end

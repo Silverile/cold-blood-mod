@@ -1,0 +1,2 @@
+-- Generated from scene_sites.json.
+config={level="l06_rostok",center_path="ros_smart_stalker_killers1_kamp_1",radius=90,prepare_distance=100,positions={korsar="ros_smart_stalker_killers1_guard_2_walk",mrakobes="ros_smart_stalker_killers1_sniper_1_walk",bulba="ros_smart_stalker_killers1_sniper_2_walk"},respawn_smarts={"ros_smart_stalker_killers1","ros_smart_stalker_bandits1","ros_smart_poltergeist2"}}

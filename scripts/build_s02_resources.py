@@ -53,6 +53,19 @@ S={
 'OUTSIDE':'Сопровождение этой итерации ограничено Баром и Дикой территорией. Отряд не переносится на другие уровни.',
 'OFFLINE':'Не найден штатный Петренко или Воронин. Дубликат не создаётся: проверьте состояние базы «Долга».',
 }
+S.update({'SCENE_PREPARE':'Занять позиции на Стройке. Тест 2a.', 'SCENE_PREPARE_ACK':'Сначала очистим площадку от посторонних. Затем займём места.', 'SCENE_CANCEL':'Отменить расстановку. Снова за мной.', 'SCENE_CANCEL_ACK':'Снимаемся. Посторонние возвращаются к обычной жизни.', 'SCENE_CLEARING':'Тест 2a: местные отряды временно выводятся offline. Дождитесь расстановки.', 'SCENE_BLOCKED':'Площадка ещё не изолирована: есть online-отряд или защищённый NPC. Делегация не запускается. При необходимости отмените сцену.', 'SCENE_READY':'Тест 2a: позиции заняты, запрошено сохранение cb_s02_stroyka_2a. Осмотрите верхний этаж и фланг Корсара. Делегация и бой будут в 2b.', 'SCENE_CANCELLED':'Расстановка отменена. Переключатели местных отрядов и респавн восстановлены.', 'SCENE_MISSING':'Для постановки нужны живые Мракобес и Бульба. Загрузите прежнее сохранение.'})
+scene=__import__('json').loads((C/'scripts/cb_s02/scene_sites.json').read_text())
+import re,json
+assert set(scene)=={'level','center_path','radius','prepare_distance','positions','respawn_smarts'}
+assert set(scene['positions'])=={'korsar','mrakobes','bulba'}
+assert 10<=scene['radius']<=150 and 10<=scene['prepare_distance']<=150
+assert all(re.fullmatch(r'[a-z0-9_]+',v) for v in [scene['level'],scene['center_path'],*scene['positions'].values(),*scene['respawn_smarts']])
+def lua(v):
+    if isinstance(v,str):return json.dumps(v)
+    if isinstance(v,dict):return '{'+','.join(k+'='+lua(x) for k,x in v.items())+'}'
+    if isinstance(v,list):return '{'+','.join(lua(x) for x in v)+'}'
+    return str(v)
+(ROOT/'mod/gamedata/scripts/cb_s02_scene_sites.script').write_text('-- Generated from scene_sites.json.\nconfig='+lua(scene)+'\n',encoding='ascii')
 for lang in ['rus','eng']:
     path=C/f'text/{lang}/st_cb_s02.xml';path.parent.mkdir(parents=True,exist_ok=True)
     t=ET.Element('string_table')
@@ -115,6 +128,7 @@ meet_dialog = cb_s02_ROLE
 close_snd_hello = nil
 close_snd_bye = nil
 '''.replace('INVI','false' if role=='korsar' else 'true').replace('DIST',str({'korsar':4,'mrakobes':6,'bulba':8}[role])).replace('ROLE',role)
+    logic += '\n[walker@scene]\npath_walk = '+scene['positions'][role]+'\ndef_state_standing = guard\ncombat_ignore_cond = true\ncombat_ignore_keep_when_attacked = true\ninvulnerable = '+('false' if role=='korsar' else 'true')+'\nmeet = meet@cb\ngather_items_enabled = false\nhelp_wounded_enabled = false\ncorpse_detection_enabled = false\nuse_camp = false\n'
     out=C/f'scripts/cb_s02/{role}.ltx';out.parent.mkdir(parents=True,exist_ok=True);out.write_text(logic,encoding='ascii')
 parts.append('[cb_s02_base_map]:device_pda\nvisual = dynamics\\equipments\\quest\\notes_writing_book_1.ogf\ninv_weight = 0.05\ninv_grid_width = 2\ninv_grid_height = 1\ninv_grid_x = 2\ninv_grid_y = 7\ncost = 0\ninv_name = CB_S02_MAP_NAME\ninv_name_short = CB_S02_MAP_NAME\ndescription = CB_S02_MAP_DESC\nquest_item = true\ncan_trade = false\ndefault_to_ruck = true\n')
 (C/'misc/items/cb_s02.ltx').write_text('\n'.join(parts),encoding='ascii')
