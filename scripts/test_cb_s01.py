@@ -72,6 +72,8 @@ def main():
     assert 'language = rus' in localization and 'font_prefix =\n' in localization
     print(f'cb_s01 resources: {len(ids)} source IDs preserved in rus/eng; CP1251 XML; registrations idempotent; no inherited quest story IDs')
     library = ROOT / 'tools/xray-16/bin/arm64/Release/xrLuaJIT.dylib'
+    if sys.platform == 'win32':
+        library = ROOT / 'tools/xray-16/bin/x64/Release/LuaJIT.dll'
     if not library.exists():
         raise SystemExit('Resources checked; Lua fixture NOT run: build local LuaJIT first')
     lib = ctypes.CDLL(str(library))

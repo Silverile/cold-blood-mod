@@ -191,11 +191,20 @@ cb.actor_on_item_take_from_box(online[s.ids.chip_box],online[s.ids.ledger]);asse
 cb.knows_patron();cb.duel();assert(s.flags.CB_KnowsPatron and s.flags.CB_Duel)
 assert(online[s.ids.chup].goodwill[1]==-5000 and not online[s.ids.chup].inv)
 local fake=life:create("cb_item_chip",pos(),5,7,1);cb.actor_on_item_take(online[fake.id]);assert(s.stage=="CB_Briefed")
-actor.inventory[s.ids.chip]=online[s.ids.chip];cb.actor_on_item_take_from_box(online[s.ids.chip_box],online[s.ids.chip]);assert(s.stage=="CB_ChipHeld")
+objects[s.ids.chip].parent_id=1;actor.inventory[s.ids.chip]=online[s.ids.chip];cb.actor_on_item_take_from_box(online[s.ids.chip_box],online[s.ids.chip]);assert(s.stage=="CB_ChipHeld")
 local before=#logs;cb.actor_on_item_take(online[s.ids.chip]);assert(#logs==before)
 actor.inventory[s.ids.ledger]=online[s.ids.ledger];cb.actor_on_item_take(online[s.ids.ledger]);assert(s.flags.CB_HasLedger)
 local chip=s.ids.chip
-actor.inventory[chip]=nil;cb.actor_on_first_update();assert(s.stage=="CB_Recovery")
+-- A level transition may have no client inventory while the server keeps ownership.
+actor.inventory[chip]=nil;current="l01_escape";cb.actor_on_first_update()
+fake_now=fake_now+5000;cb.actor_on_update()
+assert(s.stage=="CB_ChipHeld" and not s.flags.CB_LostChipReported and not marks[chip])
+actor.inventory[chip]=online[chip];cb.actor_on_first_update()
+-- A transient absence or destroyed object cannot immediately report loss.
+objects[chip].parent_id=65535;actor.inventory[chip]=nil;cb.actor_on_first_update()
+fake_now=fake_now+2999;cb.actor_on_first_update();assert(s.stage=="CB_ChipHeld")
+fake_now=fake_now+1;cb.actor_on_first_update();assert(s.stage=="CB_Recovery" and s.flags.CB_LostChipReported)
+objects[chip].parent_id=1
 actor.inventory[chip]=online[chip];cb.actor_on_first_update();assert(s.stage=="CB_ChipHeld")
 local saveEnd=copy(root);root=copy(saveEnd);cb=fresh();s=cb.status();assert(s.flags.CB_HasLedger and s.flags.CB_ChipTaken and s.stage=="CB_ChipHeld")
 -- Only the native story NPC owns the topic; migrate our legacy NPC without touching flags.
@@ -281,10 +290,10 @@ for id in pairs(pendingRelease) do if objects[id] then life:release(objects[id])
 cb.actor_on_first_update();assert(not s.flags.CB_DebugResetB and s.stage=="CB_ChipHeld")
 cb.actor_on_first_update();assert(cb.can_radio())
 -- Lost tracked chip: marker and one notice, never replacement.
-local lost=s.ids.chip;actor.inventory[lost]=nil
-cb.actor_on_first_update();assert(s.stage=="CB_Recovery" and s.flags.CB_LostChipReported and marks[lost])
+local lost=s.ids.chip;objects[lost].parent_id=65535;actor.inventory[lost]=nil
+cb.actor_on_first_update();fake_now=fake_now+3000;cb.actor_on_first_update();assert(s.stage=="CB_Recovery" and s.flags.CB_LostChipReported and marks[lost])
 local lossLogs=#logs;cb.actor_on_first_update();assert(#logs==lossLogs and s.ids.chip==lost)
-actor.inventory[lost]=online[lost];cb.actor_on_first_update();assert(s.stage=="CB_ChipHeld" and not s.flags.CB_LostChipReported)
+objects[lost].parent_id=1;actor.inventory[lost]=online[lost];cb.actor_on_first_update();assert(s.stage=="CB_ChipHeld" and not s.flags.CB_LostChipReported)
 cb.eol_direct();assert(s.flags.CB_EolTone==1 and cb.radio_photo())
 root=copy(root);cb=fresh();s=cb.status();assert(cb.radio_photo())
 cb.eol_photo();assert(s.flags.CB_PhotoSent and cb.radio_terms())
