@@ -6005,7 +6005,7 @@
     ]
   },
   "windows_0017": {
-    "deployment": "Release x64 xrScriptEngine.dll built; not installed by Codex. Replace only this DLL while game is closed. Headless LuaJIT wrapper regression passes; native console runtime pending.",
+    "deployment": "Release x64 xrScriptEngine.dll installed by Claude with matching SHA256. Headless LuaJIT wrapper regression including 4000 bytes passes. Codex CU native console 336-byte command passed after menu save load without FATAL; a 4000-byte CU input also displayed its success marker, but full argument length was not verified beyond console/log limits.",
     "binaries": [
       {
         "file": "tools/xray-16/bin/x64/Release/xrScriptEngine.dll",
