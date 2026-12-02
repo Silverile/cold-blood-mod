@@ -10,6 +10,8 @@ local teleport_count=0;local move_calls=0
 USE_MARSHAL=true
 alife_storage_manager={get_state=function() return root end}
 function vector() return {set=function(s,x,y,z) s.x=x;s.y=y;s.z=z;return s end,distance_to_sqr=function(s,p) return (s.x-p.x)^2+(s.y-p.y)^2+(s.z-p.z)^2 end} end
+local scout_cells,scout_keys={},{}
+local block_scout_nav=false
 local function pos(x,y,z) return vector():set(x or 70,y or 0,z or 140) end
 local actor={inventory={},enemies={}}
 game_object={enemy=1,friend=0}
@@ -37,6 +39,7 @@ local function cl_for(se)
  function npc:get_visual_name() return se.visual or 'actors\\stalker_neutral\\stalker_neutral_1' end
  function npc:set_visual_name(v) assert(type(v)=='string' and v:find('actors\\stalker_merc\\stalker_merc2',1,true));se.visual=v end
  function npc:best_enemy() return nil end
+ function npc:accessible(v) assert(type(v)=="number");return level.valid_vertex(v) end
  function npc:memory_visible_objects()
   local i=0
   return function() i=i+1;local id=se.visible and se.visible[i];if id and online[id] then return {object=function() return online[id] end} end end
@@ -88,10 +91,23 @@ getmetatable(proxy).__index=function(p,k) return backing[p][k] end
 local function wrap(o) if not o then return nil end;local p=newproxy(proxy);backing[p]=o;return p end
 level={name=function() return current end,object_by_id=function(id) assert(type(id)=="number");return wrap(online[id]) end,
  patrol_path_exists=function(path) return ANCHORS[path]~=nil end,valid_vertex=function(v) return type(v)=="number" and v>0 and v<1000000 end,
- vertex_position=function(v) for _,a in pairs(ANCHORS) do if a.lv==v then return pos(unpack(a.xyz)) end end;return pos() end,
+ vertex_position=function(v) if scout_cells[v] then return scout_cells[v] end;for _,a in pairs(ANCHORS) do if a.lv==v then return pos(unpack(a.xyz)) end end;return pos() end,
  map_has_object_spot=function(id,kind) return marks[id] and 1 or 0 end,
  map_add_object_spot_ser=function(id,kind,label) marks[id]=true end,
  map_remove_object_spot=function(id) marks[id]=nil end}
+function level.vertex_id(p) return actor:level_vertex_id() end
+function level.vertex_in_direction(base,direction,radius)
+ if block_scout_nav then return base end
+ local key=base..':'..string.format('%.3f %.3f %.3f',direction.x,direction.z,radius)
+ local id=scout_keys[key]
+ if not id then
+  id=800000;for _ in pairs(scout_cells) do id=id+1 end;scout_keys[key]=id
+  local p=level.vertex_position(base)
+  -- Deliberately offer a wrong-floor cell first: production must reject it.
+  scout_cells[id]=pos(p.x+direction.x*radius,p.y+((direction.x>.99 and radius==2) and 3 or 0),p.z+direction.z*radius)
+ end
+ return id
+end
 function level.iterate_online_objects(f)
  for _,obj in pairs(online) do if f(wrap(obj)) then return end end
 end
@@ -187,6 +203,37 @@ for _,id in ipairs(ids) do db.offline_objects[id]={level_vertex_id=888};db.spawn
 current='l05_bar';cb.actor_on_first_update();advance(cb);advance(cb);advance(cb);s=cb.status()
 assert(teleport_count==6 and s.flags.CB2_RoundTrip and s.stage=='CB2_Deal' and s.ids.plan==plan and nextid==count)
 local before=#logs;advance(cb);assert(#logs==before)
+-- Scouting carry: only explicit successful arrival, three separated same-floor nav cells.
+friend.position=pos(71.732,0,141) -- a live bystander occupies one otherwise-eligible cell
+local request={level='l05_bar',x=70,y=0,z=140,level_vertex=30000}
+local moved_before=move_calls
+assert(cb.scout_arrival(request));assert(move_calls==moved_before+3 and not s.scout_request)
+local used={}
+for _,id in ipairs(ids) do
+ local p=objects[id].position;assert(math.abs(p.y-.15)<.001 and p:distance_to_sqr(friend.position)>1.44)
+ for _,other in ipairs(used) do assert(p:distance_to_sqr(other)>=1.44) end
+ used[#used+1]=p
+end
+local carried=move_calls;advance(cb);advance(cb);assert(move_calls==carried)
+assert(cb.scout_carry(false));root=copy(root);cb=fresh();s=cb.status()
+assert(s.flags.CB2_ScoutCarry==false and not cb.scout_arrival(request) and move_calls==carried)
+assert(cb.scout_carry(true))
+s.scene={active=true};assert(not cb.scout_arrival(request));s.scene=nil
+assert(cb.wait(actor,online[ids[2]]));assert(not cb.scout_arrival(request));assert(cb.follow(actor,online[ids[2]]))
+-- Unsafe/no-free-cell requests expire without stacking the party on the actor.
+block_scout_nav=true;assert(cb.scout_arrival(request));assert(move_calls==carried)
+for _=1,18 do advance(cb) end
+assert(not s.scout_request and move_calls==carried);block_scout_nav=false
+-- Arrival request survives module/state reload while native cross-level transfers run as before.
+current='l06_rostok';request.level=current;request.level_vertex=60000
+assert(cb.scout_arrival(request));advance(cb)
+root=copy(root);cb=fresh();s=cb.status();for _=1,5 do advance(cb) end
+assert(not s.scout_request and nextid==count)
+for _,id in ipairs(ids) do assert(objects[id].m_game_vertex_id==1900 and math.abs(objects[id].position.y-.15)<.001) end
+current='l05_bar';request.level=current;request.level_vertex=30000
+assert(cb.scout_arrival(request));for _=1,5 do advance(cb) end
+assert(not s.scout_request and nextid==count)
+print('CB_S02 scout carry: same-level immediate cells, occupied/wrong-floor rejection, once-only movement, persisted disable, wait/scene exclusion, no-slot expiry and cross-level reload OK (mock API)')
 -- Dead Korsar is not teleported/recreated, while the two protected characters remain.
 objects[ids[1]].living=false;advance(cb);assert(s.flags.CB2_KorsarDead and nextid==count)
 -- Corrupt/reused tracked ID cannot be deleted by reset.

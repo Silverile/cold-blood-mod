@@ -173,6 +173,104 @@ local function transfer(s,kind,index,se)
     logmsg("transfer "..kind.." id="..se.id.." "..from.." -> "..level.name().." lv="..lv.." gv="..gv)
     -- Do not configure a client from the old level after native switch_offline.
 end
+-- Scouting-only carry request. No effect during ordinary walking or scene placement.
+local function scout_enabled(s)
+    return s and not s.resetting and s.stage=="CB2_Deal" and s.flags.CB2_Following and s.flags.CB2_ScoutCarry~=false and not cb_s02_scene.active(s)
+end
+local function scout_slot(npc,q,occupied)
+    local center=vector():set(q.x,q.y,q.z)
+    local base=q.level_vertex
+    local function valid_base(v)
+        if type(v)~="number" or not level.valid_vertex(v) then return false end
+        local p=level.vertex_position(v)
+        return math.abs(p.y-q.y)<1 and (p.x-q.x)^2+(p.z-q.z)^2<4
+    end
+    -- Do not call level.vertex_id on arbitrary noclip marks outside the AI graph.
+    if not valid_base(base) then base=db.actor:level_vertex_id() end
+    if not valid_base(base) then return nil end
+    local floor=level.vertex_position(base).y
+    for _,radius in ipairs({2,3,4,5}) do
+        for i=0,11 do
+            local angle=i*math.pi/6
+            local lv=level.vertex_in_direction(base,vector():set(math.cos(angle),0,math.sin(angle)),radius)
+            if level.valid_vertex(lv) and npc:accessible(lv) then
+                local p=level.vertex_position(lv)
+                local distance=(p.x-q.x)^2+(p.z-q.z)^2
+                local free=math.abs(p.y-floor)<.65 and distance>=2.25 and distance<=36
+                if free then
+                    for _,other in ipairs(occupied) do
+                        if math.abs(p.y-other.y)<1.5 and (p.x-other.x)^2+(p.z-other.z)^2<1.44 then free=false;break end
+                    end
+                end
+                if free then return vector():set(p.x,p.y+.15,p.z),lv end
+            end
+        end
+    end
+end
+local function scout_update(s)
+    local q=s.scout_request
+    if not q then return false end
+    if not scout_enabled(s) or q.level~=level.name() then s.scout_request=nil;return false end
+    q.tries=q.tries+1
+    if q.tries>16 then logmsg("scout carry expired; no free cell/client for remaining members");s.scout_request=nil;return false end
+    local occupied={{x=q.x,y=q.y,z=q.z,id=db.actor:id()}}
+    level.iterate_online_objects(function(obj)
+        if (IsStalker(obj) or IsMonster(obj)) and obj:alive() then
+            local p=obj:position()
+            if (p.x-q.x)^2+(p.z-q.z)^2<100 then occupied[#occupied+1]={x=p.x,y=p.y,z=p.z,id=obj:id()} end
+        end
+        return false
+    end)
+    local transferred=false
+    for index,kind in ipairs(roles) do
+        local id=q.pending[kind]
+        if id then
+            local se=owned(s,kind)
+            if not se or se.id~=id or not se:alive() then
+                q.pending[kind]=nil
+            elseif npc_level(se)==level.name() then
+                local npc=level.object_by_id(id)
+                if npc and npc:alive() then
+                    local others={}
+                    for _,p in ipairs(occupied) do if p.id~=id then others[#others+1]=p end end
+                    local p,lv=scout_slot(npc,q,others)
+                    if p then
+                        npc:set_npc_position(p) -- native ForceTransform; no fake game-vertex guess
+                        if db.offline_objects and db.offline_objects[id] then db.offline_objects[id].level_vertex_id=nil end
+                        if db.spawned_vertex_by_id then db.spawned_vertex_by_id[id]=nil end
+                        q.pending[kind]=nil
+                        occupied[#occupied+1]={x=p.x,y=p.y,z=p.z,id=id}
+                        logmsg("scout carry "..kind.." id="..id.." lv="..lv)
+                    end
+                elseif q.tries>1 and not q.rehomed[kind] and not transferred then
+                    -- Same-level offline NPC also needs the normal native rehome first.
+                    transfer(s,kind,index,se);q.rehomed[kind]=true;transferred=true
+                end
+            end -- wrong-level members use the normal one-per-update transfer below
+        end
+    end
+    if next(q.pending)==nil then s.scout_request=nil;logmsg("scout carry complete") end
+    return transferred
+end
+function scout_arrival(p)
+    local s=live()
+    if not scout_enabled(s) or p.level~=level.name() or not allowed() then return false end
+    local q={level=p.level,x=p.x,y=p.y,z=p.z,level_vertex=p.level_vertex,pending={},rehomed={},tries=0}
+    for _,kind in ipairs(roles) do local se=owned(s,kind);if se and se:alive() then q.pending[kind]=se.id end end
+    s.scout_request=q
+    logmsg("scout arrival "..p.level.."; collecting live followers")
+    scout_update(s) -- online same-level members arrive immediately; others persist across load
+    return true
+end
+function scout_carry(enabled)
+    assert(type(enabled)=="boolean","scout_carry expects boolean")
+    local s=live();if not s then return false end
+    s.flags.CB2_ScoutCarry=enabled
+    if not enabled then s.scout_request=nil end
+    logmsg("scout carry enabled="..tostring(enabled).." (per save)")
+    return true
+end
+
 local function cleanup(s)
     context="reset/cleanup"
     cb_s02_scene.cancel(s,false)
@@ -200,7 +298,7 @@ local function update()
     if cb_s02_scene.update(s) then return end
     if level.name()=="l05_bar" then for _,kind in ipairs(roles) do spawn(s,kind) end end
     local all_near=true
-    local transferred=false
+    local transferred=scout_update(s)
     for index,kind in ipairs(roles) do
         context="member/"..kind
         local se=owned(s,kind)
@@ -315,7 +413,7 @@ function follow(a,b)
 end
 function wait(a,b)
     local s=live();if not member_is(a,b) or not can_group_orders() then return false end
-    s.flags.CB2_Following=false;s.actor_attacker=nil;return true
+    s.flags.CB2_Following=false;s.actor_attacker=nil;s.scout_request=nil;return true
 end
 function petrenko_greeting() return text(need_petrenko() and "P_001" or "P_REPEAT") end
 function voronin_greeting()

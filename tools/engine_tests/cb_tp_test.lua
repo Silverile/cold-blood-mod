@@ -173,5 +173,18 @@ os.remove=function(path) if path:match("%.claim$") then return nil,"denied",13 e
 current_level="l05_bar";tp=fresh();update();assert(actor.moves==before)
 os.remove=real_remove;assert(not tp.go("bar"));assert(tp.cancel());update();assert(actor.moves==before)
 assert(#messages>0 and messages[1]:find("[CB_TP]",1,true));assert(#tips>0)
+-- Optional slice hook runs only after successful actor positioning; absent/failed addon is isolated.
+local calls=0
+assert(not tp.squad(false)) -- no addon namespace; standalone operation is retained
+cb_s02={scout_arrival=function(p) assert(actor.pos.x==p.x and current_level==p.level);calls=calls+1 end,
+ scout_carry=function(value) assert(type(value)=='boolean');return true end}
+assert(tp.squad(false) and tp.squad(true) and not tp.squad('on'))
+assert(tp.go('bar'));assert(calls==1)
+current_level='l01_escape';assert(tp.go('bar'));assert(calls==1)
+tp=fresh();current_level='l05_bar';update();assert(calls==2);update();assert(calls==2)
+cb_s02.scout_arrival=function() error('optional carry failure') end
+assert(tp.go('bar')) -- actor arrival still succeeds if addon hook fails
+cb_s02=nil
+print('cb_tp: optional squad hook absent/same-level/cross-level/one-shot/failure and switch OK')
 db.actor=nil;assert(not tp.go("bar"));assert(not tp.mark("x"));assert(not tp.god(true))
 print("cb_tp: LuaJIT checks passed (disk transport across namespace reload, callbacks, one-shot arrival/expiry/failure, log1/HUD, 22 verified-name anchor presets, invalid anchors, legacy migration, disk reload, CP1251/UTF-8, rollback, invalid data, god)")

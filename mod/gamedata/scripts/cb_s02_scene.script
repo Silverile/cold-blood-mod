@@ -148,6 +148,7 @@ function prepare(s)
             sc.originals[kind]={id=se.id,section=se:section_name(),position=pos_table(se.position),lv=se.m_level_vertex_id,gv=se.m_game_vertex_id}
         end
     end
+    s.scout_request=nil
     s.scene=sc;s.flags.CB2_Following=false;s.actor_attacker=nil
     respawn_mask(true);scan(s);news("SCENE_CLEARING");return true
 end

@@ -342,6 +342,12 @@ local function place(p)
     local ok,err=pcall(function() db.actor:set_actor_position(vector():set(p.x,p.y,p.z)) end)
     if not ok then return fail("actor positioning failed: "..tostring(err)) end
     say(string.format("positioned at %s (%.3f %.3f %.3f)",p.level,p.x,p.y,p.z),true)
+    -- Optional addon hook: rawget avoids auto-loading a missing cb_s02 namespace.
+    local slice=rawget(_G,"cb_s02")
+    if type(slice)=="table" and type(slice.scout_arrival)=="function" then
+        local carried,carry_err=pcall(slice.scout_arrival,p)
+        if not carried then say("actor arrived; squad carry failed: "..tostring(carry_err),true) end
+    end
     return true
 end
 
@@ -441,4 +447,14 @@ function god(enabled)
     get_console():execute(enabled and "g_god on" or "g_god off")
     say(enabled and "god mode ON" or "god mode OFF",true)
     return true
+end
+
+-- Optional per-save switch owned by slice02; standalone cb_tp has no dependency on it.
+function squad(enabled)
+    if type(enabled)~="boolean" then return fail("squad expects boolean") end
+    local slice=rawget(_G,"cb_s02")
+    if type(slice)~="table" or type(slice.scout_carry)~="function" then return fail("slice02 is not loaded; scouting still works without it") end
+    local ok,result=pcall(slice.scout_carry,enabled)
+    if not ok then return fail("cannot configure squad carry: "..tostring(result)) end
+    return result
 end

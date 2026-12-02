@@ -50,7 +50,11 @@
       "gv": 1901
     }
   ],
-  "interpretation": "y9.36 merc camp candidate for Stroyka upper floor; geometry identity and neighboring building require human confirmation",
+  "interpretation": "Bridge #96 human confirmed wild_stroyka center as upper floor of the intended Stroyka building. Individual scene positions and neighboring building/flank remain unverified.",
   "wiki": "https://stalker.fandom.com/ru/wiki/Дикая_территория",
-  "wiki_access": "Direct page blocked; search excerpt confirms Stroyka/construction crane and merc activity, not CoC XYZ"
+  "wiki_access": "Direct page blocked; search excerpt confirms Stroyka/construction crane and merc activity, not CoC XYZ",
+  "human_confirmation": {
+    "source": "bridge #96",
+    "result": "Human teleported to wild_stroyka and confirmed intended upper floor; 2 mercenaries on roof and others around; scene prepare not yet started"
+  }
 }
