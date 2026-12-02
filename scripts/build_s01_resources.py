@@ -41,7 +41,7 @@ for role in ['contact','shpala','chup']:
     ET.SubElement(d,'precondition').text='cb_s01.is_'+role
     ET.SubElement(d,'init_func').text='cb_s01.init_'+role
 ET.indent(dialogs);ET.ElementTree(dialogs).write(root/'gameplay/cb_s01_dialogs.xml',encoding='windows-1251',xml_declaration=True)
-paths={'informant':'esc_smart_terrain_2_12_patrol_4_walk','shpala':'esc_smart_terrain_2_12_walker_4_walk','chup':'agr_smart_terrain_1_6_walker_2_walk'}
+paths={'informant':'esc_smart_terrain_2_12_home_2','shpala':'esc_smart_terrain_2_12_home_1','chup':'agr_smart_terrain_1_6_walker_2_walk'}
 for role,path in paths.items():
     trade='trade = misc\\trade\\trade_sidorovich.ltx\n' if role=='informant' else ''
     text=f'[logic]\nactive = walker@idle\n{trade}\n[walker@idle]\npath_walk = {path}\ndef_state_standing = guard\ninvulnerable = {"false" if role=="chup" else "true"}\ncombat_ignore_cond = true\ncombat_ignore_keep_when_attacked = true\nmeet = meet@cb\n\n[meet@cb]\nuse = true\nuse_wpn = true\nmeet_dialog = cb_s01_{"contact" if role=="informant" else role}\nclose_snd_hello = nil\nclose_snd_bye = nil\n'
@@ -58,6 +58,7 @@ source_path=project/'tools/engine_tests/cb_s01_sources.json'
 meta=json.loads(source_path.read_text()) if source_path.exists() else {}
 if base is not None:
     meta['system_baseline_sha256']=hashlib.sha256(base).hexdigest()
-meta.update({'system_baseline':'installed CoC configs.db/configs/system.ltx','storage':'alife_storage_manager.get_state(), full-table marshal in paired .scoc','encoding':'windows-1251 XML in rus and eng; current installed language=eng','temporary_item_base':'device_pda with vanilla quest-book visual/grid; no inherited story_id','container_base':'inventory_box from misc/devices.ltx'})
+meta.update({'system_baseline':'installed CoC configs.db/configs/system.ltx','storage':'alife_storage_manager.get_state(), full-table marshal in paired .scoc','encoding':'windows-1251 XML in rus and eng; addon default rus, empty font_prefix; original installation eng','temporary_item_base':'device_pda with vanilla quest-book visual/grid; no inherited story_id','container_base':'inventory_box from misc/devices.ltx'})
 source_path.write_text(json.dumps(meta,indent=2)+'\n')
+(root/'localization.ltx').write_text('[string_table]\nfont_prefix =\nlanguage = rus\n',encoding='ascii')
 print('Built cb_s01 resources; game directories unchanged')

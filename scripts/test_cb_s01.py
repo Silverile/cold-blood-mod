@@ -2,6 +2,7 @@
 """Check generated CoC resources and run API-mocked Lua regressions with local LuaJIT."""
 import csv
 import ctypes
+import json
 from pathlib import Path
 import sys
 import xml.etree.ElementTree as ET
@@ -33,6 +34,14 @@ def main():
     assert 'story_id' not in item_text and item_text.count(':device_pda') == 3
     for role in ['informant', 'shpala', 'chup']:
         assert (CONFIG / f'scripts/cb_s01/{role}.ltx').exists()
+    anchors = json.loads((ROOT / 'tools/engine_tests/cb_s01_sources.json').read_text())['anchors']
+    counts = {a['path']: a['path_point_count'] for a in anchors}
+    for role in ['informant', 'shpala', 'chup']:
+        logic = (CONFIG / f'scripts/cb_s01/{role}.ltx').read_text()
+        path = next(line.split('=', 1)[1].strip() for line in logic.splitlines() if line.startswith('path_walk'))
+        assert counts[path] == 1, 'Story NPC must not receive a multi-point patrol'
+    localization = (CONFIG / 'localization.ltx').read_text()
+    assert 'language = rus' in localization and 'font_prefix =\n' in localization
     print(f'cb_s01 resources: {len(ids)} source IDs preserved in rus/eng; CP1251 XML; registrations idempotent; no inherited quest story IDs')
     library = ROOT / 'tools/xray-16/bin/arm64/Release/xrLuaJIT.dylib'
     if not library.exists():

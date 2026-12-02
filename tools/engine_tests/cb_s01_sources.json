@@ -2,36 +2,27 @@
   "system_baseline": "installed CoC configs.db/configs/system.ltx",
   "system_baseline_sha256": "b306ba0ad734c0e0cebd42d56570de169e81761084abdef7481d2b9d630e391c",
   "storage": "alife_storage_manager.get_state(), full-table marshal in paired .scoc",
-  "encoding": "windows-1251 XML in rus and eng; current installed language=eng",
+  "encoding": "windows-1251 XML in rus and eng; addon default rus, empty font_prefix; original installation eng",
   "temporary_item_base": "device_pda with vanilla quest-book visual/grid; no inherited story_id",
   "container_base": "inventory_box from misc/devices.ltx",
   "all_spawn_sha256": "9becab7074debb314f2d72b7fa8d24a20be314b655d9e0c0573492cc16e1e549",
   "anchors": [
     {
-      "path": "esc_smart_terrain_2_12_patrol_4_walk",
+      "path": "esc_smart_terrain_2_12_home_1",
       "point": 0,
+      "path_point_count": 1,
       "raw_xyz": [
-        -188.96359252929688,
-        -20.308395385742188,
-        -147.7762908935547
+        -203.6079864501953,
+        -20.6447811126709,
+        -145.6997528076172
       ],
-      "level_vertex": 61782,
-      "game_vertex": 378
-    },
-    {
-      "path": "esc_smart_terrain_2_12_walker_4_walk",
-      "point": 0,
-      "raw_xyz": [
-        -186.86294555664062,
-        -19.872058868408203,
-        -138.906494140625
-      ],
-      "level_vertex": 63673,
-      "game_vertex": 378
+      "level_vertex": 48884,
+      "game_vertex": 453
     },
     {
       "path": "agr_smart_terrain_1_6_guard_6_walk",
       "point": 0,
+      "path_point_count": 1,
       "raw_xyz": [
         -167.11988830566406,
         -0.20020699501037598,
@@ -43,6 +34,7 @@
     {
       "path": "agr_smart_terrain_1_6_near_2_walker_1_walk",
       "point": 0,
+      "path_point_count": 1,
       "raw_xyz": [
         -136.5788116455078,
         4.999999873689376e-06,
@@ -54,6 +46,7 @@
     {
       "path": "agr_smart_terrain_1_6_walker_2_walk",
       "point": 0,
+      "path_point_count": 1,
       "raw_xyz": [
         -181.6999969482422,
         0.0,
@@ -61,6 +54,18 @@
       ],
       "level_vertex": 41967,
       "game_vertex": 1017
+    },
+    {
+      "path": "esc_smart_terrain_2_12_home_2",
+      "point": 0,
+      "path_point_count": 1,
+      "raw_xyz": [
+        -206.93492126464844,
+        -20.556583404541016,
+        -142.88856506347656
+      ],
+      "level_vertex": 45890,
+      "game_vertex": 453
     }
   ],
   "api_sources": [
@@ -72,5 +77,23 @@
     "OpenXRay src/xrGame/PhraseDialog.cpp: init_func and AddPhrase",
     "OpenXRay src/xrServerEntities/xrServer_Objects_Abstract.cpp: custom_data"
   ],
-  "verification": "Read installed source data; native gameplay/AI/accessibility not tested"
+  "verification": "Read installed source data; native gameplay/AI/accessibility not tested",
+  "stationary_fix": {
+    "previous_informant_path": "esc_smart_terrain_2_12_patrol_4_walk",
+    "previous_informant_points": 7,
+    "previous_shpala_path": "esc_smart_terrain_2_12_walker_4_walk",
+    "previous_shpala_points": 6,
+    "logic_revision": 2,
+    "runtime": "Initial NPC presence/conversation confirmed by human #62; new stationary logic not game-tested"
+  },
+  "localization": {
+    "configs_db_rus_xml": 61,
+    "configs_db_eng_xml": 61,
+    "source_encoding": "windows-1251",
+    "addon_language": "rus",
+    "font_prefix": "",
+    "font_archive": "database/resource/textures.db2",
+    "font_evidence": "38 base font INIs; letter_18_1024 and arial_14_1024 with DDS and nonzero symbol 192 coordinates",
+    "runtime": "Not visually tested; voice language not checked"
+  }
 }

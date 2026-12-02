@@ -35,10 +35,13 @@ function life:level_name(id) return current end
 function life:create(section,p,lv,gv,parent)
     nextid=nextid+1
     local se={id=nextid,position=p,m_level_vertex_id=lv,m_game_vertex_id=gv,parent=parent,section_name=function() return section end,alive=function() return true end}
+    function se:brain() return {can_choose_alife_tasks=function(_,value) self.choose_tasks=value end} end
     objects[se.id]=se
     local cl={dead=false,goodwill={},id=function() return se.id end,section=function() return section end,alive=function(self) return not self.dead end,
-        invulnerable=function(self,v) self.inv=v end,force_set_goodwill=function(self,v,n) self.goodwill[n:id()]=v end}
+        invulnerable=function(self,v) self.inv=v end,force_set_goodwill=function(self,v,n) self.goodwill[n:id()]=v end,
+        set_npc_position=function(self,p) self.moves=(self.moves or 0)+1;se.position=p end}
     online[se.id]=cl
+    db.storage[se.id]={ini_filename="<customdata>",active_section="walker@old_patrol"}
     if parent==1 then actor.inventory[se.id]=cl end
     return se
 end
@@ -54,7 +57,14 @@ level={name=function() return current end,object_by_id=function(id) return onlin
     map_add_object_spot_ser=function(id) marks[id]=true end,map_remove_object_spot=function(id) marks[id]=nil end}
 db={actor=actor,storage={}}
 game={translate_string=function(id) return id end}
-xr_logic={switch_to_section=function(npc,ini,section) db.storage[npc:id()].active_section=section end}
+local logicBindings=0
+modules={stype_stalker=1}
+function ini_file(filename) return {filename=filename} end
+xr_logic={switch_to_section=function(npc,ini,section) db.storage[npc:id()].active_section=section end,
+    configure_schemes=function(npc,ini,filename,stype,section,gulag)
+        logicBindings=logicBindings+1;local st=db.storage[npc:id()];st.ini=ini;st.ini_filename=filename
+    end,
+    activate_by_section=function(npc,ini,section) db.storage[npc:id()].active_section=section end}
 dialogs={free_trade_with_npc=function() end}
 function log1(s) logs[#logs+1]=s end
 function flush1() end
@@ -75,6 +85,11 @@ assert(objects[s.ids.orders].parent==1)
 local informer=s.ids.informant
 assert(cb.start() and cb.status().ids.informant==informer)
 assert(online[informer].inv and online[informer].goodwill[1]==1000)
+assert(objects[informer].choose_tasks==false and online[informer].moves==1)
+assert(db.storage[informer].ini_filename=="scripts\\cb_s01\\informant.ltx")
+local bindings=logicBindings;cb.actor_on_first_update();assert(logicBindings==bindings and online[informer].moves==1)
+db.storage[informer].ini_filename="scripts\\some_smart_job.ltx";cb.actor_on_first_update()
+assert(logicBindings==bindings+1 and online[informer].moves==2)
 cb.pass_fail();assert(cb.need_password());cb.pass_correct();assert(cb.need_trap())
 cb.trap_fail();assert(cb.blocked() and not cb.need_trap())
 current="l03_agroprom";cb.actor_on_first_update();assert(not s.ids.chup)

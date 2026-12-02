@@ -2,8 +2,8 @@
 local version=1
 local tick=nil
 local defs={
-    informant={section="cb_s01_informant",level="l01_escape",path="esc_smart_terrain_2_12_patrol_4_walk",title="CB_S01_X_CONTACT"},
-    shpala={section="cb_s01_shpala",level="l01_escape",path="esc_smart_terrain_2_12_walker_4_walk",title="CB_S01_X_SHPALA"},
+    informant={section="cb_s01_informant",level="l01_escape",path="esc_smart_terrain_2_12_home_2",title="CB_S01_X_CONTACT"},
+    shpala={section="cb_s01_shpala",level="l01_escape",path="esc_smart_terrain_2_12_home_1",title="CB_S01_X_SHPALA"},
     chup={section="cb_s01_chup",level="l03_agroprom",path="agr_smart_terrain_1_6_walker_2_walk",title="CB_S01_X_CHUPRENKO"},
     chip_box={section="cb_s01_chip_box",level="l03_agroprom",path="agr_smart_terrain_1_6_guard_6_walk",title="CB_S01_X_CHIP_BOX"},
     ledger_box={section="cb_s01_ledger_box",level="l03_agroprom",path="agr_smart_terrain_1_6_near_2_walker_1_walk",title="CB_S01_X_LEDGER_BOX"},
@@ -73,14 +73,28 @@ local function create(s,kind,parent)
     return obj
 end
 local function configure(s,kind,npc)
+    local se=owned(s,kind)
+    if se then se:brain():can_choose_alife_tasks(false) end
     npc=npc or client(s,kind)
     if not npc or not npc:alive() then return end
     local hostile=kind=="chup" and s.flags.CB_Duel
+    local st=db.storage[npc:id()]
+    local filename="scripts\\cb_s01\\"..kind..".ltx"
+    if st and (st.cb_s01_logic_revision~=2 or st.ini_filename~=filename) then
+        -- spawn_ini is baked into old NPC saves: explicitly bind the current external file.
+        local ini=ini_file(filename)
+        xr_logic.configure_schemes(npc,ini,filename,modules.stype_stalker,"logic","")
+        xr_logic.activate_by_section(npc,ini,hostile and "walker@fight" or "walker@idle","",true)
+        st.cb_s01_logic_revision=2
+        if not hostile then
+            local p=point(defs[kind]);npc:set_npc_position(p)
+        end
+        logmsg("bound stationary logic "..kind.." id="..npc:id().." revision=2")
+    end
     npc:invulnerable(kind~="chup")
     npc:force_set_goodwill(hostile and -5000 or 1000,db.actor)
     db.actor:force_set_goodwill(hostile and -5000 or 1000,npc)
     if hostile then
-        local st=db.storage[npc:id()]
         if st and st.ini and st.active_section~="walker@fight" then
             xr_logic.switch_to_section(npc,st.ini,"walker@fight")
         end
