@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Validate slice02 CP1251 resources and run strict API-shaped LuaJIT regressions."""
-import ctypes,json,re
+import ctypes,json,re,sys
 from pathlib import Path
 import xml.etree.ElementTree as ET
 from merge_s02_resources import merge_bar,merge_system
@@ -39,7 +39,9 @@ def main():
     code+='PLAYERS={'+','.join('["CB_S02_'+k+'"]=true' for k in player)+'}\nANCHORS={\n'
     for path,a in by_path.items():code+='["'+path+'"]={lv='+str(a['level_vertex'])+',gv='+str(a['game_vertex'])+',count='+str(a['path_point_count'])+',xyz={'+','.join(str(v) for v in a['raw_xyz'])+'}},\n'
     code+='}\n'+(R/'tools/engine_tests/cb_s02_test.lua').read_text()
-    lib=ctypes.CDLL(str(R/'tools/xray-16/bin/arm64/Release/xrLuaJIT.dylib'))
+    lib=ctypes.CDLL(str(R/('tools/xray-16/bin/x64/Release/LuaJIT.dll' if sys.platform=='win32' else 'tools/xray-16/bin/arm64/Release/xrLuaJIT.dylib')))
+    if '--coc-escapes' in sys.argv:
+        lib.lj_allow_escape_sequences.argtypes=[ctypes.c_int];lib.lj_allow_escape_sequences(0)
     lib.luaL_newstate.restype=ctypes.c_void_p
     for name,args in {'luaL_openlibs':[ctypes.c_void_p],'luaL_loadbuffer':[ctypes.c_void_p,ctypes.c_char_p,ctypes.c_size_t,ctypes.c_char_p],'lua_pcall':[ctypes.c_void_p,ctypes.c_int,ctypes.c_int,ctypes.c_int],'lua_tolstring':[ctypes.c_void_p,ctypes.c_int,ctypes.c_void_p],'lua_close':[ctypes.c_void_p]}.items():getattr(lib,name).argtypes=args
     lib.lua_tolstring.restype=ctypes.c_char_p
@@ -47,7 +49,11 @@ def main():
     try:
         lib.luaL_openlibs(vm);data=code.encode();err=lib.luaL_loadbuffer(vm,data,len(data),b'cb_s02_test')
         if not err:err=lib.lua_pcall(vm,0,0,0)
-        if err:raise RuntimeError(lib.lua_tolstring(vm,-1,None).decode(errors='replace'))
+        if err:
+            message=lib.lua_tolstring(vm,-1,None).decode(errors='replace')
+            line=re.search(r'\]:(\d+):',message)
+            if line:message+='\n'+code.splitlines()[int(line[1])-1]
+            raise RuntimeError(message)
     finally:lib.lua_close(vm)
     print(f'CB_S02 resources: {len(strings)} localized strings, native descriptor merge idempotent, S01 registrations retained')
 if __name__=='__main__':main()

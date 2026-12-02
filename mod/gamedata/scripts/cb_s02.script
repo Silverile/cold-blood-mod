@@ -450,7 +450,11 @@ function status()
     for k,v in pairs(s.flags) do logmsg(k.."="..tostring(v)) end
     for k,id in pairs(s.ids) do
         local se=owned(s,k)
-        logmsg(k.." id="..id.." level="..tostring(se and npc_level(se)).." alive="..tostring(se and (k=="plan" or se:alive())))
+        -- Inventory children keep their creation graph vertex; their parent carries them.
+        local in_inventory=k=="plan" and db.actor:object("cb_s02_base_map")
+        local carried=in_inventory and in_inventory:id()==id
+        logmsg(k.." id="..id.." level="..tostring(carried and level.name() or se and npc_level(se)).." alive="..tostring(se and (k=="plan" or se:alive())))
+        if k=="plan" then logmsg("plan in_actor_inventory="..tostring(carried or false).." parent="..tostring(se and se.parent_id).." stored_level="..tostring(se and npc_level(se))) end
         if se and k~="plan" and npc_level(se)==level.name() then
             local obj=level.object_by_id(id);local st=db.storage[id]
             local distance=obj and math.sqrt(obj:position():distance_to_sqr(db.actor:position()))

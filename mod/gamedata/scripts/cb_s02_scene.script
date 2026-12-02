@@ -115,10 +115,26 @@ local function scan(s)
     return clear
 end
 function configure(s,kind,npc)
-    if not active(s) or s.scene.phase~="placed" and s.scene.phase~="ready" then return false end
+    if not active(s) then return false end
+    local sc=s.scene
+    -- Own ALL active-scene callbacks: ordinary wait/follow must not replace scene logic
+    -- while the remaining members are still being placed.
+    if sc.phase~="placed" and sc.phase~="ready" and not (sc.placed and sc.placed[kind]) then return true end
     local se=member(s,kind);if not se or not se:alive() then return true end
     npc=npc or level.object_by_id(se.id);if not npc or not npc:alive() then return true end
     local st=db.storage[se.id];if not st then return true end
+    sc.aligned=sc.aligned or {}
+    if not sc.aligned[kind] then
+        -- Native teleport switches offline first. xr_motivator:net_destroy writes
+        -- the old LV back AFTER our invalidation; net_spawn restores that position
+        -- BEFORE npc_on_net_spawn. Repair this client once, never on every update.
+        local p=anchor(config.positions[kind])
+        if npc:position():distance_to_sqr(p)>4 then npc:set_npc_position(p) end
+        if db.offline_objects and db.offline_objects[se.id] then db.offline_objects[se.id].level_vertex_id=nil end
+        if db.spawned_vertex_by_id then db.spawned_vertex_by_id[se.id]=nil end
+        sc.aligned[kind]=true
+        logmsg("aligned "..kind.." id="..se.id)
+    end
     local filename="scripts\\cb_s02\\"..kind..".ltx"
     if st.cb_s02_scene_revision~=1 or st.active_section~="walker@scene" then
         local ini=ini_file(filename)
@@ -141,7 +157,7 @@ function prepare(s)
     end
     -- Validate every position before changing any world object.
     for _,path in pairs(config.positions) do anchor(path) end
-    local sc={active=true,phase="clearing",isolated={},blockers={},originals={},previous_follow=s.flags.CB2_Following or false}
+    local sc={active=true,phase="clearing",isolated={},blockers={},originals={},aligned={},previous_follow=s.flags.CB2_Following or false}
     for _,kind in ipairs(roles) do
         local se=member(s,kind)
         if se and se:alive() then
@@ -166,7 +182,12 @@ function cancel(s,restore_positions)
     if restore_positions then
         for kind,saved in pairs(sc.originals) do
             local se=matching(saved.id,saved.section)
-            if se and se:alive() then invalidate(se.id);alife():teleport_object(se.id,saved.gv,saved.lv,vec(saved.position)) end
+            if se and se:alive() then
+                local npc=level.name()==config.level and level.object_by_id(se.id)
+                -- Avoid the same offline cache race when restoring a live local client.
+                if npc then npc:set_npc_position(vec(saved.position))
+                else invalidate(se.id);alife():teleport_object(se.id,saved.gv,saved.lv,vec(saved.position)) end
+            end
         end
     end
     sc.active=false;sc.phase="cancelled";s.flags.CB2_Following=sc.previous_follow
@@ -198,12 +219,12 @@ function update(s)
         for _,kind in ipairs(roles) do
             if not sc.placed[kind] then
                 local se=member(s,kind)
+                sc.placed[kind]=true -- durable before a possible net_spawn callback
                 if se and se:alive() then
                     local p,lv,gv=anchor(config.positions[kind]);invalidate(se.id)
                     alife():teleport_object(se.id,gv,lv,p)
                     logmsg("place "..kind.." id="..se.id.." path="..config.positions[kind])
                 end
-                sc.placed[kind]=true
                 return true -- one persistent placement per update, retries after load are bounded
             end
         end
@@ -216,7 +237,8 @@ function update(s)
             if se and se:alive() then
                 local obj=level.object_by_id(se.id)
                 local expected=anchor(config.positions[kind])
-                if not obj or obj:position():distance_to_sqr(expected)>4 then all=false else configure(s,kind,obj) end
+                if obj then configure(s,kind,obj) end
+                if not obj or obj:position():distance_to_sqr(expected)>4 then all=false end
             end
         end
         if all and sc.phase=="placed" then

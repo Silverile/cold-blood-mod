@@ -23,14 +23,17 @@ function actor:id() return 1 end
 function actor:position() return self.scene_pos or pos() end
 function actor:level_vertex_id() return current=="l05_bar" and 30000 or 60000 end
 function actor:game_vertex_id() return current=="l05_bar" and 1700 or 1900 end
+function actor:object(section) for _,o in pairs(self.inventory) do if o:section()==section then return o end end end
 function actor:give_game_news(...) end
 function actor:force_set_goodwill(v,npc) assert(v==1000 and type(npc:id())=="number") end
 local function cl_for(se)
- local npc={}
+ local cached=db.offline_objects[se.id]
+ local npc={client_position=copy(cached and cached.level_vertex_id and cached.fixture_position or se.position)}
+ if cached then cached.level_vertex_id=nil end -- xr_motivator restores BEFORE npc_on_net_spawn
  function npc:id() return se.id end
  function npc:section() return se:section_name() end
  function npc:alive() return se.living end
- function npc:position() return se.position end
+ function npc:position() return self.client_position end
  function npc:invulnerable(b) assert(type(b)=="boolean");se.inv=b end
  function npc:force_set_goodwill(v,n)
   assert((v==1000 and n:id()==1) or (v==-5000 and n:id()~=1))
@@ -45,7 +48,7 @@ local function cl_for(se)
   local i=0
   return function() i=i+1;local id=se.visible and se.visible[i];if id and online[id] then return {object=function() return online[id] end} end end
  end
- function npc:set_npc_position(p) move_calls=move_calls+1;se.position=p end
+ function npc:set_npc_position(p) move_calls=move_calls+1;npc.client_position=copy(p);se.position=copy(p) end
  online[se.id]=npc;db.storage[se.id]={ini_filename="spawn_ini",active_section="remark@wait"}
  return npc
 end
@@ -68,6 +71,8 @@ function life:teleport_object(id,gv,lv,p)
  assert(anchored or (gv==1700 and lv==30000) or (gv==1900 and lv==60000),'coherent actor or authored patrol tuple required')
  assert((not db.offline_objects[id] or db.offline_objects[id].level_vertex_id==nil) and db.spawned_vertex_by_id[id]==nil,'CoC caches must be invalidated before teleport')
  teleport_count=teleport_count+1
+ -- xr_motivator:net_destroy rewrites the old vertex AFTER caller invalidation.
+ if online[id] and se.m_game_vertex_id>=1900 and gv>=1900 then db.offline_objects[id]={level_vertex_id=se.m_level_vertex_id,fixture_position=copy(online[id]:position())} end
  se.m_game_vertex_id=gv;se.m_level_vertex_id=lv;se.position=p;se.online=false
  online[id]=nil;db.storage[id]=nil
 end
@@ -146,7 +151,8 @@ local function sync_clients()
   if parent.allow_online==false and parent.allow_offline then
    se.online=false;parent.online=false;online[se.id]=nil;db.storage[se.id]=nil
   elseif not online[se.id] and ((se.m_game_vertex_id>=1900 and current=='l06_rostok') or (se.m_game_vertex_id<1900 and current=='l05_bar')) and not se.squad_members then
-   se.online=true;cl_for(se)
+   se.online=true;local npc=cl_for(se)
+   if callbacks.npc_on_net_spawn then callbacks.npc_on_net_spawn(npc,se) end
   end
  end
 end
@@ -161,6 +167,7 @@ cb.choose_half(actor,online[vor.id]);assert(s.flags.CB2_Legend=='half')
 cb.choose_legend(actor,online[vor.id]);assert(s.flags.CB2_Legend=='legend')
 assert(not cb.accept_deal(actor,online[pet.id]));assert(cb.accept_deal(actor,online[vor.id]));assert(s.stage=='CB2_Deal' and actor.inventory[s.ids.plan])
 local plan=s.ids.plan;assert(not cb.accept_deal(actor,online[vor.id]))
+local function logged(fragment) for i=#logs,1,-1 do if logs[i]:find(fragment,1,true) then return true end end;return false end
 advance(cb);local ids={s.ids.korsar,s.ids.mrakobes,s.ids.bulba};assert(ids[1] and ids[2] and ids[3])
 assert(not objects[ids[1]].inv and objects[ids[2]].inv and objects[ids[3]].inv)
 for _,id in ipairs(ids) do assert(objects[id].no_jobs and db.storage[id].active_section=='remark@wait') end
@@ -202,7 +209,7 @@ for _,id in ipairs(ids) do db.offline_objects[id]={level_vertex_id=999};db.spawn
 current='l06_rostok';root=copy(root);cb=fresh();cb.actor_on_first_update();s=cb.status();assert(teleport_count==1 and nextid==count)
 -- Reload halfway through a transfer: persisted server graph IDs are the queue, not locals.
 root=copy(root);cb=fresh();advance(cb);advance(cb);advance(cb);s=cb.status()
-assert(teleport_count==3 and s.flags.CB2_VisitedWild and not s.flags.CB2_RoundTrip and nextid==count)
+assert(teleport_count==3 and s.flags.CB2_VisitedWild and not s.flags.CB2_RoundTrip and nextid==count,table.concat(logs,'\n'))
 for _,id in ipairs(ids) do assert(objects[id].m_game_vertex_id==1900 and db.storage[id].active_section=='beh@follow') end
 -- Pause is saved; an uncommanded companion must not cross a level.
 assert(cb.wait(actor,online[ids[2]]));advance(cb);assert(not s.flags.CB2_Following and not s.actor_attacker)
@@ -215,11 +222,13 @@ assert(teleport_count==6 and s.flags.CB2_RoundTrip and s.stage=='CB2_Deal' and s
 local before=#logs;advance(cb);assert(#logs==before)
 -- Scouting carry: only explicit successful arrival, three separated same-floor nav cells.
 friend.position=pos(71.732,0,141) -- a live bystander occupies one otherwise-eligible cell
+online[friend.id].client_position=copy(friend.position)
 local request={level='l05_bar',x=70,y=0,z=140,level_vertex=30000}
 local moved_before=move_calls
 -- Hostile destination and already-fighting members must not be force-transformed.
 assert(not cb.scout_arrival(request) and move_calls==moved_before and s.scout_blocked)
 merc.position=pos(2000,0,2000);attacker.position=pos(2000,0,2000)
+online[merc.id].client_position=copy(merc.position);online[attacker.id].client_position=copy(attacker.position)
 objects[ids[2]].selected_enemy=merc.id
 assert(not cb.scout_arrival(request) and move_calls==moved_before)
 objects[ids[2]].selected_enemy=nil
@@ -244,10 +253,12 @@ assert(not s.scout_request and move_calls==carried);block_scout_nav=false
 -- Arrival request survives module/state reload while native cross-level transfers run as before.
 current='l06_rostok';request.level=current;request.level_vertex=60000
 friend.position=pos(70,0,140);actor.enemies[friend.id]=true
+online[friend.id].client_position=copy(friend.position)
 local before_block=teleport_count
 assert(not cb.scout_arrival(request));advance(cb);advance(cb)
 assert(teleport_count==before_block,'normal cross-level loop must not bypass an unsafe scouting destination')
 actor.enemies[friend.id]=nil;friend.position=pos(2000,0,2000)
+online[friend.id].client_position=copy(friend.position)
 assert(cb.scout_arrival(request));advance(cb)
 root=copy(root);cb=fresh();s=cb.status();for _=1,5 do advance(cb) end
 assert(not s.scout_request and nextid==count)
@@ -275,6 +286,8 @@ cb.reset();current='l05_bar';actor.scene_pos=nil;assert(cb.start())
 cb.petrenko_report(actor,online[pet.id]);cb.choose_legend(actor,online[vor.id]);cb.accept_deal(actor,online[vor.id]);advance(cb)
 s=cb.status();cb.follow(actor,online[s.ids.mrakobes]);current='l06_rostok'
 for _=1,5 do advance(cb) end
+cb.status();assert(logged('plan in_actor_inventory=true parent=1 stored_level=l05_bar'))
+assert(logged('plan id='..s.ids.plan..' level=l06_rostok alive=true'))
 local center=ANCHORS.ros_smart_stalker_killers1_kamp_1
 actor.scene_pos=pos(unpack(center.xyz))
 local local_group=life:create('local_merc_group',actor:position(),16389,1901,65535)
@@ -297,7 +310,16 @@ life:release(vip)
 SIMBOARD.smarts_by_names.ros_smart_stalker_killers1.cb_s02_scene_respawn=nil
 SIMBOARD.smarts_by_names.ros_smart_stalker_killers1.respawn_params=respawn
 root=copy(root);cb=fresh();s=cb.status()
-for _=1,8 do advance(cb) end
+advance(cb);assert(s.scene.phase=='placing')
+local placed_first=s.ids.korsar
+-- Server has the authored destination; client is absent until the next scheduler pass.
+assert(not online[placed_first] and objects[placed_first].position.x<-200)
+advance(cb)
+assert(s.scene.phase=='placing' and db.storage[placed_first].active_section=='walker@scene')
+assert(online[placed_first]:position().x<-200 and s.scene.aligned.korsar)
+-- Callback at spawn must never fall back to remark@wait while other roles are pending.
+assert(s.scene.aligned.mrakobes==nil)
+for _=1,6 do advance(cb) end
 assert(s.scene.phase=='ready' and s.stage=='CB2_Ambush' and scene_saves==1)
 -- Scene's early return must not suppress marker repair or client visual migration.
 local scene_member=s.ids.mrakobes
@@ -306,16 +328,20 @@ advance(cb)
 assert(marks[scene_member].blue_location=='CB_S02_MRAKOBES' and objects[scene_member].visual:find('stalker_merc2b',1,true))
 assert(not locals[1].online and not local_group.online)
 for _,role in ipairs({'mrakobes','bulba'}) do
- local id=s.ids[role];assert(db.storage[id].active_section=='walker@scene' and objects[id].position.y>9)
+ local id=s.ids[role];assert(db.storage[id].active_section=='walker@scene' and objects[id].position.y>9 and online[id]:position().y>9)
 end
 assert(not cb.can_group_orders() and not cb.follow(actor,online[s.ids.mrakobes]))
 root=copy(root);cb=fresh();s=cb.status();for _=1,3 do advance(cb) end
 assert(scene_saves==1 and s.scene.phase=='ready')
+local settled_moves=move_calls
+for _=1,3 do advance(cb) end
+assert(move_calls==settled_moves,'ready updates must not keep teleporting clients')
 -- A newly spawned local intruder is isolated through the callback, not killed.
 local intruder=life:create('new_local_intruder',actor:position(),16389,1901,65535)
 callbacks.npc_on_net_spawn(online[intruder.id],intruder);assert(s.scene.isolated[intruder.id] and not intruder.allow_online)
 advance(cb);assert(not intruder.online)
 assert(cb.debug_cancel_scene());assert(not s.scene.active and s.flags.CB2_Following and s.stage=='CB2_Deal')
+for role,saved in pairs(s.scene.originals) do assert(online[s.ids[role]]:position():distance_to_sqr(saved.position)<.001,'cancel must restore live clients') end
 assert(local_group.allow_online and not local_group.allow_offline and local_group.offline_move)
 assert(intruder.allow_online and SIMBOARD.smarts_by_names.ros_smart_stalker_killers1.respawn_params==respawn)
 assert(objects[locals[1].id] and objects[intruder.id])
@@ -330,7 +356,7 @@ intruder.section_name=old_section
 cb.reset();assert(root.cb_s01.flags.sentinel and objects[local_group.id])
 for _,by_type in pairs(marks) do assert(not by_type.blue_location and not by_type.secondary_task_location) end
 print('CB_S02 identity: named blue map/minimap markers, old-save migration, death/reset removal and active-scene repair OK (mock API)')
-print('CB_S02 scene2a: group-root offline isolation, story blockers, respawn mask restore/reload, upper-floor placement, one checkpoint, callback intruders, cancellation/ID reuse OK (mock scheduler, not native A-Life)')
+print('CB_S02 scene2a: stale offline-cache client restore, place/net_spawn/configure during placing, one-shot alignment, upper-floor clients, checkpoint/reload, cancellation positions/ID reuse, isolation/respawn restore OK (mock scheduler, not native A-Life)')
 -- Compile graph, check native/player turn parity and all handlers/labels.
 local phrases=0
 for _,init in ipairs({'petrenko','voronin','korsar','mrakobes','bulba'}) do
