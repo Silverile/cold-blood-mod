@@ -1,0 +1,154 @@
+diff --git a/src/xrCore/_fbox.h b/src/xrCore/_fbox.h
+index f432a1f04..250876471 100644
+--- a/src/xrCore/_fbox.h
++++ b/src/xrCore/_fbox.h
+@@ -1,6 +1,7 @@
+ #pragma once
+ 
+ #include "_vector3d.h"
++#include <cstring>
+ 
+ struct Fbox3
+ {
+@@ -381,7 +382,12 @@ public:
+         return false;
+     };
+ 
+-    u32& IntRref(float& x) { return (u32&)x; }
++    u32 IntRref(const float& x)
++    {
++        u32 bits;
++        std::memcpy(&bits, &x, sizeof(bits));
++        return bits;
++    }
+ 
+     enum ERP_Result : u32
+     {
+@@ -402,14 +408,14 @@ public:
+             {
+                 coord[0] = vMin[0];
+                 Inside = false;
+-                if (IntRref(dir[0]))
++                if (dir[0] != 0.0f)
+                     MaxT[0] = (vMin[0] - origin[0]) / dir[0]; // Calculate T distances to candidate planes
+             }
+             else if (origin[0] > vMax[0])
+             {
+                 coord[0] = vMax[0];
+                 Inside = false;
+-                if (IntRref(dir[0]))
++                if (dir[0] != 0.0f)
+                     MaxT[0] = (vMax[0] - origin[0]) / dir[0]; // Calculate T distances to candidate planes
+             }
+         }
+@@ -418,14 +424,14 @@ public:
+             {
+                 coord[1] = vMin[1];
+                 Inside = false;
+-                if (IntRref(dir[1]))
++                if (dir[1] != 0.0f)
+                     MaxT[1] = (vMin[1] - origin[1]) / dir[1]; // Calculate T distances to candidate planes
+             }
+             else if (origin[1] > vMax[1])
+             {
+                 coord[1] = vMax[1];
+                 Inside = false;
+-                if (IntRref(dir[1]))
++                if (dir[1] != 0.0f)
+                     MaxT[1] = (vMax[1] - origin[1]) / dir[1]; // Calculate T distances to candidate planes
+             }
+         }
+@@ -434,14 +440,14 @@ public:
+             {
+                 coord[2] = vMin[2];
+                 Inside = false;
+-                if (IntRref(dir[2]))
++                if (dir[2] != 0.0f)
+                     MaxT[2] = (vMin[2] - origin[2]) / dir[2]; // Calculate T distances to candidate planes
+             }
+             else if (origin[2] > vMax[2])
+             {
+                 coord[2] = vMax[2];
+                 Inside = false;
+-                if (IntRref(dir[2]))
++                if (dir[2] != 0.0f)
+                     MaxT[2] = (vMax[2] - origin[2]) / dir[2]; // Calculate T distances to candidate planes
+             }
+         }
+diff --git a/src/xrEngine/xr_collide_form.cpp b/src/xrEngine/xr_collide_form.cpp
+index 49a0c4f81..d4feb31e6 100644
+--- a/src/xrEngine/xr_collide_form.cpp
++++ b/src/xrEngine/xr_collide_form.cpp
+@@ -204,6 +204,8 @@ void CCF_Skeleton::BuildTopLevel()
+ bool CCF_Skeleton::_RayQuery(const collide::ray_defs& Q, collide::rq_results& R)
+ {
+     ZoneScoped;
++    const bool useDiag = strstr(Core.Params, "-use_diag") && Device.dwFrame % 120 == 0 &&
++        (strstr(owner->cName().c_str(), "cb_s01_") || strstr(owner->cName().c_str(), "esc_trader_door"));
+ 
+     if (dwFrameTL != Device.dwFrame)
+         BuildTopLevel();
+@@ -218,7 +220,10 @@ bool CCF_Skeleton::_RayQuery(const collide::ray_defs& Q, collide::rq_results& R)
+     int quant;
+     Fsphere::ERP_Result res1 = w_bv_sphere.intersect(Q.start, Q.dir, tgt_dist, quant, aft);
+     if ((Fsphere::rpNone == res1) || ((Fsphere::rpOriginOutside == res1) && (aft[0] > tgt_dist)))
++    {
++        if (useDiag) Msg("[CB_USE] skeleton %s sphere reject", owner->cName().c_str());
+         return false;
++    }
+ 
+     if (dwFrame != Device.dwFrame)
+         BuildState();
+@@ -261,6 +266,7 @@ bool CCF_Skeleton::_RayQuery(const collide::ray_defs& Q, collide::rq_results& R)
+                 break;
+         }
+     }
++    if (useDiag) Msg("[CB_USE] skeleton %s elements=%u hit=%d", owner->cName().c_str(), u32(elements.size()), int(bHIT));
+     return bHIT;
+ }
+ 
+diff --git a/src/xrGame/Actor.cpp b/src/xrGame/Actor.cpp
+index b45647495..2ab3e7702 100644
+--- a/src/xrGame/Actor.cpp
++++ b/src/xrGame/Actor.cpp
+@@ -1456,6 +1456,22 @@ void CActor::shedule_Update(u32 DT)
+     //что актер видит перед собой
+     collide::rq_result& RQ = HUD().GetCurrentRayQuery();
+ 
++    if (strstr(Core.Params, "-use_diag"))
++    {
++        static u32 lastUseDiag = 0;
++        if (Device.dwTimeGlobal - lastUseDiag >= 1000)
++        {
++            lastUseDiag = Device.dwTimeGlobal;
++            auto* target = smart_cast<CGameObject*>(RQ.O);
++            auto* box = smart_cast<CInventoryBox*>(target);
++            Msg("[CB_USE] ray target=%s section=%s range=%.3f element=%d visible=%d external=%d invbox=%d usable=%d closed=%d",
++                target ? target->cName().c_str() : "<static/none>",
++                target ? target->cNameSect().c_str() : "-", RQ.range, RQ.element,
++                target ? int(target->getVisible()) : 0, int(input_external_handler_installed()),
++                box ? 1 : 0, target ? int(target->nonscript_usable()) : 0, box ? int(box->closed()) : -1);
++        }
++    }
++
+     if (!input_external_handler_installed() && RQ.O && RQ.O->getVisible() && RQ.range < 2.0f)
+     {
+         m_pObjectWeLookingAt = smart_cast<CGameObject*>(RQ.O);
+diff --git a/src/xrGame/ActorInput.cpp b/src/xrGame/ActorInput.cpp
+index 47d79d2b7..cdbf31c25 100644
+--- a/src/xrGame/ActorInput.cpp
++++ b/src/xrGame/ActorInput.cpp
+@@ -644,6 +644,13 @@ bool CActor::use_Holder(CHolderCustom* holder)
+ 
+ void CActor::ActorUse()
+ {
++    if (strstr(Core.Params, "-use_diag"))
++    {
++        Msg("[CB_USE] key Use target=%s invbox=%d usable=%d closed=%d holder=%d",
++            m_pObjectWeLookingAt ? m_pObjectWeLookingAt->cName().c_str() : "<none>",
++            m_pInvBoxWeLookingAt ? 1 : 0, m_pUsableObject ? int(m_pUsableObject->nonscript_usable()) : 0,
++            m_pInvBoxWeLookingAt ? int(m_pInvBoxWeLookingAt->closed()) : -1, m_holder ? 1 : 0);
++    }
+     if (m_holder)
+     {
+         CGameObject* GO = smart_cast<CGameObject*>(m_holder);
