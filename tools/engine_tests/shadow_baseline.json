@@ -1,0 +1,46 @@
+{
+  "source": "openxray_alexander morozov.log",
+  "sid_view": {
+    "ranges": [
+      [
+        923,
+        1274
+      ],
+      [
+        2514,
+        3144
+      ]
+    ],
+    "samples": 72,
+    "median": {
+      "interval_ms": 74.0415,
+      "cpu_render_ms": 67.939,
+      "gpu_ms": 70.6155,
+      "draws": 296.0,
+      "tris": 138126.0,
+      "shadow_lights": 39.0,
+      "compiles": 0.0,
+      "links": 0.0
+    }
+  },
+  "wall_view": {
+    "ranges": [
+      [
+        1291,
+        2495
+      ]
+    ],
+    "samples": 39,
+    "median": {
+      "interval_ms": 31.797,
+      "cpu_render_ms": 28.746,
+      "gpu_ms": 29.452,
+      "draws": 208.0,
+      "tris": 91967.0,
+      "shadow_lights": 26.0,
+      "compiles": 0.0,
+      "links": 0.0
+    }
+  },
+  "warning": "shadow_lights counts shadow package entries/omni faces, not distinct lamps; CPU may include driver wait; correlations are not isolated causal tests"
+}

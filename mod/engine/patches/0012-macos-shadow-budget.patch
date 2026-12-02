@@ -1,0 +1,523 @@
+diff --git a/src/Layers/xrRender/Light_Render_Direct_ComputeXFS.cpp b/src/Layers/xrRender/Light_Render_Direct_ComputeXFS.cpp
+index 27246e130..d093b1e9e 100644
+--- a/src/Layers/xrRender/Light_Render_Direct_ComputeXFS.cpp
++++ b/src/Layers/xrRender/Light_Render_Direct_ComputeXFS.cpp
+@@ -1,5 +1,6 @@
+ #include "stdafx.h"
+ #include "Light_Render_Direct.h"
++#include "ShadowBudgetPolicy.h"
+ 
+ namespace xray::render::RENDER_NAMESPACE
+ {
+@@ -74,11 +75,12 @@ void CLight_Compute_XFORM_and_VIS::compute_xf_spot(light* L)
+     u32 _size = iFloor(factor * SMAP_adapt_optimal);
+     if (_size < SMAP_adapt_min)
+         _size = SMAP_adapt_min;
+-    if (_size > SMAP_adapt_max)
+-        _size = SMAP_adapt_max;
++    const u32 maximum=cb_shadow_policy::map_limit(SMAP_adapt_max,RImplementation.o.smapsize);
++    if (_size > maximum) _size=maximum;
+     int _epsilon = iCeil(float(_size) * 0.01f);
+-    int _diff = _abs(int(_size) - int(_cached_size));
+-    L->X.S.size = (_diff >= _epsilon) ? _size : _cached_size;
++    const bool valid_cache=_cached_size>=int(SMAP_adapt_min) && _cached_size<=int(maximum);
++    const int _diff=valid_cache?_abs(int(_size)-_cached_size):_epsilon;
++    L->X.S.size = (!valid_cache || _diff >= _epsilon) ? _size : _cached_size;
+ 
+     // make N pixel border
+     L->X.S.view.build_camera_dir(L_pos, L_dir, L_up);
+diff --git a/src/Layers/xrRender/ShaderResourceTraits.h b/src/Layers/xrRender/ShaderResourceTraits.h
+index 6f426275f..346a5efb4 100644
+--- a/src/Layers/xrRender/ShaderResourceTraits.h
++++ b/src/Layers/xrRender/ShaderResourceTraits.h
+@@ -1,6 +1,7 @@
+ #pragma once
+ 
+ #include "ResourceManager.h"
++#include "RenderDiagCounters.h"
+ 
+ namespace xray::render::RENDER_NAMESPACE
+ {
+@@ -47,7 +48,7 @@ inline std::pair<char, GLuint> GLCompileShader(pcstr* buffer, size_t size, pcstr
+     const GLuint shader = glCreateShader(type);
+     R_ASSERT(shader);
+     CHK_GL(glShaderSource(shader, size, buffer, nullptr));
+-    CHK_GL(glCompileShader(shader));
++    { CBShaderDiagScope diag("compile",name); CHK_GL(glCompileShader(shader)); }
+ 
+     GLint status{};
+     CHK_GL(glGetShaderiv(shader, GL_COMPILE_STATUS, &status));
+@@ -76,7 +77,7 @@ inline std::pair<char, GLuint> GLCompileShader(pcstr* buffer, size_t size, pcstr
+     CHK_GL(glBindFragDataLocation(program, 1, "SV_Target1"));
+     CHK_GL(glBindFragDataLocation(program, 2, "SV_Target2"));
+ #endif
+-    CHK_GL(glLinkProgram(program));
++    { CBShaderDiagScope diag("link",name); CHK_GL(glLinkProgram(program)); }
+     CHK_GL(glDetachShader(program, shader));
+     CHK_GL(glDeleteShader(shader));
+ 
+@@ -130,7 +131,7 @@ static GLuint GLDepthOnlyFragmentShader()
+     constexpr pcstr source = "#version 300 es\nvoid main() {}\n";
+     shader = glCreateShader(GL_FRAGMENT_SHADER);
+     CHK_GL(glShaderSource(shader, 1, &source, nullptr));
+-    CHK_GL(glCompileShader(shader));
++    { CBShaderDiagScope diag("compile","<depth-only>"); CHK_GL(glCompileShader(shader)); }
+     return shader;
+ }
+ #endif
+@@ -165,7 +166,7 @@ static GLuint GLLinkMonolithicProgram(pcstr name, GLuint ps, GLuint vs, GLuint g
+     CHK_GL(glBindFragDataLocation(program, 1, "SV_Target1"));
+     CHK_GL(glBindFragDataLocation(program, 2, "SV_Target2"));
+ #endif
+-    CHK_GL(glLinkProgram(program));
++    { CBShaderDiagScope diag("link",name); CHK_GL(glLinkProgram(program)); }
+     CHK_GL(glDetachShader(program, ps));
+     CHK_GL(glDetachShader(program, vs));
+     if (gs)
+diff --git a/src/Layers/xrRender/SkeletonX.cpp b/src/Layers/xrRender/SkeletonX.cpp
+index 0f6315b66..f509afd20 100644
+--- a/src/Layers/xrRender/SkeletonX.cpp
++++ b/src/Layers/xrRender/SkeletonX.cpp
+@@ -342,6 +342,10 @@ void CSkeletonX::_Load(const char* N, IReader* data, u32& dwVertCount)
+     default: xrDebug::Fatal(DEBUG_INFO, "Invalid vertex type in skinned model '%s'", N); break;
+     }
+ 
++    if (Core.Params && strstr(Core.Params,"-render_diag"))
++        Msg("[CB_RENDER] skin visual=%s vertex_type=%u vertices=%u mode=%u max_bone=%u hw_limit=%u",
++            N,dwVertType,dwVertCount,u32(RenderMode),u32(sw_bones_cnt),u32(hw_bones_cnt));
++
+     // Look at single bone case in the switch above
+     const size_t count = RImplementation.o.ffp ? 0 : 1;
+ 
+diff --git a/src/Layers/xrRender/light.cpp b/src/Layers/xrRender/light.cpp
+index 03ba99f39..25d0d6d52 100644
+--- a/src/Layers/xrRender/light.cpp
++++ b/src/Layers/xrRender/light.cpp
+@@ -339,6 +339,7 @@ void light::Export(light_Package& package)
+                 light* L = omnipart[f];
+                 Fvector R;
+                 R.crossproduct(cmNorm[f], cmDir[f]);
++                L->shadow_owner=this;
+                 L->set_type(IRender_Light::OMNIPART);
+                 L->set_shadow(true);
+                 L->set_position(position);
+diff --git a/src/Layers/xrRender/light.h b/src/Layers/xrRender/light.h
+index e0cc196b1..6d63bf034 100644
+--- a/src/Layers/xrRender/light.h
++++ b/src/Layers/xrRender/light.h
+@@ -23,6 +23,7 @@ public:
+         u32 bHudMode : 1;
+ 
+     } flags;
++    light* shadow_owner{}; // parent of an exported omni face; not serialized
+     Fvector position;
+     Fvector direction;
+     Fvector right;
+diff --git a/src/Layers/xrRender/xrRender_console.cpp b/src/Layers/xrRender/xrRender_console.cpp
+index 500f28d8b..c68eefb81 100644
+--- a/src/Layers/xrRender/xrRender_console.cpp
++++ b/src/Layers/xrRender/xrRender_console.cpp
+@@ -211,6 +211,7 @@ float ps_r2_GI_clip = EPS_L; // EPS
+ float ps_r2_GI_refl = .9f; // .9f
+ float ps_r2_ls_depth_scale = 1.00001f; // 1.00001f
+ float ps_r2_ls_depth_bias = -0.0003f; // -0.0001f
++int ps_gl_shadow_point_limit = -1; // macOS GL opt-in; -1 unlimited, 0 unshadowed points
+ float ps_r2_ls_squality = 1.0f; // 1.00f
+ float ps_r2_sun_tsm_projection = 0.3f; // 0.18f
+ float ps_r2_sun_tsm_bias = -0.2f;
+@@ -765,6 +766,9 @@ void xrRender_initconsole()
+ #endif // DEBUG
+ 
+     CMD3(CCC_Mask, "r__actor_shadow", &ps_r__common_flags, RFLAG_ACTOR_SHADOW);
++#if defined(__APPLE__) && defined(USE_OGL)
++    CMD4(CCC_Integer, "r_gl_shadow_point_limit", &ps_gl_shadow_point_limit, -1, 32);
++#endif
+ 
+     CMD2(CCC_tf_Aniso, "r__tf_aniso", &ps_r__tf_Anisotropic); // {1..16}
+     CMD2(CCC_tf_MipBias, "r1_tf_mipbias", &ps_r__tf_Mipbias); // {-3 +3}
+diff --git a/src/Layers/xrRender_R2/r2_R_render.cpp b/src/Layers/xrRender_R2/r2_R_render.cpp
+index 50c56c8cd..aa2b81ea8 100644
+--- a/src/Layers/xrRender_R2/r2_R_render.cpp
++++ b/src/Layers/xrRender_R2/r2_R_render.cpp
+@@ -1,4 +1,6 @@
+ #include "stdafx.h"
++#include "Layers/xrRender/RenderDiagnostics.h"
++#include "Layers/xrRender/MacShadowBudget.h"
+ 
+ #include "xrCore/Threading/TaskManager.hpp"
+ 
+@@ -103,6 +105,12 @@ void CRender::Render()
+         m_bFirstFrameAfterReset = false;
+         return;
+     }
++#ifdef USE_OGL
++    CBRenderDiagScope renderDiag;
++#if defined(__APPLE__)
++    CBMacShadowBudget shadowBudget;
++#endif
++#endif
+ 
+     //.	VERIFY					(g_pGameLevel && g_pGameLevel->pHUD);
+     auto& dsgraph = get_imm_context();
+@@ -213,6 +221,9 @@ void CRender::Render()
+     {
+         PIX_EVENT(DEFER_TEST_LIGHT_VIS);
+         light_Package& LP = Lights.package;
++#if defined(__APPLE__) && defined(USE_OGL)
++        shadowBudget.apply(LP);
++#endif
+ 
+         // stats
+         Stats.l_shadowed = LP.v_shadowed.size();
+diff --git a/src/xrCore/_fbox.h b/src/xrCore/_fbox.h
+index f432a1f04..250876471 100644
+--- a/src/xrCore/_fbox.h
++++ b/src/xrCore/_fbox.h
+@@ -1,6 +1,7 @@
+ #pragma once
+ 
+ #include "_vector3d.h"
++#include <cstring>
+ 
+ struct Fbox3
+ {
+@@ -381,7 +382,12 @@ public:
+         return false;
+     };
+ 
+-    u32& IntRref(float& x) { return (u32&)x; }
++    u32 IntRref(const float& x)
++    {
++        u32 bits;
++        std::memcpy(&bits, &x, sizeof(bits));
++        return bits;
++    }
+ 
+     enum ERP_Result : u32
+     {
+@@ -402,14 +408,14 @@ public:
+             {
+                 coord[0] = vMin[0];
+                 Inside = false;
+-                if (IntRref(dir[0]))
++                if (dir[0] != 0.0f)
+                     MaxT[0] = (vMin[0] - origin[0]) / dir[0]; // Calculate T distances to candidate planes
+             }
+             else if (origin[0] > vMax[0])
+             {
+                 coord[0] = vMax[0];
+                 Inside = false;
+-                if (IntRref(dir[0]))
++                if (dir[0] != 0.0f)
+                     MaxT[0] = (vMax[0] - origin[0]) / dir[0]; // Calculate T distances to candidate planes
+             }
+         }
+@@ -418,14 +424,14 @@ public:
+             {
+                 coord[1] = vMin[1];
+                 Inside = false;
+-                if (IntRref(dir[1]))
++                if (dir[1] != 0.0f)
+                     MaxT[1] = (vMin[1] - origin[1]) / dir[1]; // Calculate T distances to candidate planes
+             }
+             else if (origin[1] > vMax[1])
+             {
+                 coord[1] = vMax[1];
+                 Inside = false;
+-                if (IntRref(dir[1]))
++                if (dir[1] != 0.0f)
+                     MaxT[1] = (vMax[1] - origin[1]) / dir[1]; // Calculate T distances to candidate planes
+             }
+         }
+@@ -434,14 +440,14 @@ public:
+             {
+                 coord[2] = vMin[2];
+                 Inside = false;
+-                if (IntRref(dir[2]))
++                if (dir[2] != 0.0f)
+                     MaxT[2] = (vMin[2] - origin[2]) / dir[2]; // Calculate T distances to candidate planes
+             }
+             else if (origin[2] > vMax[2])
+             {
+                 coord[2] = vMax[2];
+                 Inside = false;
+-                if (IntRref(dir[2]))
++                if (dir[2] != 0.0f)
+                     MaxT[2] = (vMax[2] - origin[2]) / dir[2]; // Calculate T distances to candidate planes
+             }
+         }
+diff --git a/src/xrEngine/xr_collide_form.cpp b/src/xrEngine/xr_collide_form.cpp
+index 49a0c4f81..d4feb31e6 100644
+--- a/src/xrEngine/xr_collide_form.cpp
++++ b/src/xrEngine/xr_collide_form.cpp
+@@ -204,6 +204,8 @@ void CCF_Skeleton::BuildTopLevel()
+ bool CCF_Skeleton::_RayQuery(const collide::ray_defs& Q, collide::rq_results& R)
+ {
+     ZoneScoped;
++    const bool useDiag = strstr(Core.Params, "-use_diag") && Device.dwFrame % 120 == 0 &&
++        (strstr(owner->cName().c_str(), "cb_s01_") || strstr(owner->cName().c_str(), "esc_trader_door"));
+ 
+     if (dwFrameTL != Device.dwFrame)
+         BuildTopLevel();
+@@ -218,7 +220,10 @@ bool CCF_Skeleton::_RayQuery(const collide::ray_defs& Q, collide::rq_results& R)
+     int quant;
+     Fsphere::ERP_Result res1 = w_bv_sphere.intersect(Q.start, Q.dir, tgt_dist, quant, aft);
+     if ((Fsphere::rpNone == res1) || ((Fsphere::rpOriginOutside == res1) && (aft[0] > tgt_dist)))
++    {
++        if (useDiag) Msg("[CB_USE] skeleton %s sphere reject", owner->cName().c_str());
+         return false;
++    }
+ 
+     if (dwFrame != Device.dwFrame)
+         BuildState();
+@@ -261,6 +266,7 @@ bool CCF_Skeleton::_RayQuery(const collide::ray_defs& Q, collide::rq_results& R)
+                 break;
+         }
+     }
++    if (useDiag) Msg("[CB_USE] skeleton %s elements=%u hit=%d", owner->cName().c_str(), u32(elements.size()), int(bHIT));
+     return bHIT;
+ }
+ 
+diff --git a/src/xrGame/Actor.cpp b/src/xrGame/Actor.cpp
+index b45647495..77047eade 100644
+--- a/src/xrGame/Actor.cpp
++++ b/src/xrGame/Actor.cpp
+@@ -1456,6 +1456,25 @@ void CActor::shedule_Update(u32 DT)
+     //что актер видит перед собой
+     collide::rq_result& RQ = HUD().GetCurrentRayQuery();
+ 
++    if (strstr(Core.Params, "-use_diag") || strstr(Core.Params, "-render_diag"))
++    {
++        static u32 lastUseDiag = 0;
++        if (Device.dwTimeGlobal - lastUseDiag >= 1000)
++        {
++            lastUseDiag = Device.dwTimeGlobal;
++            auto* target = smart_cast<CGameObject*>(RQ.O);
++            auto* box = smart_cast<CInventoryBox*>(target);
++            if (strstr(Core.Params,"-render_diag"))
++                Msg("[CB_RENDER] aim frame=%u target=%s visual=%s range=%.3f",Device.dwFrame,
++                    target?target->cName().c_str():"<static/none>",target?target->cNameVisual().c_str():"-",RQ.range);
++            if (strstr(Core.Params,"-use_diag")) Msg("[CB_USE] ray target=%s section=%s range=%.3f element=%d visible=%d external=%d invbox=%d usable=%d closed=%d",
++                target ? target->cName().c_str() : "<static/none>",
++                target ? target->cNameSect().c_str() : "-", RQ.range, RQ.element,
++                target ? int(target->getVisible()) : 0, int(input_external_handler_installed()),
++                box ? 1 : 0, target ? int(target->nonscript_usable()) : 0, box ? int(box->closed()) : -1);
++        }
++    }
++
+     if (!input_external_handler_installed() && RQ.O && RQ.O->getVisible() && RQ.range < 2.0f)
+     {
+         m_pObjectWeLookingAt = smart_cast<CGameObject*>(RQ.O);
+diff --git a/src/xrGame/ActorInput.cpp b/src/xrGame/ActorInput.cpp
+index 47d79d2b7..cdbf31c25 100644
+--- a/src/xrGame/ActorInput.cpp
++++ b/src/xrGame/ActorInput.cpp
+@@ -644,6 +644,13 @@ bool CActor::use_Holder(CHolderCustom* holder)
+ 
+ void CActor::ActorUse()
+ {
++    if (strstr(Core.Params, "-use_diag"))
++    {
++        Msg("[CB_USE] key Use target=%s invbox=%d usable=%d closed=%d holder=%d",
++            m_pObjectWeLookingAt ? m_pObjectWeLookingAt->cName().c_str() : "<none>",
++            m_pInvBoxWeLookingAt ? 1 : 0, m_pUsableObject ? int(m_pUsableObject->nonscript_usable()) : 0,
++            m_pInvBoxWeLookingAt ? int(m_pInvBoxWeLookingAt->closed()) : -1, m_holder ? 1 : 0);
++    }
+     if (m_holder)
+     {
+         CGameObject* GO = smart_cast<CGameObject*>(m_holder);
+--- /dev/null
++++ b/src/Layers/xrRender/RenderDiagCounters.h
+@@ -0,0 +1,25 @@
++#pragma once
++#include <atomic>
++#include <chrono>
++namespace xray::render::RENDER_NAMESPACE
++{
++inline bool cb_render_diag_enabled() { return Core.Params && strstr(Core.Params, "-render_diag"); }
++inline std::atomic<u32> cb_render_compiles{0}, cb_render_links{0};
++struct CBShaderDiagScope
++{
++    bool active;
++    pcstr kind, name;
++    std::chrono::steady_clock::time_point start;
++    CBShaderDiagScope(pcstr k, pcstr n) : active(cb_render_diag_enabled()), kind(k), name(n)
++    {
++        if (!active) return;
++        if (strcmp(k,"compile")==0) ++cb_render_compiles; else ++cb_render_links;
++        start=std::chrono::steady_clock::now();
++    }
++    ~CBShaderDiagScope()
++    {
++        if (active) Msg("[CB_RENDER] shader %s name=%s cpu_ms=%.3f",kind,name,
++            std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count());
++    }
++};
++}
+--- /dev/null
++++ b/src/Layers/xrRender/RenderDiagnostics.h
+@@ -0,0 +1,75 @@
++#pragma once
++#include "RenderDiagCounters.h"
++#ifdef USE_OGL
++namespace xray::render::RENDER_NAMESPACE
++{
++// Only -render_diag. GPU queries are sampled and polled without waiting/finishing.
++class CBRenderDiagScope
++{
++    using Clock=std::chrono::steady_clock;
++    struct State
++    {
++        Clock::time_point last{},sample{};
++        GLuint query=0;
++        IRender::RenderContext context{};
++        u32 gpuFrame=0,compiles=0,links=0;
++        bool haveFrame=false,pending=false;
++    };
++    static State& state() { static State s;return s; }
++    bool enabled=false,sample=false,gpu=false;
++    double interval=0;
++    Clock::time_point start;
++public:
++    CBRenderDiagScope()
++    {
++        if (!(enabled=cb_render_diag_enabled())) return;
++        State& s=state();const auto context=HW.GetCurrentContext();
++        if (s.context!=context) { s=State{};s.context=context; }
++        if (s.pending)
++        {
++            if (!glIsQuery(s.query)) { s.query=0;s.pending=false; }
++            else
++            {
++                GLint ready=0;glGetQueryObjectiv(s.query,GL_QUERY_RESULT_AVAILABLE,&ready);
++                if (ready)
++                {
++                    GLuint64 ns=0;glGetQueryObjectui64v(s.query,GL_QUERY_RESULT,&ns);
++                    Msg("[CB_RENDER] gpu_frame=%u gpu_render_ms=%.3f",s.gpuFrame,double(ns)/1000000.0);
++                    glDeleteQueries(1,&s.query);s.query=0;s.pending=false;
++                }
++            }
++        }
++        start=Clock::now();
++        if (s.haveFrame) interval=std::chrono::duration<double,std::milli>(start-s.last).count();
++        s.last=start;s.haveFrame=true;
++        sample=s.sample.time_since_epoch().count()==0 || start-s.sample>=std::chrono::seconds(1);
++        if (!sample) return;
++        s.sample=start;
++        if (!s.pending && (GLAD_GL_VERSION_3_3 || GLAD_GL_ARB_timer_query) && glGetQueryObjectui64v)
++        {
++            GLint current=0,bits=0;
++            glGetQueryiv(GL_TIME_ELAPSED,GL_CURRENT_QUERY,&current);
++            glGetQueryiv(GL_TIME_ELAPSED,GL_QUERY_COUNTER_BITS,&bits);
++            if (!current && bits>0)
++            {
++                glGenQueries(1,&s.query);glBeginQuery(GL_TIME_ELAPSED,s.query);gpu=true;
++            }
++        }
++    }
++    ~CBRenderDiagScope()
++    {
++        if (!enabled || !sample) return;
++        const double cpu=std::chrono::duration<double,std::milli>(Clock::now()-start).count();
++        State& s=state();
++        if (gpu) { glEndQuery(GL_TIME_ELAPSED);s.pending=true;s.gpuFrame=Device.dwFrame; }
++        const u32 compiles=cb_render_compiles.load(),links=cb_render_links.load();
++        Msg("[CB_RENDER] frame=%u interval_ms=%.3f cpu_render_ms=%.3f draws=%u tris=%u dyn_draws=%u sw_draws=%u hw4_draws=%u shadow_lights=%u lights=%u compiles=%u links=%u gpu_sample=%d",
++            Device.dwFrame,interval,cpu,RCache.stat.render.calls,RCache.stat.render.polys,
++            RCache.stat.r.s_dynamic.dips,RCache.stat.r.s_dynamic_sw.dips,RCache.stat.r.s_dynamic_4B.dips,
++            RImplementation.Stats.l_shadowed,RImplementation.Stats.l_total,
++            compiles-s.compiles,links-s.links,gpu?1:0);
++        s.compiles=compiles;s.links=links;
++    }
++};
++}
++#endif
+--- /dev/null
++++ b/src/Layers/xrRender/ShadowBudgetPolicy.h
+@@ -0,0 +1,25 @@
++#pragma once
++#include <algorithm>
++#include <cmath>
++#include <cstdint>
++#include <vector>
++namespace cb_shadow_policy
++{
++struct Candidate { std::uintptr_t key; double importance; };
++inline std::vector<std::uintptr_t> select(std::vector<Candidate> candidates,int limit,const std::vector<std::uintptr_t>& previous)
++{
++    const auto weight=[&](const Candidate& c) {
++        double score=std::isfinite(c.importance)?std::max(0.0,c.importance):0.0;
++        if (std::find(previous.begin(),previous.end(),c.key)!=previous.end()) score*=1.2;
++        return score;
++    };
++    std::stable_sort(candidates.begin(),candidates.end(),[&](const Candidate& a,const Candidate& b) {
++        const double x=weight(a),y=weight(b);return x==y?a.key<b.key:x>y;
++    });
++    const std::size_t count=limit<0?candidates.size():std::min(candidates.size(),std::size_t(limit));
++    std::vector<std::uintptr_t> result;result.reserve(count);
++    for (std::size_t i=0;i<count;++i) result.push_back(candidates[i].key);
++    return result;
++}
++inline unsigned map_limit(unsigned requested,unsigned atlas) { return std::min(requested,atlas); }
++}
+--- /dev/null
++++ b/src/Layers/xrRender/MacShadowBudget.h
+@@ -0,0 +1,58 @@
++#pragma once
++#include "ShadowBudgetPolicy.h"
++#if defined(__APPLE__) && defined(USE_OGL)
++namespace xray::render::RENDER_NAMESPACE
++{
++extern int ps_gl_shadow_point_limit;
++// Apply once after collecting source lights; undo temporary parent state at end of Render.
++class CBMacShadowBudget
++{
++    struct Saved { light* source;Fcolor color;bool shadow; };
++    xr_vector<Saved> changed;
++public:
++    void apply(light_Package& package)
++    {
++        static std::vector<std::uintptr_t> previous;
++        if (ps_gl_shadow_point_limit<0) { previous.clear();return; }
++        xr_vector<light*> parents;
++        for (auto* face:package.v_shadowed)
++            if (face->flags.type==IRender_Light::OMNIPART && face->shadow_owner &&
++                std::find(parents.begin(),parents.end(),face->shadow_owner)==parents.end())
++                parents.push_back(face->shadow_owner);
++        std::vector<cb_shadow_policy::Candidate> candidates;
++        for (auto* p:parents)
++        {
++            const double luminance=std::max(0.0,double(p->color.r)*.2125+double(p->color.g)*.7154+double(p->color.b)*.0721);
++            const double score=luminance*double(p->range)*p->range/(1.0+Device.vCameraPosition.distance_to_sqr(p->position));
++            candidates.push_back({reinterpret_cast<std::uintptr_t>(p),score});
++        }
++        auto selected=cb_shadow_policy::select(std::move(candidates),ps_gl_shadow_point_limit,previous);
++        previous=selected;
++        const auto kept=[&](light* p) {return std::find(selected.begin(),selected.end(),reinterpret_cast<std::uintptr_t>(p))!=selected.end();};
++        const auto before=package.v_shadowed.size();
++        for (auto* p:parents) if (!kept(p))
++        {
++            changed.push_back({p,p->color,bool(p->flags.bShadow)});
++            const float fade=p->get_LOD();
++            p->color.r*=fade;p->color.g*=fade;p->color.b*=fade;
++            p->set_shadow(false);
++            if (std::find(package.v_point.begin(),package.v_point.end(),p)==package.v_point.end()) package.v_point.push_back(p);
++        }
++        package.v_shadowed.erase(std::remove_if(package.v_shadowed.begin(),package.v_shadowed.end(),[&](light* f) {
++            return f->flags.type==IRender_Light::OMNIPART && f->shadow_owner && !kept(f->shadow_owner);
++        }),package.v_shadowed.end());
++        if (Core.Params && strstr(Core.Params,"-render_diag"))
++        {
++            static u32 last=0;
++            if (Device.dwTimeGlobal-last>=1000)
++            {
++                last=Device.dwTimeGlobal;
++                Msg("[CB_SHADOW] frame=%u point_limit=%d parents=%u kept=%u downgraded=%u shadow_parts_before=%u after=%u",
++                    Device.dwFrame,ps_gl_shadow_point_limit,u32(parents.size()),u32(selected.size()),u32(changed.size()),u32(before),u32(package.v_shadowed.size()));
++            }
++        }
++    }
++    ~CBMacShadowBudget() { for (const auto& s:changed) {s.source->color=s.color;s.source->set_shadow(s.shadow);} }
++};
++}
++#endif
