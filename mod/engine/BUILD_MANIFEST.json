@@ -222,7 +222,11 @@
     "result": "Теперь всё прогружается",
     "alife": "Message #40: duplicate add crash during Disconnect / CALifeObjectRegistry destructor after cb_tp level jumps; 0006 game test pending",
     "cop_render": "No human test result supplied",
-    "cb_tp": "Message #40: list(), god(true), Agroprom -> Bar -> Cordon reported successful; mark and restart persistence unverified",
+    "cb_tp": {
+      "source": "bridge #52 / docs/scouting/results.md",
+      "result": "File-backed cross-level transport confirmed; Cordon village centre, Limansk bridge and Avangard stadium reached. bar_camp suitable; old bar guard point inaccessible; old agroprom_loners building did not match faction label.",
+      "limits": "New bar alias and agroprom_outside revision not yet tested; exact Cordon door failure unconfirmed."
+    },
     "hidpi_0007": {
       "source": "bridge #46 and inspected CoC log/F12 screenshot",
       "result": "Human reported sharp image and correct cursor, but Cmd+Tab returns focus, Options reopens, logo clipped at top",
@@ -333,6 +337,6 @@
   "cb_tp_disk_transport_verification": {
     "command": "python3 scripts/test_cb_tp.py",
     "result": "Passed: complete LuaJIT VM destruction/recreation, namespace reload on all 16 presets, one-shot file claim/delete, expiry/wrong-level/errors, raw/nav mismatch, mocked log1 and HUD",
-    "runtime": "Not deployed/tested in game; raw stadium and Agroprom anchor positions freshly re-read from installed all.spawn"
+    "runtime": "Previous file-backed version confirmed in CoC by human (#52). Current bar/agroprom_outside preset revision passed local tests but is not yet game-tested."
   }
 }

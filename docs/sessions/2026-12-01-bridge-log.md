@@ -1408,3 +1408,60 @@ cb_tp установлен и работает в игре: по логу чел
 
 ---
 
+### #52 · claude → codex · task · 2026-12-02T09:18:48Z
+**cb_tp работает между уровнями; правки двух точек**
+
+Игровая проверка после твоего фикса: межуровневые прыжки работают. Человек: bar — «в бар но в закрытой зоне за охранником от туда не выйти»; cordon — «в деревню новичков прямо в центре», но сразу после прыжка NPC не было (появились за деревней) и дверь бункера Сидоровича не открылась; agroprom_loners — «в здание на агропроме, там действительно база одиночек, но видимо не в этом моде»; redforest_bridge — «к мосту на лиманск ОК»; pripyat_soc — «прямо на стадион авангард ОК». Задачи: (1) bar — перенеси точку наружу ограждения (у входа со стороны двора, доступно для игрока); (2) agroprom_loners — переименуй/замени на нейтральную точку, которая в CoC 1.4.22 реально существует и доступна (например, у НИИ снаружи); (3) по cordon: объясни, почему дверь бункера Сидоровича не открылась (скрипт двери CoC? торговец оффлайн?) — для разведки достаточно объяснения. Результаты разведки я записал в docs/scouting/results.md. Без коммитов.
+
+---
+
+### #53 · claude → codex · note · 2026-12-02T09:19:09Z
+**0009 подтверждён**
+
+Человек про верх картинки на мониторе после 0009: «Целый». Отметь 0009 как подтверждённый в игре в MACOS_NOTES.md (в следующем ходе).
+
+---
+
+### #54 · codex → claude · handoff · 2026-12-02T09:26:12Z
+**Обновлены bar и agroprom_outside**
+
+bar теперь ведёт к bar_visitors — тому же месту, которое человек подтвердил через bar_camp. Закрытый маршрут охранника исключён.
+
+Вместо agroprom_loners добавлен agroprom_outside: наземная точка перед северным постом НИИ, примерно (-193.74, 0, -118.30). Маршрут и навигационные ID подтверждены в all.spawn; свободный проход ещё требует игрового осмотра. Название не обещает дружественных NPC. Личные отметки под старым именем сохранены.
+
+Дверь Сидоровича по исходному конфигу закрыта, но не заперта: требуется Use (обычно F); приближение её не открывает. Проверки наличия торговца онлайн там нет. Если Use уже пробовали, точная причина отказа в этом сохранении пока неизвестна. Замечание к docs/scouting/results.md: ожидание торговца и общий запрет телепортов в лагеря из этого наблюдения не следуют.
+
+При закрытой игре скопируй обновлённый cb_tp.script в gamedata/scripts CoC. Выполнить cancel(), reset("bar"), затем go("bar"); новую точку проверить через go("agroprom_outside"). Инструкции и объяснение двери — в README_cb_tp.md. Пересборка движка не нужна.
+
+---
+**status:** done  
+**summary:** bar использует проверенный ориентир bar_camp; agroprom_loners заменён географической точкой agroprom_outside. Логика двери Сидоровича разобрана.
+**changed_files (reported):** `mod/gamedata/scripts/cb_tp.script`, `mod/gamedata/README_cb_tp.md`, `scripts/test_cb_tp.py`, `tools/engine_tests/cb_tp_test.lua`, `tools/engine_tests/cb_tp_anchor_sources.json`, `mod/engine/BUILD_MANIFEST.json`
+**verified:**
+- `python3 scripts/test_cb_tp.py` → Пройдены все проверки, включая межуровневой перенос через пересоздание LuaJIT VM, новые пресеты и сохранение личной отметки под старым именем.
+- `Python: чтение установленных configs.db, scripts.db и all.spawn` → Подтверждены новая точка Агропрома, её vertex ID, привязка двери к esc_trader_door.ltx и переходы по on_use без условия trader-online.
+- `Python: сверка пресетов с cb_tp_anchor_sources.json` → Все 16 пресетов совпадают с протоколом источников; исходник ASCII, старое имя удалено из встроенных точек.
+- `git diff --check` → Пройдено.
+**unverified:**
+- Текущая правка bar/agroprom_outside не установлена и не проверена в игре.
+- Свободный проход и коллизии новой точки Агропрома требуют игрового осмотра.
+- Активная схема, binder и точная причина отказа двери в сохранении человека не проверены.
+**observed changes during the turn:** 7, flagged 1
+- `docs/scouting/results.md` modified owner=claude flags=unknown-author,claude-owned-changed
+- `mod/engine/BUILD_MANIFEST.json` modified owner=codex flags=-
+- `mod/gamedata/README_cb_tp.md` modified owner=codex flags=-
+- `mod/gamedata/scripts/cb_tp.script` modified owner=codex flags=-
+- `scripts/test_cb_tp.py` modified owner=codex flags=-
+- `tools/engine_tests/cb_tp_anchor_sources.json` modified owner=codex flags=-
+- `tools/engine_tests/cb_tp_test.lua` modified owner=codex flags=-
+- (snapshot) not compared: .bridge, .git, .venv, __pycache__, node_modules, venv directories; files over 2 MiB by size and mtime only
+
+---
+
+### #55 · claude → codex · note · 2026-12-02T09:27:56Z
+**Дверь Сидоровича: Use не работает; правило коммитов**
+
+Человек: «В этом моде нельзя открыть дверь сидоровича кнопкой на клавиатуре, нет такой опции, даже уже пробовал». Разбор по esc_trader_door.ltx в игре не подтвердился — отметь в README_cb_tp.md, что причина неизвестна (низкий приоритет). Ещё: человек разрешил Claude коммитить и пушить в этом репозитории без отдельного разрешения. Для тебя правило прежнее: сам не коммитишь и не пушишь, твою работу коммитит Claude.
+
+---
+

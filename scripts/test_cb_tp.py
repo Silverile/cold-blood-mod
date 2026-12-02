@@ -62,7 +62,7 @@ def main():
             if not state:
                 raise RuntimeError('Cannot recreate Lua state')
             lib.luaL_openlibs(state)
-            run_chunk(bootstrap + fixture + '\nlocal tp=fresh();current_level="l05_bar";update();assert(actor.moves==1 and actor.pos.x==125);update();assert(actor.moves==1);assert(io.open(root.."/cb_tp_pending.ltx","rb")==nil);assert(io.open(root.."/cb_tp_pending.ltx.claim","rb")==nil)')
+            run_chunk(bootstrap + fixture + '\nlocal tp=fresh();current_level="l05_bar";update();assert(actor.moves==1 and actor.pos.x==60);update();assert(actor.moves==1);assert(io.open(root.."/cb_tp_pending.ltx","rb")==nil);assert(io.open(root.."/cb_tp_pending.ltx.claim","rb")==nil)')
             print('cb_tp: request survived complete LuaJIT VM destruction/recreation; consumed once')
     finally:
         if state:

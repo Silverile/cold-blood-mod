@@ -5,10 +5,10 @@ local points, loaded = {}, false
 local defaults = {
     cordon={level="l01_escape",smart="esc_smart_terrain_2_12"},
     agroprom={level="l03_agroprom",smart="agr_smart_terrain_1_6"},
-    agroprom_loners={level="l03_agroprom",smart="agr_smart_terrain_4_4"},
+    agroprom_outside={level="l03_agroprom",path="agr_smart_terrain_1_6_near_1_guard_1_look"},
     agroprom_u={level="l03u_agr_underground",smart="agr_u_bandits"},
     darkvalley={level="l04_darkvalley",smart="val_smart_terrain_7_3"},
-    bar={level="l05_bar",path="bar_visitors_guard_door_walk"},
+    bar={level="l05_bar",smart="bar_visitors"},
     bar_camp={level="l05_bar",smart="bar_visitors"},
     wild={level="l06_rostok",smart="ros_smart_stalker1"},
     military={level="l07_military",smart="mil_smart_terrain_7_7"},

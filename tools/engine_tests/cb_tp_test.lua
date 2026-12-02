@@ -23,9 +23,9 @@ for i,row in ipairs(anchors) do
     graph_levels[i]=row[1]; nav_positions[i]={x=i*10,y=2,z=i*20}
     SIMBOARD.smarts_by_names[row[2]]={m_level_vertex_id=i,m_game_vertex_id=i,position=nav_positions[i]}
 end
-local routes={bar_visitors_guard_door_walk=15,pri_stadium_help_guard_1_walk=16}
-graph_levels[15]="l05_bar";graph_levels[16]="l11_pripyat"
-nav_positions[15]={x=125,y=-4.8,z=24};nav_positions[16]={x=30,y=1.3,z=358}
+local routes={agr_smart_terrain_1_6_near_1_guard_1_look=15,pri_stadium_help_guard_1_walk=16}
+graph_levels[15]="l03_agroprom";graph_levels[16]="l11_pripyat"
+nav_positions[15]={x=-193.74,y=0,z=-118.30};nav_positions[16]={x=30,y=1.3,z=358}
 level={name=function() return current_level end,
     valid_vertex=function(id) return nav_positions[id]~=nil and graph_levels[id]==current_level end,
     vertex_position=function(id) assert(graph_levels[id]==current_level);return nav_positions[id] end,
@@ -65,7 +65,7 @@ assert(#tp.list()==16)
 assert(tp.go("bar"));assert(commands[#commands]=="jump_to_level l05_bar");assert(actor.moves==0)
 assert(not tp.go("cordon"));assert(not tp.mark("busy"))
 tp=fresh();current_level="l05_bar";update();assert(actor.moves==1)
-assert(actor.pos.x==125 and math.abs(actor.pos.y+4.6)<0.00001)
+assert(actor.pos.x==60 and math.abs(actor.pos.y-2.2)<0.00001)
 assert(tp.go("bar"));assert(actor.moves==2) -- same-level anchor also positions the actor
 -- Every preset resolves after arrival, without applying a foreign level vertex.
 for _,row in ipairs(tp.list()) do
@@ -85,8 +85,11 @@ assert(not tp.go("bar_camp"));assert(actor.moves==count)
 SIMBOARD.smarts_by_names.bar_visitors={m_level_vertex_id=6,m_game_vertex_id=6,position={x=9999,y=0,z=9999}}
 assert(not tp.go("bar_camp"));assert(actor.moves==count)
 SIMBOARD.smarts_by_names.bar_visitors=original
-routes.bar_visitors_guard_door_walk=nil;assert(not tp.go("bar"));assert(actor.moves==count)
-routes.bar_visitors_guard_door_walk=15
+current_level="l03_agroprom"
+routes.agr_smart_terrain_1_6_near_1_guard_1_look=nil;assert(not tp.go("agroprom_outside"));assert(actor.moves==count)
+routes.agr_smart_terrain_1_6_near_1_guard_1_look=15
+assert(tp.go("agroprom_outside"));assert(actor.pos.x==-193.74 and math.abs(actor.pos.y-.2)<0.00001)
+current_level="l05_bar"
 actor.pos={x=123.25,y=4.5,z=-78.125};assert(tp.mark("bar"))
 actor.pos={x=0,y=0,z=0};assert(tp.go("bar"));assert(actor.pos.x==123.25 and actor.pos.z==-78.125)
 local before=actor.moves
@@ -124,11 +127,15 @@ assert(tp.go("cordon"));tp=fresh();before=actor.moves;current_level="l01_escape"
 update();assert(actor.moves==before+1)
 -- Legacy ENTRY ONLY rows gain anchors; measured coordinates retain priority.
 local f=assert(io.open(root.."/cb_marks.ltx","wb"));f:write("[meta]\nversion=1\nnames=utf8_hex\n[point_626172]\nlevel=l05_bar\n");f:close()
-tp=fresh();current_level="l05_bar";assert(tp.go("bar"));assert(actor.pos.x==125)
+tp=fresh();current_level="l05_bar";assert(tp.go("bar"));assert(actor.pos.x==60)
 assert(tp.mark("new_mark"));assert(not contents():find("point_626172",1,true))
 actor.pos={x=999,y=0,z=999};assert(tp.mark("bar"));assert(tp.go("bar"));assert(actor.pos.x==999)
-assert(tp.reset("bar"));assert(tp.go("bar"));assert(actor.pos.x==125)
+assert(tp.reset("bar"));assert(tp.go("bar"));assert(actor.pos.x==60)
 assert(not tp.reset("new_mark"));assert(not tp.reset("unknown"))
+assert(not tp.go("agroprom_loners")) -- old faction-labelled preset retired
+actor.pos={x=10,y=2,z=3};assert(tp.mark("agroprom_loners"));tp=fresh()
+actor.pos={x=0,y=0,z=0};assert(tp.go("agroprom_loners"));assert(actor.pos.x==10)
+assert(not tp.reset("agroprom_loners")) -- it is a personal mark, not a built-in alias
 assert(tp.go("cordon"));assert(not tp.reset("bar"));assert(tp.cancel())
 -- A missing anchor after a cross-level load consumes pending once, with no positioning.
 assert(tp.go("cordon"));local saved=SIMBOARD.smarts_by_names.esc_smart_terrain_2_12

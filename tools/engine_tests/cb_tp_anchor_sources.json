@@ -1,5 +1,5 @@
 {
-  "source": "Read-only inspection of installed CoC archives, 2026-12-01; no in-game verification of anchor clearance. Runtime resolves current navigation vertices, not these raw coordinates.",
+  "source": "Read-only inspection of installed CoC archives; presets revised after bridge #52 on 2026-12-02. Archive evidence and human verification are distinguished below.",
   "archives": [
     {
       "file": "database/config/configs.db",
@@ -42,17 +42,18 @@
       ]
     },
     {
-      "alias": "agroprom_loners",
+      "alias": "agroprom_outside",
       "expected_level": "l03_agroprom",
-      "kind": "smart",
-      "anchor": "agr_smart_terrain_4_4",
-      "config": "configs\\scripts\\agroprom\\smart\\agr_smart_terrain_4_4.ltx",
-      "spawn_name_offset": 646562,
+      "kind": "path",
+      "anchor": "agr_smart_terrain_1_6_near_1_guard_1_look",
+      "point": 0,
       "raw_position": [
-        -1.3902100324630737,
-        7.5,
-        15.261841773986816
-      ]
+        -193.7408905029297,
+        0.0,
+        -118.30260467529297
+      ],
+      "level_vertex": 33534,
+      "game_vertex": 911
     },
     {
       "alias": "agroprom_u",
@@ -83,16 +84,15 @@
     {
       "alias": "bar",
       "expected_level": "l05_bar",
-      "kind": "path",
-      "anchor": "bar_visitors_guard_door_walk",
-      "point": 0,
+      "kind": "smart",
+      "anchor": "bar_visitors",
+      "config": "configs\\scripts\\bar\\smart\\bar_visitors.ltx",
+      "spawn_name_offset": 951088,
       "raw_position": [
-        126.87349700927734,
-        -4.814527988433838,
-        23.792987823486328
-      ],
-      "level_vertex": 35573,
-      "game_vertex": 1741
+        145.45864868164062,
+        -2.099999983329326e-05,
+        59.26853561401367
+      ]
     },
     {
       "alias": "bar_camp",
@@ -248,5 +248,48 @@
       }
     },
     "status": "Raw positions confirmed; runtime nav positions and physical clearance still require game log. Old wrong arrival reports occurred with volatile pending state; they do not prove these anchors are wrong."
+  },
+  "revision_52": {
+    "source": "bridge #52 / docs/scouting/results.md plus fresh archive inspection",
+    "bar": "Now the same bar_visitors anchor as human-tested bar_camp; retired restricted guard_door_walk",
+    "agroprom_outside": "Ground patrol look point ahead of north NII guard post; exists in all.spawn with valid stored IDs, revised destination not yet tested by human. Geographic label, no friendly-faction guarantee.",
+    "retired_builtin": "agroprom_loners; any personal coordinate mark with that name is preserved",
+    "human_confirmed": [
+      "file-backed cross-level transport",
+      "cordon village centre",
+      "bar_camp near 100 Rads",
+      "redforest_bridge Limansk bridge",
+      "pripyat_soc Avangard stadium"
+    ]
+  },
+  "cordon_door_evidence": {
+    "config": "configs\\scripts\\escape\\esc_trader_door.ltx",
+    "spawn_object": "esc_trader_door",
+    "spawn_uses_config": true,
+    "initial_active": "ph_door@close",
+    "states": {
+      "ph_door@locked": {
+        "locked": "true",
+        "closed": "true"
+      },
+      "ph_door@close": {
+        "locked": "false",
+        "closed": "true",
+        "on_use": "ph_door@open",
+        "on_actor_in_zone": "esc_space_restrictor_trader_door_into | ph_door@near"
+      },
+      "ph_door@near": {
+        "locked": "false",
+        "closed": "true",
+        "on_use": "ph_door@open"
+      },
+      "ph_door@open": {
+        "locked": "false",
+        "closed": "false",
+        "on_use": "ph_door@near",
+        "on_actor_not_in_zone": "esc_space_restrictor_trader_door_into | ph_door@close"
+      }
+    },
+    "conclusion": "Initial state is closed but unlocked; open requires on_use. No trader-online predicate in this door config. Actual saved active scheme/binder/online state was not inspected."
   }
 }
