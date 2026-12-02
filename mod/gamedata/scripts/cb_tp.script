@@ -1,6 +1,6 @@
 -- CoC 1.4.22 / OpenXRay scouting helper. ASCII source; names stored as UTF-8 hex.
 -- Loaded in the cb_tp namespace by the engine (do not use require/module).
-local points, loaded, pending = {}, false, nil
+local points, loaded = {}, false
 -- Names verified against installed CoC configs.db and all.spawn; see README_cb_tp.md.
 local defaults = {
     cordon={level="l01_escape",smart="esc_smart_terrain_2_12"},
@@ -31,11 +31,17 @@ local cp1251 = {
     1088,1089,1090,1091,1092,1093,1094,1095,1096,1097,1098,1099,1100,1101,1102,1103,
 }
 
-local function say(message)
-    printf("%s", "[CB_TP] " .. message)
+local function say(message, onscreen)
+    local line="[CB_TP] "..tostring(message)
+    -- OpenXRay log1 goes straight to Msg; log/printf use the script logger.
+    if type(log1)=="function" then log1(line) elseif type(log)=="function" then log(line) end
+    if type(flush1)=="function" then flush1() end
+    if onscreen and db and db.actor then
+        pcall(function() db.actor:give_game_news("CB scouting",tostring(message),"ui_iconsTotal_grouping",0,5000,0) end)
+    end
 end
 local function fail(message)
-    say("ERROR: " .. tostring(message))
+    say("ERROR: " .. tostring(message),true)
     return false, message
 end
 local function finite(n)
@@ -109,6 +115,90 @@ local function valid_point(p)
         if v~=nil and (type(v)~="number" or v~=math.floor(v) or v<0 or v>4294967295) then return false end
     end
     return true
+end
+-- An ASCII disk request survives namespace/Lua-state reload. Claim before placement.
+local function pending_path(suffix)
+    return getFS():update_path("$app_data_root$","cb_tp_pending.ltx"..(suffix or ""))
+end
+local function exists(path)
+    local f,err,code=io.open(path,"rb")
+    if f then f:close();return true end
+    if code==2 then return false end
+    return true -- access errors must not allow replacing an unknown request
+end
+local function in_progress()
+    return exists(pending_path()) or exists(pending_path(".claim"))
+end
+local function remove_file(path)
+    local ok,err,code=os.remove(path)
+    if ok or code==2 then return true end
+    return false,err
+end
+local function clear_pending()
+    for _,suffix in ipairs({"",".claim",".tmp"}) do
+        local ok,err=remove_file(pending_path(suffix))
+        if not ok then return false,err end
+    end
+    return true
+end
+local function save_pending(p)
+    if in_progress() then return false,"request already exists; use cb_tp.cancel()" end
+    local out={"version=1","created="..string.format("%.0f",os.time()),"level="..p.level}
+    for _,k in ipairs({"smart","path"}) do
+        if p[k] then out[#out+1]=k.."="..p[k] end
+    end
+    for _,k in ipairs({"x","y","z","game_vertex","level_vertex"}) do
+        if p[k]~=nil then out[#out+1]=k.."="..(string.format("%.9f",p[k]):gsub(",",".")) end
+    end
+    local f,err=io.open(pending_path(".tmp"),"wb")
+    if not f then return false,err end
+    local ok,write_err=f:write(table.concat(out,"\n").."\n")
+    local closed,close_err=f:close()
+    if not ok or not closed then remove_file(pending_path(".tmp"));return false,write_err or close_err end
+    local renamed,rename_err=os.rename(pending_path(".tmp"),pending_path())
+    if not renamed then remove_file(pending_path(".tmp"));return false,rename_err end
+    return true
+end
+local function take_pending()
+    if not exists(pending_path()) then return nil end
+    if exists(pending_path(".claim")) then return nil,"unfinished claim; use cb_tp.cancel()" end
+    -- Atomic rename is the one-shot claim. Duplicate/reloaded callbacks cannot replay it.
+    local ok,err=os.rename(pending_path(),pending_path(".claim"))
+    if not ok then return nil,"cannot claim request: "..tostring(err) end
+    local f,read_err=io.open(pending_path(".claim"),"rb")
+    local data=f and f:read("*a")
+    if f then f:close() end
+    local removed,remove_err=remove_file(pending_path(".claim"))
+    if not removed then return nil,"cannot consume request: "..tostring(remove_err) end
+    if not data or #data>8192 then return nil,"invalid/unreadable request: "..tostring(read_err) end
+    local p,meta={},{}
+    local numeric={created=true,x=true,y=true,z=true,game_vertex=true,level_vertex=true}
+    for line in data:gmatch("[^\r\n]+") do
+        local k,v=line:match("^([a-z_]+)=(.-)$")
+        if not k or meta[k] then return nil,"malformed/duplicate request field" end
+        meta[k]=v
+        if k=="version" then
+            if v~="1" then return nil,"unsupported request version" end
+        elseif k=="level" or k=="smart" or k=="path" then
+            if not v:match("^[a-z0-9_]+$") then return nil,"invalid request name" end
+            p[k]=v
+        elseif numeric[k] then
+            local n=tonumber(v)
+            if k=="created" then
+                if not n or n~=n or n<0 or n>4294967295 or n~=math.floor(n) then return nil,"invalid request time" end
+            elseif not finite(n) then return nil,"invalid request number" end
+            if k~="created" then p[k]=n end
+        else return nil,"unknown request field" end
+    end
+    local created=tonumber(meta.created)
+    -- Bound crash/restart recovery; do not keep an old teleport armed indefinitely.
+    if meta.version~="1" or not created or created<0 or os.time()-created>120 or created-os.time()>5 then
+        return nil,"expired/invalid request (120 second lifetime)"
+    end
+    if not valid_point(p) or (p.smart and p.path) or (p.x and (p.smart or p.path)) or
+        not (p.x or p.smart or p.path) then return nil,"invalid request point" end
+    say("consumed disk request for "..p.level)
+    return p
 end
 local function ensure_loaded()
     if loaded then return true end
@@ -197,18 +287,20 @@ local function actor_ready()
     return db and db.actor and level and level.name()~=nil
 end
 local function resolve_anchor(p)
-    local lvid, gvid
+    local lvid, gvid, raw
     if p.smart then
         -- CoC registers server smart terrains here, including offline ones.
         local board=SIMBOARD
         local smart=board and board.smarts_by_names and board.smarts_by_names[p.smart]
         if not smart then return nil,"smart not registered: "..p.smart end
         lvid,gvid=smart.m_level_vertex_id,smart.m_game_vertex_id
+        raw=smart.position
     elseif p.path then
         if not level.patrol_path_exists(p.path) then return nil,"patrol not found: "..p.path end
         local route=patrol(p.path)
         if route:count()<1 then return nil,"empty patrol: "..p.path end
         lvid,gvid=route:level_vertex_id(0),route:game_vertex_id(0)
+        raw=route:point(0)
     else
         return nil,"point has neither coordinates nor a verified anchor"
     end
@@ -221,6 +313,13 @@ local function resolve_anchor(p)
     -- Use the centre/height of a walkable AI cell rather than the smart's raw centre.
     -- This does not certify collision clearance, faction relations or absence of anomalies.
     local v=level.vertex_position(lvid)
+    if not raw or not (finite(raw.x) and finite(raw.y) and finite(raw.z)) then return nil,"missing anchor raw position" end
+    local dx,dz=v.x-raw.x,v.z-raw.z
+    if dx*dx+dz*dz>64 or math.abs(v.y-raw.y)>4 then
+        return nil,string.format("anchor/nav mismatch: raw=(%.2f %.2f %.2f) nav=(%.2f %.2f %.2f)",
+            raw.x,raw.y,raw.z,v.x,v.y,v.z)
+    end
+    say(string.format("anchor raw=(%.3f %.3f %.3f) nav=(%.3f %.3f %.3f)",raw.x,raw.y,raw.z,v.x,v.y,v.z))
     local target={level=p.level,x=v.x,y=v.y+0.20,z=v.z,level_vertex=lvid,game_vertex=gvid}
     if not valid_point(target) then return nil,"invalid anchor coordinates" end
     say(string.format("anchor %s resolved: level_vertex=%u game_vertex=%u",p.smart or p.path,lvid,gvid))
@@ -236,28 +335,32 @@ local function place(p)
     end
     local ok,err=pcall(function() db.actor:set_actor_position(vector():set(p.x,p.y,p.z)) end)
     if not ok then return fail("actor positioning failed: "..tostring(err)) end
-    say(string.format("positioned at %s (%.3f %.3f %.3f)",p.level,p.x,p.y,p.z))
+    say(string.format("positioned at %s (%.3f %.3f %.3f)",p.level,p.x,p.y,p.z),true)
     return true
 end
 
 function actor_on_first_update(binder,delta)
-    if not pending or not actor_ready() then return end
-    local target=pending
-    pending=nil -- consume before calling engine functions: never replay on another load
-    if level.name()~=target.level then return fail("jump interrupted; pending position cancelled") end
+    if not actor_ready() then return end
+    local target,err=take_pending()
+    if err then return fail(err) end
+    if not target then return end
+    if level.name()~=target.level then return fail("jump interrupted; disk request cancelled on wrong level") end
     return place(target)
 end
 function on_game_start()
     RegisterScriptCallback("actor_on_first_update",actor_on_first_update)
+    say("first-update callback registered; disk pending="..tostring(in_progress()))
 end
 function cancel()
-    pending=nil
-    say("pending jump cancelled")
+    local ok,err=clear_pending()
+    if not ok then return fail("cannot cancel request: "..tostring(err)) end
+    say("pending disk jump cancelled",true)
     return true
 end
+
 function go(name)
     if not actor_ready() then return fail("load a scouting save first") end
-    if pending then return fail("jump already pending; use cb_tp.cancel() to cancel") end
+    if in_progress() then return fail("jump already pending; use cb_tp.cancel() to cancel") end
     local normal,err=name_utf8(name)
     if not normal then return fail(err) end
     if not ensure_loaded() then return false end
@@ -267,15 +370,16 @@ function go(name)
         return place(p)
     end
     on_game_start() -- dictionary registration is idempotent; also supports loading script via run_string
-    pending=copy(p)
-    say("jump requested: "..p.level..(p.x and "; saved position after actor first update" or "; resolve anchor after actor first update"))
+    local written,write_err=save_pending(copy(p))
+    if not written then return fail("request not saved: "..tostring(write_err)) end
+    say("disk jump requested: "..p.level..(p.x and "; saved position after actor first update" or "; resolve anchor after actor first update"),true)
     local ok,execute_err=pcall(function() get_console():execute("jump_to_level "..p.level) end)
-    if not ok then pending=nil;return fail(tostring(execute_err)) end
+    if not ok then clear_pending();return fail(tostring(execute_err)) end
     return true
 end
 function mark(name)
     if not actor_ready() then return fail("load a scouting save first") end
-    if pending then return fail("cannot mark while a jump is pending") end
+    if in_progress() then return fail("cannot mark while a jump is pending") end
     local normal,err=name_utf8(name)
     if not normal then return fail(err) end
     if not ensure_loaded() then return false end
@@ -290,11 +394,11 @@ function mark(name)
     points[normal]=p
     local ok,write_err=persist()
     if not ok then points[normal]=previous;return fail("marks not saved: "..tostring(write_err)) end
-    say("saved point "..normal.." to "..storage_path())
+    say("saved point "..normal.." to "..storage_path(),true)
     return true
 end
 function reset(name)
-    if pending then return fail("cannot reset while a jump is pending") end
+    if in_progress() then return fail("cannot reset while a jump is pending") end
     local normal,err=name_utf8(name)
     if not normal then return fail(err) end
     if not defaults[normal] then return fail("reset requires a built-in preset name") end
@@ -303,7 +407,7 @@ function reset(name)
     points[normal]=copy(defaults[normal])
     local ok,write_err=persist()
     if not ok then points[normal]=previous;return fail("reset not saved: "..tostring(write_err)) end
-    say("restored live anchor for "..normal)
+    say("restored live anchor for "..normal,true)
     return true
 end
 
@@ -317,12 +421,13 @@ function list()
         rows[#rows+1]={name=name,point=copy(p)}
     end
     say("marks file: "..storage_path())
+    say("listed "..#rows.." points; see [CB_TP] in game log",true)
     return rows
 end
 function god(enabled)
     if type(enabled)~="boolean" then return fail("use cb_tp.god(true) or cb_tp.god(false)") end
     if not actor_ready() then return fail("load a scouting save first") end
     get_console():execute(enabled and "g_god on" or "g_god off")
-    say(enabled and "god mode ON" or "god mode OFF")
+    say(enabled and "god mode ON" or "god mode OFF",true)
     return true
 end

@@ -45,8 +45,28 @@ def main():
             point = next(row for row in rows if row['name'] == 'высотка')
             assert point['x'] == 22.5 and point['game_vertex'] == 123
             print('read_cb_marks: decoded actual Lua output successfully')
+            fixture = (root / 'tools/engine_tests/cb_tp_test.lua').read_text().split('local tp=fresh()', 1)[0]
+            bootstrap = f'CB_SCRIPT=[=[{script}]=]\nCB_ROOT=[=[{temp}]=]\n'
+
+            def run_chunk(source):
+                raw = source.encode()
+                status = lib.luaL_loadbuffer(state, raw, len(raw), b'cb_tp_vm_reload')
+                if status == 0:
+                    status = lib.lua_pcall(state, 0, 0, 0)
+                if status:
+                    raise RuntimeError(lib.lua_tolstring(state, -1, None).decode(errors='replace'))
+
+            run_chunk(bootstrap + fixture + '\nos.remove(root.."/cb_marks.ltx"); local tp=fresh(); assert(tp.go("bar")); assert(actor.moves==0)')
+            lib.lua_close(state)
+            state = lib.luaL_newstate()
+            if not state:
+                raise RuntimeError('Cannot recreate Lua state')
+            lib.luaL_openlibs(state)
+            run_chunk(bootstrap + fixture + '\nlocal tp=fresh();current_level="l05_bar";update();assert(actor.moves==1 and actor.pos.x==125);update();assert(actor.moves==1);assert(io.open(root.."/cb_tp_pending.ltx","rb")==nil);assert(io.open(root.."/cb_tp_pending.ltx.claim","rb")==nil)')
+            print('cb_tp: request survived complete LuaJIT VM destruction/recreation; consumed once')
     finally:
-        lib.lua_close(state)
+        if state:
+            lib.lua_close(state)
 
 
 if __name__ == '__main__':

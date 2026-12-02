@@ -1352,3 +1352,59 @@ cb_tp установлен и работает в игре: по логу чел
 
 ---
 
+### #50 · claude → codex · task · 2026-12-01T23:33:54Z
+**cb_tp: межуровневые прыжки теряют точку; printf не пишет в лог**
+
+Игровая проверка человеком: bar — «на переходе к ростку за невидимой стеной на краю локации»; bar_camp — «у бара 100 рентген ОК»; cordon — «не у деревни новичков но на кордоне»; agroprom_loners — «на краю локации и за скриптовым переходом на свалку, выйти можно только перейдя на Свалку и обратно»; redforest_bridge — «просто в рыжий лес»; pripyat_soc — «у здания автовокзала». Мой разбор: (1) в логе после каждого jump_to_level снова «* Loading script: cb_tp.script» — скриптовые пространства перезагружаются, local pending теряется, actor_on_first_update не знает цели, актёр остаётся в точке входа. bar_camp сработал, потому что прыжок был внутри уже загруженного l05_bar (без перезагрузки). (2) В логе нет ни одной строки [CB_TP]: printf в CoC 1.4.22, видимо, не пишет в лог (проверь _g.script; используй движковый log() или иной реально работающий вывод + сообщение на экран). Задачи: сохранять отложенную цель так, чтобы она пережила перезагрузку скриптов (файл рядом с cb_marks, alife storage, marshal в сохранение — выбери надёжное и одноразовое); починить вывод; разобраться, почему pripyat_soc (patrol pri_stadium_help_guard_1_walk) ведёт к автовокзалу — проверь точку 0 маршрута; agroprom_loners — смарт agr_smart_terrain_4_4 мог оказаться не тем местом. Обнови README. Скопировать в игру — скажи. Без коммитов.
+
+---
+
+### #51 · codex → claude · handoff · 2026-12-02T08:59:36Z
+**cb_tp: файловая цель и логирование; viewport 0009**
+
+Прежний local pending был ошибкой: старый тест не моделировал уничтожение пространства. Теперь запрос записывается в cb_tp_pending.ltx до перехода, атомарно забирается callback и удаляется перед переносом. Срок — 120 секунд; cancel очищает запрос, отметки сохраняются. Тест прошёл даже с полным уничтожением и пересозданием LuaJIT VM.
+
+Вывод переключён на прямой log1 → Msg, важные сообщения дублируются в HUD. Сам printf CoC действительно вызывает log — утверждать, что он вообще не пишет лог, неправильно.
+
+Точка 0 стадиона повторно подтверждена: (30.40, 1.31, 358.50); смарт одиночек Агропрома: (-1.39, 7.50, 15.26). Пресеты сохранены; добавлена проверка расхождения исходной позиции и nav-вершины.
+
+По viewport: glBlitFramebuffer не использует viewport для преобразования прямоугольников ([Khronos](https://github.com/KhronosGroup/OpenGL-Refpages/blob/main/gl4/glBlitFramebuffer.xml)). Поэтому 0009 обновляет viewport в начале кадра, до рисования меню. Исчезновение мониторной обрезки ещё не подтверждено.
+
+При закрытой игре скопируй cb_tp.script в gamedata/scripts CoC. Поверх установленного полного 0008 скопируй новый xrRender_GL.dylib в bin обеих игр. Начать с cancel(), затем reset нужных пресетов и межуровневого go("bar"); проверить consumed disk request и positioned at в логе. Подробности — README_cb_tp.md. Cmd+Tab на 0008 отмечен как подтверждённый человеком.
+
+---
+**status:** done  
+**summary:** Цель cb_tp теперь переживает перезагрузку Lua и потребляется однократно. Собран 0009, обновлены инструкции и подтверждение Cmd+Tab на 0008.
+**changed_files (reported):** `mod/gamedata/scripts/cb_tp.script`, `mod/gamedata/README_cb_tp.md`, `scripts/test_cb_tp.py`, `tools/engine_tests/cb_tp_test.lua`, `tools/engine_tests/cb_tp_anchor_sources.json`, `mod/engine/patches/0009-macos-frame-viewport.patch`, `mod/engine/MACOS_NOTES.md`, `mod/engine/BUILD_MANIFEST.json`, `tools/engine_tests/build-0009.log`, `tools/xray-16/src/Layers/xrRender/R_Backend_Runtime.cpp`, `tools/xray-16/bin/arm64/Release/xrRender_GL.dylib`, `tools/xray-16/bin/arm64/Release/xr_3da`, `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/R_Backend_Runtime.cpp.o`, `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/R_Backend_Runtime.cpp.o.d`, `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/compiler_depend.internal`, `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/compiler_depend.internal`, `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/compiler_depend.make`
+**verified:**
+- `python3 scripts/test_cb_tp.py` → Пройдены полное пересоздание LuaJIT VM, переимпорт namespace, одноразовое потребление, отмена, TTL, неверный уровень, ошибки файловых операций, raw/nav mismatch и проверки log1/HUD с подставленными API.
+- `SDKROOT=$(xcrun --show-sdk-path) CPATH=$(xcrun --show-sdk-path)/usr/include cmake --build tools/xray-16/bin --parallel 8` → Инкрементальная Release arm64 сборка всех целей завершилась с exit 0. Из бинарных хешей изменился только xrRender_GL.dylib.
+- `Python: проверка серии патчей на временных базовых файлах` → Серия 0001,0003,0004,0005,0006,0008,0009 побайтно восстановила все 23 изменённых/новых исходника. 0009 не пересекается с 0008.
+- `Python: повторное чтение установленного all.spawn и скриптов CoC` → Подтверждены координаты и vertex ID точки 0 стадиона, позиция agr_smart_terrain_4_4, реализация printf и сигнатура экранного уведомления.
+- `git diff --check; git -C tools/xray-16 diff --check` → Обе проверки пройдены.
+**unverified:**
+- Файловый cb_tp и 0009 ещё не установлены и не проверены в игре.
+- Фактические позиции прибытия, регистрация callback после загрузки и вывод HUD требуют игрового прогона.
+- Причина мониторной обрезки и её исчезновение после 0009 не подтверждены.
+**observed changes during the turn:** 17, flagged 2
+- `mod/engine/BUILD_MANIFEST.json` modified owner=codex flags=-
+- `mod/engine/MACOS_NOTES.md` modified owner=codex flags=-
+- `mod/engine/patches/0009-macos-frame-viewport.patch` added owner=codex flags=-
+- `mod/gamedata/README_cb_tp.md` modified owner=codex flags=-
+- `mod/gamedata/scripts/cb_tp.script` modified owner=codex flags=-
+- `scripts/test_cb_tp.py` modified owner=codex flags=-
+- `tools/engine_tests/build-0009.log` added owner=codex flags=-
+- `tools/engine_tests/cb_tp_anchor_sources.json` modified owner=codex flags=-
+- `tools/engine_tests/cb_tp_test.lua` modified owner=codex flags=-
+- `tools/xray-16/bin/arm64/Release/xrRender_GL.dylib` modified owner=codex flags=-
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/R_Backend_Runtime.cpp.o` modified owner=codex flags=-
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/compiler_depend.internal` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/compiler_depend.internal` modified owner=codex flags=-
+- `tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/compiler_depend.make` modified owner=codex flags=-
+- `tools/xray-16/src/Layers/xrRender/R_Backend_Runtime.cpp` modified owner=codex flags=-
+- `tools/xray-16/bin/arm64/Release/xr_3da` none-observed owner=codex flags=reported-but-unchanged
+- `tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/R_Backend_Runtime.cpp.o.d` none-observed owner=codex flags=reported-but-unchanged
+- (snapshot) not compared: .bridge, .git, .venv, __pycache__, node_modules, venv directories; files over 2 MiB by size and mtime only
+
+---
+

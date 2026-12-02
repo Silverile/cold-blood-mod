@@ -1,11 +1,12 @@
 local script_path, root = CB_SCRIPT, CB_ROOT
 local current_level="l01_escape"
-local commands, callbacks={},{}
+local commands, callbacks, messages, tips={},{},{},{}
 local actor={pos={x=0,y=1,z=2}, moves=0}
 function actor:position() return self.pos end
 function actor:level_vertex_id() return 321 end
 function actor:game_vertex_id() return 123 end
 function actor:set_actor_position(v) self.pos={x=v.x,y=v.y,z=v.z};self.moves=self.moves+1 end
+function actor:give_game_news(title,text,texture,delay,duration,kind) tips[#tips+1]=text end
 db={actor=actor}
 local graph_levels, nav_positions={},{}
 SIMBOARD={smarts_by_names={}}
@@ -20,7 +21,7 @@ local anchors={
 }
 for i,row in ipairs(anchors) do
     graph_levels[i]=row[1]; nav_positions[i]={x=i*10,y=2,z=i*20}
-    SIMBOARD.smarts_by_names[row[2]]={m_level_vertex_id=i,m_game_vertex_id=i}
+    SIMBOARD.smarts_by_names[row[2]]={m_level_vertex_id=i,m_game_vertex_id=i,position=nav_positions[i]}
 end
 local routes={bar_visitors_guard_door_walk=15,pri_stadium_help_guard_1_walk=16}
 graph_levels[15]="l05_bar";graph_levels[16]="l11_pripyat"
@@ -35,11 +36,14 @@ function alife() return {level_name=function(self,id) return graph_levels[id] en
 function patrol(name)
     local id=assert(routes[name]);return {count=function() return 1 end,
         level_vertex_id=function(self,index) assert(index==0);return id end,
-        game_vertex_id=function(self,index) assert(index==0);return id end}
+        game_vertex_id=function(self,index) assert(index==0);return id end,
+        point=function(self,index) assert(index==0);return nav_positions[id] end}
 end
 function vector() return {set=function(self,x,y,z) self.x=x;self.y=y;self.z=z;return self end} end
-function printf(...) end
-function getFS() return {update_path=function(self,alias,file) assert(alias=="$app_data_root$");assert(file=="cb_marks.ltx");return root.."/"..file end} end
+function printf(...) error("printf must not be used") end
+function log1(message) messages[#messages+1]=message end
+function flush1() end
+function getFS() return {update_path=function(self,alias,file) assert(alias=="$app_data_root$");assert(file=="cb_marks.ltx" or file:match("^cb_tp_pending%.ltx[%.a-z]*$"));return root.."/"..file end} end
 function get_console() return {execute=function(self,command) commands[#commands+1]=command end} end
 function RegisterScriptCallback(name,callback)
     callbacks[name]=callbacks[name] or {};callbacks[name][callback]=true
@@ -60,14 +64,14 @@ local tp=fresh()
 assert(#tp.list()==16)
 assert(tp.go("bar"));assert(commands[#commands]=="jump_to_level l05_bar");assert(actor.moves==0)
 assert(not tp.go("cordon"));assert(not tp.mark("busy"))
-current_level="l05_bar";update();assert(actor.moves==1)
+tp=fresh();current_level="l05_bar";update();assert(actor.moves==1)
 assert(actor.pos.x==125 and math.abs(actor.pos.y+4.6)<0.00001)
 assert(tp.go("bar"));assert(actor.moves==2) -- same-level anchor also positions the actor
 -- Every preset resolves after arrival, without applying a foreign level vertex.
 for _,row in ipairs(tp.list()) do
     current_level="not_the_destination";local count=actor.moves
     assert(tp.go(row.name));assert(actor.moves==count)
-    current_level=row.point.level;update();assert(actor.moves==count+1)
+    tp=fresh();current_level=row.point.level;update();assert(actor.moves==count+1)
     update();assert(actor.moves==count+1)
 end
 current_level="l05_bar"
@@ -78,6 +82,8 @@ SIMBOARD.smarts_by_names.bar_visitors={m_level_vertex_id=999,m_game_vertex_id=6}
 assert(not tp.go("bar_camp"));assert(actor.moves==count)
 SIMBOARD.smarts_by_names.bar_visitors=SIMBOARD.smarts_by_names.esc_smart_terrain_2_12
 assert(not tp.go("bar_camp"));assert(actor.moves==count)
+SIMBOARD.smarts_by_names.bar_visitors={m_level_vertex_id=6,m_game_vertex_id=6,position={x=9999,y=0,z=9999}}
+assert(not tp.go("bar_camp"));assert(actor.moves==count)
 SIMBOARD.smarts_by_names.bar_visitors=original
 routes.bar_visitors_guard_door_walk=nil;assert(not tp.go("bar"));assert(actor.moves==count)
 routes.bar_visitors_guard_door_walk=15
@@ -85,7 +91,7 @@ actor.pos={x=123.25,y=4.5,z=-78.125};assert(tp.mark("bar"))
 actor.pos={x=0,y=0,z=0};assert(tp.go("bar"));assert(actor.pos.x==123.25 and actor.pos.z==-78.125)
 local before=actor.moves
 current_level="l01_escape";assert(tp.go("bar"));assert(actor.moves==before)
-current_level="l05_bar";update();assert(actor.moves==before+1)
+tp=fresh();current_level="l05_bar";update();assert(actor.moves==before+1)
 update();assert(actor.moves==before+1) -- consumed once
 current_level="l01_escape";assert(tp.go("bar"));assert(tp.cancel());current_level="l05_bar";update();assert(actor.moves==before+1)
 current_level="l01_escape";assert(tp.go("bar"));current_level="jupiter";update()
@@ -114,7 +120,8 @@ assert(tp.god(false));assert(commands[#commands]=="g_god off")
 assert(not tp.god("on"))
 tp=fresh();actor.pos={x=0,y=0,z=0};assert(tp.go("высотка"));assert(actor.pos.x==22.5) -- disk reload
 assert(tp.go(raw_cp1251));assert(#tp.list()==17)
-assert(tp.go("cordon"));tp=fresh();before=actor.moves;current_level="l01_escape";update();assert(actor.moves==before) -- pending not persisted
+assert(tp.go("cordon"));tp=fresh();before=actor.moves;current_level="l01_escape";update();assert(actor.moves==before+1) -- disk request survives namespace reload
+update();assert(actor.moves==before+1)
 -- Legacy ENTRY ONLY rows gain anchors; measured coordinates retain priority.
 local f=assert(io.open(root.."/cb_marks.ltx","wb"));f:write("[meta]\nversion=1\nnames=utf8_hex\n[point_626172]\nlevel=l05_bar\n");f:close()
 tp=fresh();current_level="l05_bar";assert(tp.go("bar"));assert(actor.pos.x==125)
@@ -130,5 +137,29 @@ update();assert(actor.moves==before);SIMBOARD.smarts_by_names.esc_smart_terrain_
 update();assert(actor.moves==before)
 f=assert(io.open(root.."/cb_marks.ltx","wb"));f:write("[meta]\nversion=1\nnames=utf8_hex\n[point_626172]\nlevel=l05_bar; injected\nx=1\ny=2\nz=3\n");f:close()
 local corrupt=contents();tp=fresh();assert(not tp.mark("anything"));assert(contents()==corrupt)
+-- Atomic write failures do not schedule a jump.
+os.remove(root.."/cb_marks.ltx");tp=fresh();current_level="l01_escape"
+io.open=function(path,mode) if mode=="wb" then return nil,"denied",13 end;return native_open(path,mode) end
+before=#commands;assert(not tp.go("bar"));assert(#commands==before);io.open=native_open
+-- Expiry and malformed requests are consumed, never replayed.
+local function pending_text(text)
+    local f=assert(io.open(root.."/cb_tp_pending.ltx","wb"));f:write(text);f:close()
+end
+local real_time=os.time
+assert(tp.go("bar"));os.time=function() return real_time()+121 end
+tp=fresh();current_level="l05_bar";before=actor.moves;update();assert(actor.moves==before)
+os.time=real_time;update();assert(actor.moves==before)
+pending_text("version=1\ncreated="..os.time().."\nlevel=l05_bar\nsmart=bad;injection\n")
+tp=fresh();update();assert(actor.moves==before)
+-- Failed consume/claim is fail-closed and cancel can recover it.
+current_level="l01_escape";assert(tp.go("bar"));os.rename=function() return nil,"denied" end
+current_level="l05_bar";tp=fresh();update();assert(actor.moves==before)
+os.rename=native_rename;assert(tp.cancel());update();assert(actor.moves==before)
+-- If claiming succeeds but deletion fails, no movement and no re-arming.
+current_level="l01_escape";assert(tp.go("bar"));local real_remove=os.remove
+os.remove=function(path) if path:match("%.claim$") then return nil,"denied",13 end;return real_remove(path) end
+current_level="l05_bar";tp=fresh();update();assert(actor.moves==before)
+os.remove=real_remove;assert(not tp.go("bar"));assert(tp.cancel());update();assert(actor.moves==before)
+assert(#messages>0 and messages[1]:find("[CB_TP]",1,true));assert(#tips>0)
 db.actor=nil;assert(not tp.go("bar"));assert(not tp.mark("x"));assert(not tp.god(true))
-print("cb_tp: LuaJIT checks passed (callbacks, one-shot arrival, 16 verified-name anchor presets, invalid anchors, legacy migration, disk reload, CP1251/UTF-8, rollback, invalid data, god)")
+print("cb_tp: LuaJIT checks passed (disk transport across namespace reload, callbacks, one-shot arrival/expiry/failure, log1/HUD, 16 verified-name anchor presets, invalid anchors, legacy migration, disk reload, CP1251/UTF-8, rollback, invalid data, god)")

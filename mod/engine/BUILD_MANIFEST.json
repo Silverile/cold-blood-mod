@@ -1,6 +1,6 @@
 {
   "base_commit": "e973013044fd9afcfa4eb214a811988d14b71a0d",
-  "deployment": "Claude reported 0007 installed in both games (#46); 0008 built locally, not deployed by Codex. Copy the full matching Release bundle while both games are closed: Reset signature/new cross-DLL calls changed.",
+  "deployment": "Claude reported full 0008 installed in both games (#48); human confirmed Cmd+Tab works (#49). 0009 and file-backed cb_tp update built/prepared locally, not deployed by Codex. With matching 0008 installed, copy xrRender_GL.dylib to both games and cb_tp.script only to CoC.",
   "patches": [
     {
       "file": "mod/engine/patches/0001-existing-luajit-sysroot.patch",
@@ -37,6 +37,11 @@
       "sha256": "b0cb3fe1ac4b0b29ebb00fe2c4fe953b1b22428202037e04778db4663405003f",
       "base": "e97301304",
       "includes_and_supersedes": "0007-macos-hidpi.patch"
+    },
+    {
+      "file": "mod/engine/patches/0009-macos-frame-viewport.patch",
+      "sha256": "e630c18a9443535bd6d19115b049f6ec493340fe8002713c1a605bc19cc729c8",
+      "base": "e97301304; disjoint from previous effective patches"
     }
   ],
   "binaries": [
@@ -102,7 +107,7 @@
     },
     {
       "file": "tools/xray-16/bin/arm64/Release/xrRender_GL.dylib",
-      "sha256": "8c6101d639b0d888a84d1fc4fb6d443a1ffea3a1f75c7443d9aa95177c89d302"
+      "sha256": "2cbc4267497f40ea5a231a83696a0a1c76876aa61396e715c32938d9b30a915f"
     },
     {
       "file": "tools/xray-16/bin/arm64/Release/xrScriptEngine.dylib",
@@ -224,6 +229,11 @@
       "observed_window": "1512x982 / 1512x949, also transient 1512x827",
       "observed_drawable": "3024x1964 / 3024x1898, also transient 3024x1654",
       "status": "Partial; not a successful fullscreen/focus test"
+    },
+    "focus_0008": {
+      "source": "bridge #48/#49",
+      "result": "Human: Работает (Cmd+Tab); reported normal CoC exit code 0",
+      "scope": "CoC; CoP focus and monitor cropping not separately confirmed"
     }
   },
   "fresh_tree_patch_order": [
@@ -232,7 +242,8 @@
     "0004",
     "0005",
     "0006",
-    "0008"
+    "0008",
+    "0009"
   ],
   "generated_build_files_updated_for_0006": [
     "tools/xray-16/bin/arm64/Release/xrGame.dylib",
@@ -309,5 +320,19 @@
     "mode_list": "Read from installed CoC 0007 log: 132 SDL records, 88 unique labels, 22 sizes; tools/engine_tests/macos_display_modes.json",
     "options_root_cause": "Installed ui_main_menu.script OnMenuReloaded opens Options unconditionally; triggered by passive resize UI reload, not proven to be Tab",
     "runtime": "0008 not tested in game; focus/Options/cropping results pending. Logo cropping cause remains unconfirmed."
+  },
+  "binaries_changed_for_0009": [
+    "tools/xray-16/bin/arm64/Release/xrRender_GL.dylib"
+  ],
+  "patch_0009_verification": {
+    "build": "Incremental Release arm64 all targets, exit 0; tools/engine_tests/build-0009.log",
+    "patch_series": "Effective series 0001,0003,0004,0005,0006,0008,0009 reconstructs all 23 modified/new sources exactly from temporary base files",
+    "change": "Initialize base target dimensions and GL viewport at frame begin on Apple/OpenGL; Present blit rectangles unchanged because blit does not use viewport",
+    "runtime": "Not tested in game; monitor cropping cause/result still unconfirmed"
+  },
+  "cb_tp_disk_transport_verification": {
+    "command": "python3 scripts/test_cb_tp.py",
+    "result": "Passed: complete LuaJIT VM destruction/recreation, namespace reload on all 16 presets, one-shot file claim/delete, expiry/wrong-level/errors, raw/nav mismatch, mocked log1 and HUD",
+    "runtime": "Not deployed/tested in game; raw stadium and Agroprom anchor positions freshly re-read from installed all.spawn"
   }
 }

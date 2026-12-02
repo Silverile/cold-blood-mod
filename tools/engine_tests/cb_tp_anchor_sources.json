@@ -225,5 +225,28 @@
         199.25091552734375
       ]
     }
-  ]
+  ],
+  "followup_2026_12_02": {
+    "source": "Fresh read of installed spawns.db/all.spawn following bridge #50",
+    "rechecked": {
+      "pri_stadium_help_guard_1_walk": {
+        "point": 0,
+        "raw_position": [
+          30.40379524230957,
+          1.306581974029541,
+          358.5030212402344
+        ],
+        "level_vertex": 140229,
+        "game_vertex": 3050
+      },
+      "agr_smart_terrain_4_4": {
+        "raw_position": [
+          -1.3902100324630737,
+          7.5,
+          15.261841773986816
+        ]
+      }
+    },
+    "status": "Raw positions confirmed; runtime nav positions and physical clearance still require game log. Old wrong arrival reports occurred with volatile pending state; they do not prove these anchors are wrong."
+  }
 }

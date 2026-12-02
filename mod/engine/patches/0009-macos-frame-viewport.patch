@@ -1,0 +1,18 @@
+diff --git a/src/Layers/xrRender/R_Backend_Runtime.cpp b/src/Layers/xrRender/R_Backend_Runtime.cpp
+index 6d4133db9..4c4f24358 100644
+--- a/src/Layers/xrRender/R_Backend_Runtime.cpp
++++ b/src/Layers/xrRender/R_Backend_Runtime.cpp
+@@ -38,6 +38,13 @@ void CBackend::OnFrameBegin()
+ #endif
+         set_RT(RImplementation.Target->get_base_rt());
+         set_ZB(RImplementation.Target->get_base_zb());
++#if defined(USE_OGL) && defined(XR_PLATFORM_APPLE)
++        // Binding a framebuffer does not update GL_VIEWPORT. Menu-only frames may
++        // never call set_pass_targets, leaving the old viewport after a Retina resize.
++        curr_rt_width = Device.dwWidth;
++        curr_rt_height = Device.dwHeight;
++        SetViewport({ 0.f, 0.f, float(curr_rt_width), float(curr_rt_height), 0.f, 1.f });
++#endif
+ #endif
+ 
+         ZeroMemory(&stat, sizeof(stat));
