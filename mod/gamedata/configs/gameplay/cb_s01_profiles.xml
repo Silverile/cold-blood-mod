@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='windows-1251'?>
+<xml>
+  <character id="cb_s01_informant">
+    <class>cb_s01_informant</class>
+    <specific_character>cb_s01_informant</specific_character>
+  </character>
+  <character id="cb_s01_shpala">
+    <class>cb_s01_shpala</class>
+    <specific_character>cb_s01_shpala</specific_character>
+  </character>
+  <character id="cb_s01_chup">
+    <class>cb_s01_chup</class>
+    <specific_character>cb_s01_chup</specific_character>
+  </character>
+</xml>

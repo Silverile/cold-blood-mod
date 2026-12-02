@@ -323,7 +323,7 @@
     "tests": "Production MacWindowPolicy header: focus flags, minimized/hidden, Cmd+Tab, plain Tab, orphan/held key releases; existing production WindowMetrics header test also passed (SDL calls stubbed)",
     "mode_list": "Read from installed CoC 0007 log: 132 SDL records, 88 unique labels, 22 sizes; tools/engine_tests/macos_display_modes.json",
     "options_root_cause": "Installed ui_main_menu.script OnMenuReloaded opens Options unconditionally; triggered by passive resize UI reload, not proven to be Tab",
-    "runtime": "0008 not tested in game; focus/Options/cropping results pending. Logo cropping cause remains unconfirmed."
+    "runtime": "Human confirmed Cmd+Tab works (Claude bridge #49); monitor cropping resolved by 0009 per #53"
   },
   "binaries_changed_for_0009": [
     "tools/xray-16/bin/arm64/Release/xrRender_GL.dylib"
@@ -332,7 +332,7 @@
     "build": "Incremental Release arm64 all targets, exit 0; tools/engine_tests/build-0009.log",
     "patch_series": "Effective series 0001,0003,0004,0005,0006,0008,0009 reconstructs all 23 modified/new sources exactly from temporary base files",
     "change": "Initialize base target dimensions and GL viewport at frame begin on Apple/OpenGL; Present blit rectangles unchanged because blit does not use viewport",
-    "runtime": "Not tested in game; monitor cropping cause/result still unconfirmed"
+    "runtime": "Human confirmed monitor image whole after 0009 (Claude bridge #53, 2026-12-02); not an independent Codex visual test or all-mode validation"
   },
   "cb_tp_disk_transport_verification": {
     "command": "python3 scripts/test_cb_tp.py",

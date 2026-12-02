@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""Check generated CoC resources and run API-mocked Lua regressions with local LuaJIT."""
+import csv
+import ctypes
+from pathlib import Path
+import sys
+import xml.etree.ElementTree as ET
+
+from merge_s01_system import merge
+
+ROOT = Path(__file__).resolve().parents[1]
+CONFIG = ROOT / 'mod/gamedata/configs'
+
+
+def main():
+    rows = list(csv.DictReader((ROOT / 'mod/text/slice01_ru.csv').open(encoding='utf-8-sig', newline='')))
+    ids = [row['ID'] for row in rows]
+    assert len(set(ids)) == len(ids), 'Duplicate source IDs'
+    for path in CONFIG.rglob('*.xml'):
+        raw = path.read_bytes()
+        assert "encoding='windows-1251'" in raw.decode('cp1251').splitlines()[0]
+        # ElementTree's Expat does not accept multi-byte encoding names on all Python builds.
+        tree = ET.fromstring(raw.decode('cp1251').split('?>', 1)[1])
+        if path.name == 'st_cb_s01.xml':
+            target_ids = [s.attrib['id'] for s in tree.findall('string')]
+            assert len(target_ids) == len(set(target_ids))
+            assert set(ids) <= set(target_ids), 'Lost dialogue IDs'
+    raw = (CONFIG / 'system.ltx').read_bytes()
+    assert merge(raw) == raw, 'Registration merge is not idempotent'
+    foreign = raw.replace(b'cb_s01_dialogs', b'foreign_dialogs, cb_s01_dialogs')
+    assert merge(foreign) == foreign, 'Merge changed existing addon registrations'
+    item_text = (CONFIG / 'misc/items/cb_s01.ltx').read_text('ascii')
+    assert 'story_id' not in item_text and item_text.count(':device_pda') == 3
+    for role in ['informant', 'shpala', 'chup']:
+        assert (CONFIG / f'scripts/cb_s01/{role}.ltx').exists()
+    print(f'cb_s01 resources: {len(ids)} source IDs preserved in rus/eng; CP1251 XML; registrations idempotent; no inherited quest story IDs')
+    library = ROOT / 'tools/xray-16/bin/arm64/Release/xrLuaJIT.dylib'
+    if not library.exists():
+        raise SystemExit('Resources checked; Lua fixture NOT run: build local LuaJIT first')
+    lib = ctypes.CDLL(str(library))
+    lib.luaL_newstate.restype = ctypes.c_void_p
+    lib.luaL_openlibs.argtypes = [ctypes.c_void_p]
+    lib.luaL_loadbuffer.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t, ctypes.c_char_p]
+    lib.lua_pcall.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int]
+    lib.lua_tolstring.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.POINTER(ctypes.c_size_t)]
+    lib.lua_tolstring.restype = ctypes.c_char_p
+    lib.lua_close.argtypes = [ctypes.c_void_p]
+    state = lib.luaL_newstate()
+    if not state:
+        raise RuntimeError('Cannot create Lua state')
+    try:
+        lib.luaL_openlibs(state)
+        script = ROOT / 'mod/gamedata/scripts/cb_s01.script'
+        speakers = 'CB_PLAYERS={' + ','.join('["' + row['ID'] + '"]=true' for row in rows if row['Speaker'] == 'Kalter') + '}\n'
+        code = (f'CB_SCRIPT=[=[{script}]=]\n' + speakers + (ROOT / 'tools/engine_tests/cb_s01_test.lua').read_text()).encode()
+        status = lib.luaL_loadbuffer(state, code, len(code), b'cb_s01_test')
+        if not status:
+            status = lib.lua_pcall(state, 0, 0, 0)
+        if status:
+            raise RuntimeError(lib.lua_tolstring(state, -1, None).decode(errors='replace'))
+    finally:
+        lib.lua_close(state)
+
+
+if __name__ == '__main__':
+    main()

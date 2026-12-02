@@ -1,0 +1,132 @@
+-- Headless API-shaped regression fixture; not a replacement for CoC runtime tests.
+local function copy(t)
+    if type(t)~="table" then return t end
+    local o={};for k,v in pairs(t) do o[copy(k)]=copy(v) end;return o
+end
+local root={}
+USE_MARSHAL=true
+alife_storage_manager={get_state=function() return root end}
+local objects,online,logs,callbacks={},{},{},{}
+local current="l01_escape"
+local nextid=100
+local actor={inventory={},goodwill={}}
+function vector()
+    return {set=function(self,x,y,z) self.x=x;self.y=y;self.z=z;return self end,
+        distance_to_sqr=function(self,v) return (self.x-v.x)^2+(self.y-v.y)^2+(self.z-v.z)^2 end}
+end
+local function pos() return vector():set(1,2,3) end
+function actor:id() return 1 end
+function actor:position() return pos() end
+function actor:level_vertex_id() return 5 end
+function actor:game_vertex_id() return 7 end
+function actor:object(id)
+    if type(id)=="string" then for _,obj in pairs(self.inventory) do if obj:section()==id then return obj end end
+    else
+        assert(id>=0 and id<self:object_count(),"object(number) must be an inventory index")
+        local i=0;for _,obj in pairs(self.inventory) do if i==id then return obj end;i=i+1 end
+    end
+end
+function actor:object_count() local n=0;for _ in pairs(self.inventory) do n=n+1 end;return n end
+function actor:give_game_news(...) end
+function actor:force_set_goodwill(v,npc) self.goodwill[npc:id()]=v end
+local life={}
+function life:object(id) return objects[id] end
+function life:level_name(id) return current end
+function life:create(section,p,lv,gv,parent)
+    nextid=nextid+1
+    local se={id=nextid,position=p,m_level_vertex_id=lv,m_game_vertex_id=gv,parent=parent,section_name=function() return section end,alive=function() return true end}
+    objects[se.id]=se
+    local cl={dead=false,goodwill={},id=function() return se.id end,section=function() return section end,alive=function(self) return not self.dead end,
+        invulnerable=function(self,v) self.inv=v end,force_set_goodwill=function(self,v,n) self.goodwill[n:id()]=v end}
+    online[se.id]=cl
+    if parent==1 then actor.inventory[se.id]=cl end
+    return se
+end
+local released={}
+function life:release(se) released[se.id]=true;objects[se.id]=nil;online[se.id]=nil;actor.inventory[se.id]=nil end
+function alife() return life end
+function system_ini() return {section_exist=function() return true end} end
+function game_graph() return {valid_vertex_id=function() return true end,vertex=function() return {level_id=function() return 1 end} end} end
+function patrol(path) return {count=function() return 1 end,level_vertex_id=function() return 5 end,game_vertex_id=function() return 7 end,point=pos} end
+local marks={}
+level={name=function() return current end,object_by_id=function(id) return online[id] end,patrol_path_exists=function() return true end,
+    valid_vertex=function() return true end,vertex_position=pos,map_has_object_spot=function(id) return marks[id] and 1 or 0 end,
+    map_add_object_spot_ser=function(id) marks[id]=true end,map_remove_object_spot=function(id) marks[id]=nil end}
+db={actor=actor,storage={}}
+game={translate_string=function(id) return id end}
+xr_logic={switch_to_section=function(npc,ini,section) db.storage[npc:id()].active_section=section end}
+dialogs={free_trade_with_npc=function() end}
+function log1(s) logs[#logs+1]=s end
+function flush1() end
+function time_global() return 10000 end
+local godCommands=0
+function get_console() return {execute=function(self,command) assert(command=="g_god on");godCommands=godCommands+1 end} end
+function RegisterScriptCallback(name,func) callbacks[name]=func end
+local function fresh()
+    local env=setmetatable({},{__index=_G})
+    local chunk=assert(loadfile(CB_SCRIPT));setfenv(chunk,env);chunk();cb_s01=env;env.on_game_start();return env
+end
+local cb=fresh()
+assert(cb.start());local s=cb.status()
+assert(godCommands==1)
+assert(s.stage=="CB_NotStarted" and s.ids.informant and s.ids.shpala and not s.ids.chup)
+assert(objects[s.ids.informant].parent==65535 and objects[s.ids.shpala].parent==65535)
+assert(objects[s.ids.orders].parent==1)
+local informer=s.ids.informant
+assert(cb.start() and cb.status().ids.informant==informer)
+assert(online[informer].inv and online[informer].goodwill[1]==1000)
+cb.pass_fail();assert(cb.need_password());cb.pass_correct();assert(cb.need_trap())
+cb.trap_fail();assert(cb.blocked() and not cb.need_trap())
+current="l03_agroprom";cb.actor_on_first_update();assert(not s.ids.chup)
+current="l01_escape";cb.actor_on_first_update();assert(cb.need_trap() and not cb.blocked())
+cb.trap_correct();assert(cb.need_briefing());cb.finish_briefing();assert(s.stage=="CB_Briefed")
+local bolt=s.ids.bolts;assert(bolt and actor.inventory[bolt]);cb.finish_briefing();assert(s.ids.bolts==bolt)
+-- Replace saved root, reload module: old local tables cannot retain A's state in B.
+local saveA=copy(root)
+root={};cb=fresh();assert(cb.status()==nil);assert(cb.start());local saveB=copy(root)
+root=copy(saveA);cb=fresh();s=cb.status();assert(s.stage=="CB_Briefed" and s.flags.CB_TrapFail)
+current="l03_agroprom";cb.actor_on_first_update();s=cb.status()
+assert(s.ids.chup and s.ids.chip_box and s.ids.ledger_box)
+assert(objects[s.ids.chup].parent==65535 and objects[s.ids.chip_box].parent==65535)
+assert(objects[s.ids.chip].parent==s.ids.chip_box and objects[s.ids.ledger].parent==s.ids.ledger_box)
+assert(s.stage=="CB_Briefed") -- opening box / spawn does not grant chip
+cb.actor_on_item_take_from_box(online[s.ids.chip_box],online[s.ids.ledger]);assert(s.stage=="CB_Briefed")
+cb.knows_patron();cb.duel();assert(s.flags.CB_KnowsPatron and s.flags.CB_Duel)
+assert(online[s.ids.chup].goodwill[1]==-5000 and not online[s.ids.chup].inv)
+local fake=life:create("cb_item_chip",pos(),5,7,1);cb.actor_on_item_take(online[fake.id]);assert(s.stage=="CB_Briefed")
+actor.inventory[s.ids.chip]=online[s.ids.chip];cb.actor_on_item_take_from_box(online[s.ids.chip_box],online[s.ids.chip]);assert(s.stage=="CB_ChipHeld")
+local before=#logs;cb.actor_on_item_take(online[s.ids.chip]);assert(#logs==before)
+actor.inventory[s.ids.ledger]=online[s.ids.ledger];cb.actor_on_item_take(online[s.ids.ledger]);assert(s.flags.CB_HasLedger)
+local chip=s.ids.chip
+actor.inventory[chip]=nil;cb.actor_on_first_update();assert(s.stage=="CB_Recovery")
+actor.inventory[chip]=online[chip];cb.actor_on_first_update();assert(s.stage=="CB_ChipHeld")
+local saveEnd=copy(root);root=copy(saveEnd);cb=fresh();s=cb.status();assert(s.flags.CB_HasLedger and s.flags.CB_ChipTaken and s.stage=="CB_ChipHeld")
+local n=nextid;cb.actor_on_first_update();assert(nextid==n)
+-- Owned NPC disappearing must not duplicate; reused ID of another section must never be deleted.
+objects[s.ids.chup]=nil;online[s.ids.chup]=nil;cb.actor_on_first_update();assert(nextid==n)
+local replaced=s.ids.informant;objects[replaced]={id=replaced,section_name=function() return "stalker" end}
+cb.reset();assert(objects[replaced] and not released[replaced]);assert(released[bolt]);assert(objects[fake.id]);assert(cb.status()==nil)
+-- Existing vanilla bolts are neither duplicated nor removed by reset.
+root={};current="l01_escape";local vanillaBolt=life:create("bolt",pos(),5,7,1)
+cb=fresh();cb.start();cb.pass_correct();cb.trap_correct();cb.finish_briefing();assert(not cb.status().ids.bolts)
+cb.reset();assert(objects[vanillaBolt.id])
+-- Compile all graph branches and resolve every exported action/precondition/script-text.
+local phraseCount=0
+for _,init in ipairs({"init_contact","init_shpala","init_chup"}) do
+    local graph={}
+    local dialog={AddPhrase=function(self,label,id,parent,goodwill)
+        assert(not graph[id]);assert(id=="0" or graph[parent])
+        local depth=id=="0" and 0 or graph[parent].depth+1
+        if not label:find("CB_S01_X_",1,true) then
+            assert((CB_PLAYERS[label] or false)==(depth%2==1),"wrong speaker turn: "..label)
+        end
+        graph[id]={parent=parent,label=label,depth=depth};phraseCount=phraseCount+1
+        return {GetPhraseScript=function() return {
+            AddAction=function(self,name) assert(type(cb[name:match("%.(.+)$")])=="function") end,
+            AddPrecondition=function(self,name) assert(type(cb[name:match("%.(.+)$")])=="function") end,
+            SetScriptText=function(self,name) assert(type(cb[name:match("%.(.+)$")])=="function") end} end}
+    end}
+    cb[init](dialog);assert(graph["0"])
+end
+USE_MARSHAL=false;assert(not pcall(cb.start));USE_MARSHAL=true
+print("cb_s01: state isolation/reload, spawn parents, password/trap, bolts, item ownership, recovery, cleanup, dialogue graph OK ("..phraseCount.." phrases); mocked engine API")

@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""Regenerate cb_s01 XML/LTX from the dialogue CSV; optional merge of an unpacked CoC system.ltx."""
+import sys,csv,re,hashlib,argparse,json,xml.etree.ElementTree as ET
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from merge_s01_system import merge
+parser=argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--base-system',type=Path,help='optional unpacked system.ltx to merge; no installation')
+args=parser.parse_args()
+project=Path(__file__).resolve().parents[1]
+root=project/'mod/gamedata/configs'
+base=None
+if args.base_system:
+    base=args.base_system.read_bytes();(root/'system.ltx').write_bytes(merge(base))
+strings={}
+for r in csv.DictReader((project/'mod/text/slice01_ru.csv').open(encoding='utf-8-sig',newline='')):
+    text=r['Text']
+    if r['Speaker']=='Kalter' and text.startswith('(') and text.endswith(')'):text=text[1:-1]
+    else:text=re.sub(r'\([^)]*\)\s*','',text)
+    strings[r['ID']]=text.strip()
+extra={'CB_S01_X_ACK':'Понял.','CB_S01_X_NEXT':'Дальше.','CB_S01_X_CONTACT':'Осведомитель','CB_S01_X_SHPALA':'Шпала','CB_S01_X_CHUPRENKO':'Капитан Чупренко','CB_S01_X_START':'Гость от Ведомства: найти осведомителя в деревне новичков.','CB_S01_X_BRIEFED':'Задание: найти Чупренко и блок управления во дворе НИИ «Агропром».','CB_S01_X_TRAP_WAIT':'Уйдите с Кордона и вернитесь, прежде чем повторять проверку.','CB_S01_X_ITER_END':'Плата у вас. Первая итерация закончена; сдача и обмен пока не реализованы.','CB_S01_X_CHIP_NAME':'Плата ЦМТ','CB_S01_X_LEDGER_NAME':'Записи Чупренко','CB_S01_X_ORDERS_NAME':'Указание Ведомства','CB_S01_X_CHIP_BOX':'Блок управления «Пурги-Д»','CB_S01_X_LEDGER_BOX':'Тайник Чупренко'}
+extra["CB_S01_X_DEV_GOD"]="Тестовая сборка: бессмертие включено. Выключить: cb_tp.god(false)."
+strings.update(extra)
+for lang in ['rus','eng']:
+    table=ET.Element('string_table')
+    for k,v in sorted(strings.items()):ET.SubElement(ET.SubElement(table,'string',id=k),'text').text=v
+    ET.indent(table);ET.ElementTree(table).write(root/f'text/{lang}/st_cb_s01.xml',encoding='windows-1251',xml_declaration=True)
+profiles=ET.Element('xml');characters=ET.Element('xml')
+for role,title,visual,dialog in [('informant','CB_S01_X_CONTACT','actors\\stalker_neutral\\stalker_neytral_balon_1','cb_s01_contact'),('shpala','CB_S01_X_SHPALA','actors\\stalker_neutral\\stalker_neutral_1','cb_s01_shpala'),('chup','CB_S01_X_CHUPRENKO','actors\\stalker_soldier\\stalker_soldier_3_beret','cb_s01_chup')]:
+    ident='cb_s01_'+role
+    ch=ET.SubElement(profiles,'character',id=ident);ET.SubElement(ch,'class').text=ident;ET.SubElement(ch,'specific_character').text=ident
+    sp=ET.SubElement(characters,'specific_character',id=ident,no_random='1')
+    fields={'name':title,'icon':'ui_inGame2_neutral_1','class':ident,'community':'army' if role=='chup' else 'stalker','terrain_sect':'stalker_terrain','rank':'500','reputation':'0','visual':visual,'snd_config':'characters_voice\\human_01\\stalker\\','supplies':'[spawn] \\n wpn_pm \\n ammo_9x18_fmj = 2 \\n device_torch \\n','start_dialog':dialog}
+    for k,v in fields.items():ET.SubElement(sp,k).text=v
+    ET.SubElement(sp,'money',min='100',max='100',infinitive='0')
+for name,tree in [('cb_s01_profiles',profiles),('cb_s01_characters',characters)]:
+    ET.indent(tree);ET.ElementTree(tree).write(root/f'gameplay/{name}.xml',encoding='windows-1251',xml_declaration=True)
+dialogs=ET.Element('game_dialogs')
+for role in ['contact','shpala','chup']:
+    d=ET.SubElement(dialogs,'dialog',id='cb_s01_'+role)
+    ET.SubElement(d,'precondition').text='cb_s01.is_'+role
+    ET.SubElement(d,'init_func').text='cb_s01.init_'+role
+ET.indent(dialogs);ET.ElementTree(dialogs).write(root/'gameplay/cb_s01_dialogs.xml',encoding='windows-1251',xml_declaration=True)
+paths={'informant':'esc_smart_terrain_2_12_patrol_4_walk','shpala':'esc_smart_terrain_2_12_walker_4_walk','chup':'agr_smart_terrain_1_6_walker_2_walk'}
+for role,path in paths.items():
+    trade='trade = misc\\trade\\trade_sidorovich.ltx\n' if role=='informant' else ''
+    text=f'[logic]\nactive = walker@idle\n{trade}\n[walker@idle]\npath_walk = {path}\ndef_state_standing = guard\ninvulnerable = {"false" if role=="chup" else "true"}\ncombat_ignore_cond = true\ncombat_ignore_keep_when_attacked = true\nmeet = meet@cb\n\n[meet@cb]\nuse = true\nuse_wpn = true\nmeet_dialog = cb_s01_{"contact" if role=="informant" else role}\nclose_snd_hello = nil\nclose_snd_bye = nil\n'
+    if role=='chup':text+=f'\n[walker@fight]\npath_walk = {path}\ndef_state_standing = guard\ninvulnerable = false\ncombat_ignore_cond = false\ncombat_ignore_keep_when_attacked = false\nmeet = no_meet\n'
+    (root/f'scripts/cb_s01/{role}.ltx').write_text(text,encoding='ascii')
+parts=['; CoC 1.4.22; temporary vanilla models/icons.']
+for role in paths:
+    parts.append(f'[cb_s01_{role}]:stalker\ncharacter_profile = cb_s01_{role}\ncommunity = {"army" if role=="chup" else "stalker"}\ncustom_data = scripts\\cb_s01\\{role}.ltx\nspec_rank = veteran\n')
+for kind,name,desc in [('chip','CB_S01_X_CHIP_NAME','CB_S01_PRK_001'),('ledger','CB_S01_X_LEDGER_NAME','CB_S01_LED_002'),('orders','CB_S01_X_ORDERS_NAME','CB_S01_ORD_002')]:
+    parts.append(f'[cb_item_{kind}]:device_pda\nvisual = dynamics\\equipments\\quest\\notes_writing_book_1.ogf\ninv_weight = 0.05\ninv_grid_width = 2\ninv_grid_height = 1\ninv_grid_x = 2\ninv_grid_y = 7\ncost = 0\ninv_name = {name}\ninv_name_short = {name}\ndescription = {desc}\nquest_item = true\ncan_trade = false\ndefault_to_ruck = true\n')
+parts += ['[cb_s01_chip_box]:inventory_box\n','[cb_s01_ledger_box]:inventory_box\n']
+(root/'misc/items/cb_s01.ltx').write_text('\n'.join(parts),encoding='ascii')
+source_path=project/'tools/engine_tests/cb_s01_sources.json'
+meta=json.loads(source_path.read_text()) if source_path.exists() else {}
+if base is not None:
+    meta['system_baseline_sha256']=hashlib.sha256(base).hexdigest()
+meta.update({'system_baseline':'installed CoC configs.db/configs/system.ltx','storage':'alife_storage_manager.get_state(), full-table marshal in paired .scoc','encoding':'windows-1251 XML in rus and eng; current installed language=eng','temporary_item_base':'device_pda with vanilla quest-book visual/grid; no inherited story_id','container_base':'inventory_box from misc/devices.ltx'})
+source_path.write_text(json.dumps(meta,indent=2)+'\n')
+print('Built cb_s01 resources; game directories unchanged')

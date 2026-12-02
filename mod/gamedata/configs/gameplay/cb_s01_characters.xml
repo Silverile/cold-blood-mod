@@ -1,0 +1,45 @@
+<?xml version='1.0' encoding='windows-1251'?>
+<xml>
+  <specific_character id="cb_s01_informant" no_random="1">
+    <name>CB_S01_X_CONTACT</name>
+    <icon>ui_inGame2_neutral_1</icon>
+    <class>cb_s01_informant</class>
+    <community>stalker</community>
+    <terrain_sect>stalker_terrain</terrain_sect>
+    <rank>500</rank>
+    <reputation>0</reputation>
+    <visual>actors\stalker_neutral\stalker_neytral_balon_1</visual>
+    <snd_config>characters_voice\human_01\stalker\</snd_config>
+    <supplies>[spawn] \n wpn_pm \n ammo_9x18_fmj = 2 \n device_torch \n</supplies>
+    <start_dialog>cb_s01_contact</start_dialog>
+    <money min="100" max="100" infinitive="0" />
+  </specific_character>
+  <specific_character id="cb_s01_shpala" no_random="1">
+    <name>CB_S01_X_SHPALA</name>
+    <icon>ui_inGame2_neutral_1</icon>
+    <class>cb_s01_shpala</class>
+    <community>stalker</community>
+    <terrain_sect>stalker_terrain</terrain_sect>
+    <rank>500</rank>
+    <reputation>0</reputation>
+    <visual>actors\stalker_neutral\stalker_neutral_1</visual>
+    <snd_config>characters_voice\human_01\stalker\</snd_config>
+    <supplies>[spawn] \n wpn_pm \n ammo_9x18_fmj = 2 \n device_torch \n</supplies>
+    <start_dialog>cb_s01_shpala</start_dialog>
+    <money min="100" max="100" infinitive="0" />
+  </specific_character>
+  <specific_character id="cb_s01_chup" no_random="1">
+    <name>CB_S01_X_CHUPRENKO</name>
+    <icon>ui_inGame2_neutral_1</icon>
+    <class>cb_s01_chup</class>
+    <community>army</community>
+    <terrain_sect>stalker_terrain</terrain_sect>
+    <rank>500</rank>
+    <reputation>0</reputation>
+    <visual>actors\stalker_soldier\stalker_soldier_3_beret</visual>
+    <snd_config>characters_voice\human_01\stalker\</snd_config>
+    <supplies>[spawn] \n wpn_pm \n ammo_9x18_fmj = 2 \n device_torch \n</supplies>
+    <start_dialog>cb_s01_chup</start_dialog>
+    <money min="100" max="100" infinitive="0" />
+  </specific_character>
+</xml>

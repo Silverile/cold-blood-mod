@@ -1,0 +1,308 @@
+-- CoC 1.4.22 + OpenXRay; ASCII source. State is owned by CoC's per-save marshal storage.
+local version=1
+local tick=nil
+local defs={
+    informant={section="cb_s01_informant",level="l01_escape",path="esc_smart_terrain_2_12_patrol_4_walk",title="CB_S01_X_CONTACT"},
+    shpala={section="cb_s01_shpala",level="l01_escape",path="esc_smart_terrain_2_12_walker_4_walk",title="CB_S01_X_SHPALA"},
+    chup={section="cb_s01_chup",level="l03_agroprom",path="agr_smart_terrain_1_6_walker_2_walk",title="CB_S01_X_CHUPRENKO"},
+    chip_box={section="cb_s01_chip_box",level="l03_agroprom",path="agr_smart_terrain_1_6_guard_6_walk",title="CB_S01_X_CHIP_BOX"},
+    ledger_box={section="cb_s01_ledger_box",level="l03_agroprom",path="agr_smart_terrain_1_6_near_2_walker_1_walk",title="CB_S01_X_LEDGER_BOX"},
+    chip={section="cb_item_chip"},ledger={section="cb_item_ledger"},orders={section="cb_item_orders"},bolts={section="bolt"}
+}
+local function logmsg(text)
+    log1("[CB_S01] "..tostring(text))
+    if flush1 then flush1() end
+end
+local function text(id) return game.translate_string(id) end
+local function notify(id)
+    logmsg("message "..id)
+    if db and db.actor then db.actor:give_game_news("CB S01",text(id),"ui_iconsTotal_grouping",0,7000,0) end
+end
+local function error_msg(message) logmsg("ERROR: "..tostring(message));return false end
+local function ready() return db and db.actor and alife()~=nil end
+local function root()
+    if USE_MARSHAL~=true then error("cb_s01 requires CoC USE_MARSHAL / paired .scoc save") end
+    return alife_storage_manager.get_state()
+end
+local function state() return ready() and root().cb_s01 or nil end
+local function active()
+    local s=state()
+    return s and s.version==version and s.enabled and s or nil
+end
+local function set_stage(s,value)
+    if s.stage~=value then logmsg(s.stage.." -> "..value);s.stage=value end
+end
+local function owned(s,kind)
+    local id=s.ids[kind]
+    local se=id and alife():object(id)
+    if se and se:section_name()==defs[kind].section then return se end
+end
+local function client(s,kind)
+    local se=owned(s,kind)
+    return se and level.object_by_id(se.id)
+end
+local function point(def)
+    assert(level.name()==def.level,"wrong level for anchor "..def.path)
+    assert(level.patrol_path_exists(def.path),"missing patrol "..def.path)
+    local p=patrol(def.path);assert(p:count()>0,"empty patrol")
+    local lvid,gvid=p:level_vertex_id(0),p:game_vertex_id(0)
+    assert(level.valid_vertex(lvid) and game_graph():valid_vertex_id(gvid),"invalid anchor vertex")
+    assert(alife():level_name(game_graph():vertex(gvid):level_id())==def.level,"anchor belongs to wrong level")
+    local raw,v=p:point(0),level.vertex_position(lvid)
+    assert((raw.x-v.x)^2+(raw.z-v.z)^2<=64 and math.abs(raw.y-v.y)<=4,"anchor/nav mismatch")
+    return vector():set(v.x,v.y+.15,v.z),lvid,gvid
+end
+local function marker(id,title)
+    if level.map_has_object_spot(id,"secondary_task_location")==0 then
+        level.map_add_object_spot_ser(id,"secondary_task_location",text(title))
+    end
+end
+local function create(s,kind,parent)
+    if s.created[kind] then return owned(s,kind) end -- dead/removed entities never silently respawn
+    local def=defs[kind]
+    local pos,lvid,gvid
+    if parent then pos,lvid,gvid=parent.position,parent.m_level_vertex_id,parent.m_game_vertex_id
+    elseif def.path then pos,lvid,gvid=point(def)
+    else pos,lvid,gvid=db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id() end
+    local parent_id=parent and parent.id or (def.path and 65535 or db.actor:id())
+    local obj=alife():create(def.section,pos,lvid,gvid,parent_id)
+    assert(obj,"spawn failed: "..kind)
+    s.ids[kind]=obj.id;s.created[kind]=true
+    logmsg("spawn "..kind.." id="..obj.id.." section="..def.section)
+    if def.title then marker(obj.id,def.title) end
+    return obj
+end
+local function configure(s,kind,npc)
+    npc=npc or client(s,kind)
+    if not npc or not npc:alive() then return end
+    local hostile=kind=="chup" and s.flags.CB_Duel
+    npc:invulnerable(kind~="chup")
+    npc:force_set_goodwill(hostile and -5000 or 1000,db.actor)
+    db.actor:force_set_goodwill(hostile and -5000 or 1000,npc)
+    if hostile then
+        local st=db.storage[npc:id()]
+        if st and st.ini and st.active_section~="walker@fight" then
+            xr_logic.switch_to_section(npc,st.ini,"walker@fight")
+        end
+    end
+end
+local function ensure_scene(s)
+    if level.name()=="l01_escape" then
+        create(s,"informant");create(s,"shpala")
+        configure(s,"informant");configure(s,"shpala")
+    elseif level.name()=="l03_agroprom" and s.stage~="CB_NotStarted" then
+        create(s,"chup")
+        local box=create(s,"chip_box");if box then create(s,"chip",box) end
+        box=create(s,"ledger_box");if box then create(s,"ledger",box) end
+        configure(s,"chup")
+    end
+end
+local function held(s,kind)
+    local id=s.ids[kind];if not id then return false end
+    -- object(number) is an inventory INDEX, not a network object ID.
+    for i=0,db.actor:object_count()-1 do
+        local obj=db.actor:object(i)
+        if obj and obj:id()==id and obj:section()==defs[kind].section then return true end
+    end
+    return false
+end
+local function reconcile(s)
+    if held(s,"chip") then
+        set_stage(s,"CB_ChipHeld")
+        if not s.flags.CB_ChipTaken then
+            s.flags.CB_ChipTaken=true;notify("CB_S01_PRK_002");notify("CB_S01_X_ITER_END")
+        end
+    elseif s.stage=="CB_ChipHeld" then set_stage(s,"CB_Recovery") end
+    if held(s,"ledger") and not s.flags.CB_HasLedger then
+        s.flags.CB_HasLedger=true;notify("CB_S01_LED_002");notify("CB_S01_LED_003")
+    end
+end
+local function update()
+    local s=active();if not s then return end
+    if s.flags.CB_TrapBlocked then
+        if level.name()~="l01_escape" then s.flags.CB_TrapLeft=true
+        elseif s.flags.CB_TrapLeft then s.flags.CB_TrapBlocked=false;logmsg("trap retry unlocked after level return") end
+    end
+    ensure_scene(s);reconcile(s)
+    if level.name()=="l03_agroprom" and s.stage~="CB_NotStarted" then
+        local se=owned(s,"chup")
+        if se and not se:alive() then
+            if not s.flags.CB_ChupDead then s.flags.CB_ChupDead=true;notify("CB_S01_CHU_020") end
+        elseif se and not s.flags.CB_ChallengeAnnounced and db.actor:position():distance_to_sqr(se.position)<625 then
+            s.flags.CB_ChallengeAnnounced=true;notify("CB_S01_CHU_001")
+        end
+        if not s.flags.CB_RadioHeard and se and db.actor:position():distance_to_sqr(se.position)<5625 then
+            s.flags.CB_RadioHeard=true;notify("CB_S01_AGR_001");notify("CB_S01_AGR_002")
+        end
+    end
+end
+function actor_on_first_update() local ok,err=pcall(update);if not ok then error_msg(err) end end
+function actor_on_update()
+    local now=time_global()
+    if tick and now>=tick and now-tick<750 then return end
+    tick=now;actor_on_first_update()
+end
+function actor_on_item_take(item)
+    local s=active();if not s or not item then return end
+    if item:id()==s.ids.chip or item:id()==s.ids.ledger then reconcile(s) end
+end
+function actor_on_item_take_from_box(box,item) actor_on_item_take(item) end
+function npc_on_net_spawn(npc,se)
+    local s=active();if not s or not npc then return end
+    for _,kind in ipairs({"informant","shpala","chup"}) do
+        if s.ids[kind]==npc:id() then configure(s,kind,npc);return end
+    end
+end
+function on_game_start()
+    RegisterScriptCallback("actor_on_first_update",actor_on_first_update)
+    RegisterScriptCallback("actor_on_update",actor_on_update)
+    RegisterScriptCallback("actor_on_item_take",actor_on_item_take)
+    RegisterScriptCallback("actor_on_item_take_from_box",actor_on_item_take_from_box)
+    RegisterScriptCallback("npc_on_net_spawn",npc_on_net_spawn)
+end
+function start()
+    if not ready() then return error_msg("load a separate scouting save first") end
+    for _,def in pairs(defs) do
+        if not system_ini():section_exist(def.section) then return error_msg("missing section "..def.section.."; install configs and restart game") end
+    end
+    -- Development-only, explicitly requested for the test build. Not reapplied by update/load.
+    get_console():execute("g_god on")
+    logmsg("development build: g_god on; disable with cb_tp.god(false)")
+    notify("CB_S01_X_DEV_GOD")
+    local s=state()
+    if s then
+        if s.version~=version then return error_msg("unsupported saved version; reset explicitly") end
+        logmsg("already started: "..s.stage);return true
+    end
+    root().cb_s01={version=version,enabled=true,stage="CB_NotStarted",ids={},created={},flags={CB_EolTone=0}}
+    s=state();create(s,"orders");notify("CB_S01_X_START")
+    on_game_start();actor_on_first_update();return true
+end
+function reset()
+    if not ready() then return error_msg("load a save first") end
+    local s=state();if not s then logmsg("already reset");return true end
+    -- Children before boxes; only matching owned IDs, never vanilla NPCs or reused IDs.
+    for _,kind in ipairs({"chip","ledger","orders","bolts","chip_box","ledger_box","informant","shpala","chup"}) do
+        local se=owned(s,kind)
+        if se then
+            if defs[kind].title then level.map_remove_object_spot(se.id,"secondary_task_location") end
+            alife():release(se,true)
+        end
+    end
+    root().cb_s01=nil;logmsg("reset complete (world/faction history is not rewound)");return true
+end
+function status()
+    local s=state();if not s then logmsg("CB_NotStarted active=false");return end
+    logmsg("state="..s.stage.." version="..s.version)
+    for k,v in pairs(s.flags) do logmsg(k.."="..tostring(v)) end
+    for k,v in pairs(s.ids) do logmsg("id "..k.."="..v) end
+    return s
+end
+local function npc_is(a,b,kind)
+    local s=active();if not s then return false end
+    local id=s.ids[kind]
+    return (a and a:id()==id or b and b:id()==id) and true or false
+end
+function is_contact(a,b) return npc_is(a,b,"informant") end
+function is_shpala(a,b) return npc_is(a,b,"shpala") end
+function is_chup(a,b)
+    local s=active()
+    return s and s.stage~="CB_NotStarted" and not s.flags.CB_Duel and npc_is(a,b,"chup") or false
+end
+function need_password() local s=active();return s and s.stage=="CB_NotStarted" and not s.flags.CB_PassOK or false end
+function need_trap() local s=active();return s and s.stage=="CB_NotStarted" and s.flags.CB_PassOK and not s.flags.CB_TrapOK and not s.flags.CB_TrapBlocked or false end
+function need_briefing() local s=active();return s and s.stage=="CB_NotStarted" and s.flags.CB_TrapOK or false end
+function blocked() local s=active();return s and s.flags.CB_TrapBlocked or false end
+function briefed() local s=active();return s and s.stage~="CB_NotStarted" or false end
+function shpala_first() local s=active();return s and not s.flags.CB_ShpalaSpoken or false end
+function shpala_repeat() return not shpala_first() end
+function pass_correct() active().flags.CB_PassOK=true;logmsg("password accepted") end
+function pass_fail() active().flags.CB_PassFail=true;logmsg("CB_PassFail=true") end
+function trap_correct() active().flags.CB_TrapOK=true;logmsg("trap rejected correctly") end
+function trap_fail()
+    local f=active().flags;f.CB_TrapFail=true;f.CB_TrapBlocked=true;f.CB_TrapLeft=false
+    logmsg("CB_TrapFail=true; retry requires leaving Cordon");notify("CB_S01_X_TRAP_WAIT")
+end
+function shpala_done() active().flags.CB_ShpalaSpoken=true end
+function give_bolts()
+    local s=active();if s.flags.CB_BoltsGiven then return end
+    if not db.actor:object("bolt") then
+        create(s,"bolts")
+    end
+    s.flags.CB_BoltsGiven=true;logmsg("CB_Item_Bolts -> vanilla bolt (one grant)")
+end
+function finish_briefing()
+    local s=active();if not s.flags.CB_TrapOK then return end
+    give_bolts();set_stage(s,"CB_Briefed");notify("CB_S01_X_BRIEFED")
+end
+function knows_patron() active().flags.CB_KnowsPatron=true;logmsg("CB_KnowsPatron=true") end
+function duel()
+    local s=active();s.flags.CB_Duel=true;logmsg("captain duel: no global army ceasefire")
+    configure(s,"chup")
+end
+function trade(a,b) dialogs.free_trade_with_npc(a,b) end
+function contact_greeting()
+    local s=active();if not s then return text("CB_S01_X_ACK") end
+    if s.stage~="CB_NotStarted" then return text(s.stage=="CB_Briefed" and "CB_S01_SID_040" or "CB_S01_X_ITER_END") end
+    if s.flags.CB_TrapBlocked then return text("CB_S01_SID_013") end
+    if s.flags.CB_TrapOK then return text("CB_S01_SID_020") end
+    if s.flags.CB_PassOK then return text(s.flags.CB_TrapFail and "CB_S01_SID_014" or "CB_S01_SID_010") end
+    if s.flags.CB_PassFail then return text("CB_S01_SID_007") end
+    return text("CB_S01_SID_001").."\n"..text("CB_S01_SID_002")
+end
+function shpala_greeting() return text(shpala_first() and "CB_S01_SHP_001" or "CB_S01_SHP_010") end
+-- Build a stable graph once; preconditions and script text are evaluated at conversation time.
+local function builder(dialog)
+    local id=0
+    return function(parent,label,action,condition,script)
+        local n=tostring(id);id=id+1
+        local phrase=assert(dialog:AddPhrase(label,n,parent or "",-10000))
+        local helper=phrase:GetPhraseScript()
+        if action then helper:AddAction("cb_s01."..action) end
+        if condition then helper:AddPrecondition("cb_s01."..condition) end
+        if script then helper:SetScriptText("cb_s01."..script) end
+        return n
+    end
+end
+local function briefing_tree(add,parent,condition)
+    local a=add(parent,"CB_S01_SID_021",nil,condition)
+    for _,pair in ipairs({{"022","023"},{"024","025"},{"026","027"}}) do
+        local n=add(a,"CB_S01_SID_"..pair[1]);a=add(n,"CB_S01_SID_"..pair[2])
+    end
+    local n=add(a,"CB_S01_SID_028")
+    local ask=add(n,"CB_S01_SID_029")
+    local cover=add(ask,"CB_S01_SID_030")
+    local continue=add(cover,"CB_S01_X_NEXT")
+    local bolts=add(continue,"CB_S01_SID_031","give_bolts")
+    local skip=add(n,"CB_S01_X_NEXT");local bolts2=add(skip,"CB_S01_SID_031","give_bolts")
+    for _,p in ipairs({bolts,bolts2}) do local ack=add(p,"CB_S01_SID_032");add(ack,"CB_S01_SID_033","finish_briefing") end
+end
+local function trap_tree(add,parent,condition)
+    local good=add(parent,"CB_S01_SID_011","trap_correct",condition)
+    local welcome=add(good,"CB_S01_SID_020");briefing_tree(add,welcome)
+    local bad=add(parent,"CB_S01_SID_012","trap_fail",condition);add(bad,"CB_S01_SID_013")
+end
+function init_contact(dialog)
+    local add=builder(dialog);local r=add(nil,"CB_S01_SID_001",nil,nil,"contact_greeting")
+    local good=add(r,"CB_S01_SID_003","pass_correct","need_password")
+    local trap=add(good,"CB_S01_SID_010");trap_tree(add,trap)
+    for _,id in ipairs({"004","005"}) do local bad=add(r,"CB_S01_SID_"..id,"pass_fail","need_password");add(bad,"CB_S01_SID_006") end
+    trap_tree(add,r,"need_trap");briefing_tree(add,r,"need_briefing")
+    add(r,"CB_S01_X_ACK",nil,"blocked")
+    add(r,"CB_S01_SID_041","trade","briefed");add(r,"CB_S01_X_ACK",nil,"briefed")
+end
+function init_shpala(dialog)
+    local add=builder(dialog);local r=add(nil,"CB_S01_SHP_001",nil,nil,"shpala_greeting")
+    for _,pair in ipairs({{"002","005"},{"003","006"},{"004","007"}}) do
+        local a=add(r,"CB_S01_SHP_"..pair[1],"shpala_done","shpala_first");add(a,"CB_S01_SHP_"..pair[2])
+    end
+    add(r,"CB_S01_SHP_011",nil,"shpala_repeat")
+end
+function init_chup(dialog)
+    local add=builder(dialog);local r=add(nil,"CB_S01_CHU_001")
+    local silent=add(r,"CB_S01_CHU_002");add(silent,"CB_S01_CHU_010","duel")
+    for _,pair in ipairs({{"003","004","knows_patron"},{"005","006"}}) do
+        local a=add(r,"CB_S01_CHU_"..pair[1]);local n=add(a,"CB_S01_CHU_"..pair[2],pair[3])
+        local proceed=add(n,"CB_S01_CHU_002");add(proceed,"CB_S01_CHU_010","duel")
+    end
+end
