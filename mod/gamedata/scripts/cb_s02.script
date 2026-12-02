@@ -177,6 +177,40 @@ end
 local function scout_enabled(s)
     return s and not s.resetting and s.stage=="CB2_Deal" and s.flags.CB2_Following and s.flags.CB2_ScoutCarry~=false and not cb_s02_scene.active(s)
 end
+local function scout_threat(s,q)
+    local threat=nil
+    -- No moving a combat planner that currently owns an enemy/cover solution.
+    for _,kind in ipairs(roles) do
+        local se=owned(s,kind)
+        local npc=se and se:alive() and npc_level(se)==level.name() and level.object_by_id(se.id)
+        if npc and npc:best_enemy() then return "member in combat: "..kind end
+    end
+    level.iterate_online_objects(function(obj)
+        if party_id(s,obj:id()) or not (IsStalker(obj) or IsMonster(obj)) or not obj:alive() then return false end
+        local p=obj:position()
+        if (p.x-q.x)^2+(p.y-q.y)^2+(p.z-q.z)^2<=3600 and
+            (db.actor:relation(obj)==game_object.enemy or obj:relation(db.actor)==game_object.enemy) then
+            threat="hostile at destination id="..obj:id();return true
+        end
+        return false
+    end)
+    return threat
+end
+local function block_scout(s,q,reason)
+    s.scout_request=nil
+    s.scout_blocked={level=q.level,x=q.x,y=q.y,z=q.z}
+    logmsg("scout carry REFUSED: "..reason.."; use cb_s02.debug_prepare_scene() for isolated 2a")
+    news("SCENE_BLOCKED")
+end
+local function scout_transit_blocked(s)
+    local q=s.scout_blocked
+    if not q then return false end
+    local p=db.actor:position()
+    if q.level~=level.name() or (p.x-q.x)^2+(p.y-q.y)^2+(p.z-q.z)^2>3600 or not scout_threat(s,q) then
+        s.scout_blocked=nil;return false
+    end
+    return true
+end
 local function scout_slot(npc,q,occupied)
     local center=vector():set(q.x,q.y,q.z)
     local base=q.level_vertex
@@ -198,6 +232,12 @@ local function scout_slot(npc,q,occupied)
                 local distance=(p.x-q.x)^2+(p.z-q.z)^2
                 local free=math.abs(p.y-floor)<.65 and distance>=2.25 and distance<=36
                 if free then
+                    -- Prove a reverse straight nav traversal back to the actor's base cell.
+                    local d=math.sqrt(distance)
+                    local back=level.vertex_in_direction(lv,vector():set((center.x-p.x)/d,0,(center.z-p.z)/d),d+.1)
+                    free=back==base
+                end
+                if free then
                     for _,other in ipairs(occupied) do
                         if math.abs(p.y-other.y)<1.5 and (p.x-other.x)^2+(p.z-other.z)^2<1.44 then free=false;break end
                     end
@@ -211,6 +251,8 @@ local function scout_update(s)
     local q=s.scout_request
     if not q then return false end
     if not scout_enabled(s) or q.level~=level.name() then s.scout_request=nil;return false end
+    local threat=scout_threat(s,q)
+    if threat then block_scout(s,q,threat);return false end
     q.tries=q.tries+1
     if q.tries>16 then logmsg("scout carry expired; no free cell/client for remaining members");s.scout_request=nil;return false end
     local occupied={{x=q.x,y=q.y,z=q.z,id=db.actor:id()}}
@@ -257,7 +299,9 @@ function scout_arrival(p)
     if not scout_enabled(s) or p.level~=level.name() or not allowed() then return false end
     local q={level=p.level,x=p.x,y=p.y,z=p.z,level_vertex=p.level_vertex,pending={},rehomed={},tries=0}
     for _,kind in ipairs(roles) do local se=owned(s,kind);if se and se:alive() then q.pending[kind]=se.id end end
-    s.scout_request=q
+    local threat=scout_threat(s,q)
+    if threat then block_scout(s,q,threat);return false end
+    s.scout_blocked=nil;s.scout_request=q
     logmsg("scout arrival "..p.level.."; collecting live followers")
     scout_update(s) -- online same-level members arrive immediately; others persist across load
     return true
@@ -299,6 +343,7 @@ local function update()
     if level.name()=="l05_bar" then for _,kind in ipairs(roles) do spawn(s,kind) end end
     local all_near=true
     local transferred=scout_update(s)
+    local transit_blocked=scout_transit_blocked(s)
     for index,kind in ipairs(roles) do
         context="member/"..kind
         local se=owned(s,kind)
@@ -311,7 +356,7 @@ local function update()
                 if not s.flags.CB2_KorsarDead then s.flags.CB2_KorsarDead=true;news("K_DEAD") end
             else stage(s,"CB2_Failed");s.flags.CB2_Following=false;news("FAILED");return end
         elseif s.flags.CB2_Following and allowed() and npc_level(se)~=level.name() then
-            if not transferred then transfer(s,kind,index,se);transferred=true end
+            if not transferred and not transit_blocked then transfer(s,kind,index,se);transferred=true end
             all_near=false
         elseif npc_level(se)==level.name() then
             configure(s,kind)
@@ -370,6 +415,10 @@ function status()
     local s=state();if not s then logmsg("inactive");return nil end
     logmsg("stage="..s.stage.." version="..s.version.." level="..level.name().." resetting="..tostring(s.resetting))
     if s.scene then logmsg("scene phase="..s.scene.phase.." active="..tostring(s.scene.active).." checkpoint_requested="..tostring(s.scene.checkpoint_requested)) end
+    if s.scene then
+        for id,section in pairs(s.scene.blockers or {}) do logmsg("scene blocker id="..id.." section="..section) end
+        for id,record in pairs(s.scene.isolated or {}) do logmsg("scene isolated id="..id.." section="..record.section) end
+    end
     for k,v in pairs(s.flags) do logmsg(k.."="..tostring(v)) end
     for k,id in pairs(s.ids) do
         local se=owned(s,k)
@@ -405,6 +454,7 @@ function can_scene_cancel() return cb_s02_scene.active(live()) end
 function prepare_scene(a,b) if member_is(a,b) then return cb_s02_scene.prepare(live()) end;return false end
 function cancel_scene(a,b) if member_is(a,b) then return cb_s02_scene.cancel(live(),true) end;return false end
 -- Explicit recovery helper if the actor cannot reach a staged NPC.
+function debug_prepare_scene() local s=live();return s and cb_s02_scene.prepare(s) or false end
 function debug_cancel_scene() local s=live();return s and cb_s02_scene.cancel(s,true) or false end
 function follow(a,b)
     local s=live();if not member_is(a,b) or not can_group_orders() then return false end

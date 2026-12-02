@@ -1,0 +1,164 @@
+diff --git a/src/xrGame/action_planner.h b/src/xrGame/action_planner.h
+index 9fed4bfcb..31769a2ec 100644
+--- a/src/xrGame/action_planner.h
++++ b/src/xrGame/action_planner.h
+@@ -15,6 +15,7 @@
+ #include "property_storage.h"
+ 
+ #include "ai_debug.h"
++#include "EmptyPlanRecovery.h"
+ 
+ class CScriptGameObject;
+ 
+@@ -40,6 +41,7 @@ public:
+ 
+ protected:
+     bool m_initialized;
++    cb_planner::EmptyPlanRecovery m_empty_plan;
+     _action_id_type m_current_action_id;
+ 
+ #ifdef LOG_ACTION
+diff --git a/src/xrGame/action_planner_inline.h b/src/xrGame/action_planner_inline.h
+index 21013529c..2c7430306 100644
+--- a/src/xrGame/action_planner_inline.h
++++ b/src/xrGame/action_planner_inline.h
+@@ -35,6 +35,7 @@ void CPlanner::setup(_object_type* object)
+     inherited::setup();
+     m_object = object;
+     m_current_action_id = _action_id_type(-1);
++    m_empty_plan = {};
+     m_storage.clear();
+     m_initialized = false;
+     m_loaded = false;
+@@ -50,10 +51,29 @@ IC _object_type& CPlanner::object() const
+ TEMPLATE_SPECIALIZATION
+ void CPlanner::update()
+ {
++    m_empty_plan.report=false;
++    if (this->solution().empty() && m_empty_plan.blocked(Device.dwTimeGlobal))
++        return;
+     m_solving = true;
+     this->solve();
+     m_solving = false;
+ 
++    // Empty plans have no front/current action to dereference, including debug logging.
++    if (this->solution().empty())
++    {
++        m_empty_plan.failed(Device.dwTimeGlobal);
++        if (m_empty_plan.report)
++            Msg("[CB_PLANNER] empty owner_id=%u owner=%s planner=%p failed=%d initialized=%d action=%u operators=%u failures=%u retry_ms=250",
++                cb_planner::Owner<_object_type>::id(m_object),cb_planner::Owner<_object_type>::name(m_object),
++                static_cast<void*>(this),int(this->m_failed),int(m_initialized),unsigned(m_current_action_id),
++                unsigned(this->operators().size()),m_empty_plan.failures);
++        // Qualified base finalization avoids finalizing this nested planner's outer action.
++        CPlanner::finalize();
++        this->m_actuality=false; // retry solving after a bounded backoff, no invented world state
++        return;
++    }
++    m_empty_plan.success();
++
+ #ifdef LOG_ACTION
+     // printing solution
+     if (m_use_log)
+@@ -87,11 +107,6 @@ void CPlanner::update()
+ 		Msg("! ERROR: there is no action sequence, which can transfer current world state to the target one: action[%s]", current_action().m_action_name);
+ #endif
+ 
+-    THROW(!this->solution().empty());
+-	//Alundaio:
+-	if (this->solution().empty())
+-		return;
+-	//-Alundaio
+ 
+     if (initialized())
+     {
+@@ -126,7 +141,13 @@ void CPlanner::update()
+ TEMPLATE_SPECIALIZATION
+ IC void CPlanner::finalize()
+ {
+-    current_action().finalize();
++    if (m_initialized)
++        for (const auto& entry:this->operators())
++            if (entry.m_operator_id==m_current_action_id)
++            {
++                entry.m_operator->finalize();
++                break;
++            }
+     m_initialized = false;
+ }
+ 
+diff --git a/src/xrGame/stalker_combat_planner.cpp b/src/xrGame/stalker_combat_planner.cpp
+index dca32c58e..c82f2c9a0 100644
+--- a/src/xrGame/stalker_combat_planner.cpp
++++ b/src/xrGame/stalker_combat_planner.cpp
+@@ -96,6 +96,24 @@ void CStalkerCombatPlanner::execute() { inherited::execute(); }
+ void CStalkerCombatPlanner::update()
+ {
+     inherited::update();
++    if (this->solution().empty())
++    {
++        if (m_empty_plan.report)
++        {
++            const auto* enemy=object().memory().enemy().selected();
++            const auto* item=object().inventory().ActiveItem();
++            Msg("[CB_PLANNER] combat id=%u name=%s section=%s pos=(%.3f %.3f %.3f) lv=%u gv=%u enemy_id=%u enemy=%s active_item=%s",
++                object().ID(),object().cName().c_str(),object().cNameSect().c_str(),VPUSH(object().Position()),
++                object().ai_location().level_vertex_id(),object().ai_location().game_vertex_id(),
++                enemy?enemy->ID():u16(-1),enemy?enemy->cName().c_str():"<none>",item?item->object().cNameSect().c_str():"<none>");
++            if (strstr(Core.Params,"-planner_diag"))
++            {
++                for (const auto& p:this->current_state().conditions()) Msg("[CB_PLANNER] current id=%u value=%d",unsigned(p.condition()),int(p.value()));
++                for (const auto& p:this->target_state().conditions()) Msg("[CB_PLANNER] target id=%u value=%d",unsigned(p.condition()),int(p.value()));
++            }
++        }
++        return;
++    }
+ 
+     object().react_on_grenades();
+     object().react_on_member_death();
+diff --git a/src/xrGame/xrServer.cpp b/src/xrGame/xrServer.cpp
+index 90f7d05f4..fc099647b 100644
+--- a/src/xrGame/xrServer.cpp
++++ b/src/xrGame/xrServer.cpp
+@@ -791,6 +791,8 @@ void xrServer::entity_Destroy(CSE_Abstract*& P)
+         Msg("xrServer::entity_Destroy : [%d][%s][%s]", P->ID, P->name(), P->name_replace());
+ #endif
+     R_ASSERT(P);
++    if (strstr(Core.Params,"-planner_diag"))
++        Msg("[CB_ENTITY] destroy id=%u section=%s name=%s parent=%u",P->ID,P->name(),P->name_replace(),P->ID_Parent);
+     entities.erase(P->ID);
+     m_tID_Generator.vfFreeID(P->ID, Device.TimerAsync());
+ 
+--- /dev/null
++++ b/src/xrGame/EmptyPlanRecovery.h
+@@ -0,0 +1,30 @@
++#pragma once
++#include <cstdint>
++#include <type_traits>
++#include <utility>
++namespace cb_planner
++{
++struct EmptyPlanRecovery
++{
++    std::uint32_t failures=0,last_failure=0,last_report=0;
++    bool report=false;
++    bool blocked(std::uint32_t now) const { return failures && now>=last_failure && now-last_failure<250; }
++    void failed(std::uint32_t now)
++    {
++        report=!failures || now<last_report || now-last_report>=1000;
++        ++failures;last_failure=now;if (report) last_report=now;
++    }
++    void success() { failures=0;report=false; }
++};
++// UI planners have no game-object identity; gameplay planners do (native and Lua wrapper).
++template<class T,class=void> struct Owner
++{
++    static unsigned id(T*) {return 65535;}
++    static const char* name(T*) {return "<non-game-owner>";}
++};
++template<class T> struct Owner<T,std::void_t<decltype(std::declval<T&>().ID()),decltype(std::declval<T&>().cName().c_str())>>
++{
++    static unsigned id(T* p) {return p?unsigned(p->ID()):65535;}
++    static const char* name(T* p) {return p?p->cName().c_str():"<null>";}
++};
++}

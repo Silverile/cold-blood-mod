@@ -12,6 +12,7 @@ alife_storage_manager={get_state=function() return root end}
 function vector() return {set=function(s,x,y,z) s.x=x;s.y=y;s.z=z;return s end,distance_to_sqr=function(s,p) return (s.x-p.x)^2+(s.y-p.y)^2+(s.z-p.z)^2 end} end
 local scout_cells,scout_keys={},{}
 local block_scout_nav=false
+local disconnected_scout_nav=false
 local function pos(x,y,z) return vector():set(x or 70,y or 0,z or 140) end
 local actor={inventory={},enemies={}}
 game_object={enemy=1,friend=0}
@@ -38,7 +39,7 @@ local function cl_for(se)
  function npc:relation(other) return se.relations and se.relations[other:id()]==-5000 and game_object.enemy or game_object.friend end
  function npc:get_visual_name() return se.visual or 'actors\\stalker_neutral\\stalker_neutral_1' end
  function npc:set_visual_name(v) assert(type(v)=='string' and v:find('actors\\stalker_merc\\stalker_merc2',1,true));se.visual=v end
- function npc:best_enemy() return nil end
+ function npc:best_enemy() return se.selected_enemy and online[se.selected_enemy] end
  function npc:accessible(v) assert(type(v)=="number");return level.valid_vertex(v) end
  function npc:memory_visible_objects()
   local i=0
@@ -97,6 +98,7 @@ level={name=function() return current end,object_by_id=function(id) assert(type(
  map_remove_object_spot=function(id) marks[id]=nil end}
 function level.vertex_id(p) return actor:level_vertex_id() end
 function level.vertex_in_direction(base,direction,radius)
+ if scout_cells[base] then return disconnected_scout_nav and base or actor:level_vertex_id() end
  if block_scout_nav then return base end
  local key=base..':'..string.format('%.3f %.3f %.3f',direction.x,direction.z,radius)
  local id=scout_keys[key]
@@ -207,6 +209,12 @@ local before=#logs;advance(cb);assert(#logs==before)
 friend.position=pos(71.732,0,141) -- a live bystander occupies one otherwise-eligible cell
 local request={level='l05_bar',x=70,y=0,z=140,level_vertex=30000}
 local moved_before=move_calls
+-- Hostile destination and already-fighting members must not be force-transformed.
+assert(not cb.scout_arrival(request) and move_calls==moved_before and s.scout_blocked)
+merc.position=pos(2000,0,2000);attacker.position=pos(2000,0,2000)
+objects[ids[2]].selected_enemy=merc.id
+assert(not cb.scout_arrival(request) and move_calls==moved_before)
+objects[ids[2]].selected_enemy=nil
 assert(cb.scout_arrival(request));assert(move_calls==moved_before+3 and not s.scout_request)
 local used={}
 for _,id in ipairs(ids) do
@@ -221,11 +229,17 @@ assert(cb.scout_carry(true))
 s.scene={active=true};assert(not cb.scout_arrival(request));s.scene=nil
 assert(cb.wait(actor,online[ids[2]]));assert(not cb.scout_arrival(request));assert(cb.follow(actor,online[ids[2]]))
 -- Unsafe/no-free-cell requests expire without stacking the party on the actor.
+disconnected_scout_nav=true;assert(cb.scout_arrival(request));assert(move_calls==carried);s.scout_request=nil;disconnected_scout_nav=false
 block_scout_nav=true;assert(cb.scout_arrival(request));assert(move_calls==carried)
 for _=1,18 do advance(cb) end
 assert(not s.scout_request and move_calls==carried);block_scout_nav=false
 -- Arrival request survives module/state reload while native cross-level transfers run as before.
 current='l06_rostok';request.level=current;request.level_vertex=60000
+friend.position=pos(70,0,140);actor.enemies[friend.id]=true
+local before_block=teleport_count
+assert(not cb.scout_arrival(request));advance(cb);advance(cb)
+assert(teleport_count==before_block,'normal cross-level loop must not bypass an unsafe scouting destination')
+actor.enemies[friend.id]=nil;friend.position=pos(2000,0,2000)
 assert(cb.scout_arrival(request));advance(cb)
 root=copy(root);cb=fresh();s=cb.status();for _=1,5 do advance(cb) end
 assert(not s.scout_request and nextid==count)
@@ -233,6 +247,7 @@ for _,id in ipairs(ids) do assert(objects[id].m_game_vertex_id==1900 and math.ab
 current='l05_bar';request.level=current;request.level_vertex=30000
 assert(cb.scout_arrival(request));for _=1,5 do advance(cb) end
 assert(not s.scout_request and nextid==count)
+print('CB_S02 scout safety: hostile destination/combat-owner refusal and disconnected reverse-nav rejection OK (mock API)')
 print('CB_S02 scout carry: same-level immediate cells, occupied/wrong-floor rejection, once-only movement, persisted disable, wait/scene exclusion, no-slot expiry and cross-level reload OK (mock API)')
 -- Dead Korsar is not teleported/recreated, while the two protected characters remain.
 objects[ids[1]].living=false;advance(cb);assert(s.flags.CB2_KorsarDead and nextid==count)
