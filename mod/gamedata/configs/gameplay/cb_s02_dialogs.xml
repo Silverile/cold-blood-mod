@@ -1,0 +1,23 @@
+<?xml version='1.0' encoding='windows-1251'?>
+<game_dialogs>
+  <dialog id="cb_s02_petrenko">
+    <precondition>cb_s02.is_petrenko</precondition>
+    <init_func>cb_s02.init_petrenko</init_func>
+  </dialog>
+  <dialog id="cb_s02_voronin">
+    <precondition>cb_s02.is_voronin</precondition>
+    <init_func>cb_s02.init_voronin</init_func>
+  </dialog>
+  <dialog id="cb_s02_korsar">
+    <precondition>cb_s02.is_korsar</precondition>
+    <init_func>cb_s02.init_korsar</init_func>
+  </dialog>
+  <dialog id="cb_s02_mrakobes">
+    <precondition>cb_s02.is_mrakobes</precondition>
+    <init_func>cb_s02.init_mrakobes</init_func>
+  </dialog>
+  <dialog id="cb_s02_bulba">
+    <precondition>cb_s02.is_bulba</precondition>
+    <init_func>cb_s02.init_bulba</init_func>
+  </dialog>
+</game_dialogs>

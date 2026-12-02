@@ -26,6 +26,9 @@ for i,row in ipairs(anchors) do
     SIMBOARD.smarts_by_names[row[2]]={m_level_vertex_id=i,m_game_vertex_id=i,position=nav_positions[i]}
 end
 local routes={agr_smart_terrain_1_6_near_1_guard_1_look=15,pri_stadium_help_guard_1_walk=16}
+for i,row in ipairs({{"bar_dolg_general_petrenko_spawn","l05_bar"},{"bar_dolg_bunker_bar_dolg_leader_walk","l05_bar"},{"bar_zastava_2_walker_4_walk","l05_bar"},{"ros_smart_stalker1_walker_1_walk","l06_rostok"}}) do
+    local id=16+i;routes[row[1]]=id;graph_levels[id]=row[2];nav_positions[id]={x=id*2,y=0,z=id*3}
+end
 graph_levels[15]="l03_agroprom";graph_levels[16]="l11_pripyat"
 nav_positions[15]={x=-193.74,y=0,z=-118.30};nav_positions[16]={x=30,y=1.3,z=358}
 level={name=function() return current_level end,
@@ -63,7 +66,7 @@ local function contents()
     local file=assert(io.open(root.."/cb_marks.ltx","rb"));local data=file:read("*a");file:close();return data
 end
 local tp=fresh()
-assert(#tp.list()==16)
+assert(#tp.list()==20)
 assert(tp.go("bar"));assert(commands[#commands]=="jump_to_level l05_bar");assert(actor.moves==0)
 assert(not tp.go("cordon"));assert(not tp.mark("busy"))
 tp=fresh();current_level="l05_bar";update();assert(actor.moves==1)
@@ -103,7 +106,7 @@ current_level="l01_escape";assert(tp.go("bar"));current_level="jupiter";update()
 current_level="l05_bar";update();assert(actor.moves==before+1) -- wrong arrival cancels
 local raw_cp1251=string.char(226,251,241,238,242,234,224)
 actor.pos={x=22.5,y=3,z=99};assert(tp.mark(raw_cp1251)) -- vysotka
-assert(tp.go("высотка"));assert(#tp.list()==17)
+assert(tp.go("высотка"));assert(#tp.list()==21)
 local data=contents();assert(not data:find("[\128-\255]"))
 assert(not data:find("point_636f72646f6e",1,true)) -- do not persist unresolved presets
 CB_MARKS_SAMPLE=data
@@ -124,7 +127,7 @@ assert(tp.god(true));assert(commands[#commands]=="g_god on")
 assert(tp.god(false));assert(commands[#commands]=="g_god off")
 assert(not tp.god("on"))
 tp=fresh();actor.pos={x=0,y=0,z=0};assert(tp.go("высотка"));assert(actor.pos.x==22.5) -- disk reload
-assert(tp.go(raw_cp1251));assert(#tp.list()==17)
+assert(tp.go(raw_cp1251));assert(#tp.list()==21)
 assert(tp.go("cordon"));tp=fresh();before=actor.moves;current_level="l01_escape";update();assert(actor.moves==before+1) -- disk request survives namespace reload
 update();assert(actor.moves==before+1)
 -- Legacy ENTRY ONLY rows gain anchors; measured coordinates retain priority.
@@ -171,4 +174,4 @@ current_level="l05_bar";tp=fresh();update();assert(actor.moves==before)
 os.remove=real_remove;assert(not tp.go("bar"));assert(tp.cancel());update();assert(actor.moves==before)
 assert(#messages>0 and messages[1]:find("[CB_TP]",1,true));assert(#tips>0)
 db.actor=nil;assert(not tp.go("bar"));assert(not tp.mark("x"));assert(not tp.god(true))
-print("cb_tp: LuaJIT checks passed (disk transport across namespace reload, callbacks, one-shot arrival/expiry/failure, log1/HUD, 16 verified-name anchor presets, invalid anchors, legacy migration, disk reload, CP1251/UTF-8, rollback, invalid data, god)")
+print("cb_tp: LuaJIT checks passed (disk transport across namespace reload, callbacks, one-shot arrival/expiry/failure, log1/HUD, 20 verified-name anchor presets, invalid anchors, legacy migration, disk reload, CP1251/UTF-8, rollback, invalid data, god)")

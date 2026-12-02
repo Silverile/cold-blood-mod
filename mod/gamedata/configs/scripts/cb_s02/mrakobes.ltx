@@ -1,0 +1,38 @@
+[logic]
+active = remark@wait
+
+[remark@wait]
+anim = guard
+combat_ignore_cond = true
+combat_ignore_keep_when_attacked = true
+invulnerable = true
+meet = meet@cb
+
+[beh@follow]
+behavior_state = beh_move
+target = actor
+walk_dist = 5
+jog_dist = 10
+near_desired_dist = 6
+far_desired_dist = 6
+keep_distance = near
+walk_anim = patrol
+jog_anim = rush
+run_anim = assault
+wait_anim = guard
+delay_anim = guard
+use_camp = false
+gather_items_enabled = false
+help_wounded_enabled = false
+corpse_detection_enabled = false
+combat_ignore_cond = true
+combat_ignore_keep_when_attacked = true
+invulnerable = true
+meet = meet@cb
+
+[meet@cb]
+use = true
+use_wpn = true
+meet_dialog = cb_s02_mrakobes
+close_snd_hello = nil
+close_snd_bye = nil

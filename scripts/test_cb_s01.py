@@ -23,7 +23,7 @@ def main():
         assert re.search(r"encoding=[\"']windows-1251[\"']", raw.decode('utf-8-sig' if raw.startswith(b'\xef\xbb\xbf') else 'cp1251').splitlines()[0])
         # ElementTree's Expat does not accept multi-byte encoding names on all Python builds.
         xml_text = raw.decode('utf-8-sig' if raw.startswith(b'\xef\xbb\xbf') else 'cp1251').split('?>', 1)[1]
-        if path.name == 'character_desc_escape.xml':
+        if path.name in ['character_desc_escape.xml', 'character_desc_bar.xml']:
             # Native GSC XML has permissive <!----- comments rejected by Expat.
             xml_text = re.sub(r'<!--.*?-->|<![^>]*>', '', xml_text, flags=re.S)
         tree = ET.fromstring(xml_text)

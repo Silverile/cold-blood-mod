@@ -1,0 +1,312 @@
+{
+  "source": "installed CoC1.4.22 configs.db/scripts.db/all.spawn, read only",
+  "anchors": [
+    {
+      "path": "ros_smart_stalker1_walker_1_walk",
+      "path_point_count": 1,
+      "point": 0,
+      "raw_xyz": [
+        -39.64649200439453,
+        0.012086999602615833,
+        147.1129913330078
+      ],
+      "level_vertex": 60533,
+      "game_vertex": 1928
+    },
+    {
+      "path": "ros_smart_stalker1_guard_1_walk",
+      "path_point_count": 1,
+      "point": 0,
+      "raw_xyz": [
+        -46.95023727416992,
+        -9.999999974752427e-07,
+        151.64056396484375
+      ],
+      "level_vertex": 58711,
+      "game_vertex": 1957
+    },
+    {
+      "path": "ros_smart_stalker1_guard_2_walk",
+      "path_point_count": 1,
+      "point": 0,
+      "raw_xyz": [
+        -31.675846099853516,
+        9.999999974752427e-07,
+        140.90557861328125
+      ],
+      "level_vertex": 62572,
+      "game_vertex": 1928
+    },
+    {
+      "path": "ros_smart_stalker1_guard_3_walk",
+      "path_point_count": 1,
+      "point": 0,
+      "raw_xyz": [
+        -27.270313262939453,
+        9.999999974752427e-07,
+        142.63157653808594
+      ],
+      "level_vertex": 63422,
+      "game_vertex": 1957
+    },
+    {
+      "path": "ros_smart_stalker1_patrol_1_walk",
+      "path_point_count": 9,
+      "point": 0,
+      "raw_xyz": [
+        -28.470712661743164,
+        0.000699999975040555,
+        139.2328338623047
+      ],
+      "level_vertex": 63141,
+      "game_vertex": 1928
+    },
+    {
+      "path": "ros_smart_stalker1_patrol_2_walk",
+      "path_point_count": 7,
+      "point": 0,
+      "raw_xyz": [
+        -32.299903869628906,
+        0.008573999628424644,
+        150.97482299804688
+      ],
+      "level_vertex": 62430,
+      "game_vertex": 1957
+    },
+    {
+      "path": "bar_space_restrictor_to_rostok_01_drop",
+      "path_point_count": 1,
+      "point": 0,
+      "raw_xyz": [
+        36.96369934082031,
+        -0.5849760174751282,
+        141.0775604248047
+      ],
+      "level_vertex": 21057,
+      "game_vertex": 1752
+    },
+    {
+      "path": "bar_dolg_general_petrenko_spawn",
+      "path_point_count": 1,
+      "point": 0,
+      "raw_xyz": [
+        209.08287048339844,
+        0.4300859868526459,
+        62.31413269042969
+      ],
+      "level_vertex": 51889,
+      "game_vertex": 1708
+    },
+    {
+      "path": "bar_dolg_bunker_bar_dolg_leader_walk",
+      "path_point_count": 1,
+      "point": 0,
+      "raw_xyz": [
+        225.38192749023438,
+        -5.248178005218506,
+        130.99818420410156
+      ],
+      "level_vertex": 57882,
+      "game_vertex": 1702
+    },
+    {
+      "path": "bar_dolg_bunker_bar_dolg_leader_look",
+      "path_point_count": 1,
+      "point": 0,
+      "raw_xyz": [
+        224.32955932617188,
+        -4.248179912567139,
+        124.00216674804688
+      ],
+      "level_vertex": 4294967295,
+      "game_vertex": 12976
+    },
+    {
+      "path": "bar_zastava_2_walker_5_walk",
+      "path_point_count": 1,
+      "point": 0,
+      "raw_xyz": [
+        81.99632263183594,
+        -0.00013600000238511711,
+        135.16079711914062
+      ],
+      "level_vertex": 30238,
+      "game_vertex": 1726
+    },
+    {
+      "path": "bar_zastava_2_walker_4_walk",
+      "path_point_count": 1,
+      "point": 0,
+      "raw_xyz": [
+        83.8467025756836,
+        -2.300000051036477e-05,
+        140.06112670898438
+      ],
+      "level_vertex": 30317,
+      "game_vertex": 1726
+    },
+    {
+      "path": "bar_zastava_2_walker_3_walk",
+      "path_point_count": 1,
+      "point": 0,
+      "raw_xyz": [
+        83.22250366210938,
+        2.8000000384054147e-05,
+        147.60360717773438
+      ],
+      "level_vertex": 30298,
+      "game_vertex": 1726
+    },
+    {
+      "path": "bar_zastava_2_walker_2_walk",
+      "path_point_count": 1,
+      "point": 0,
+      "raw_xyz": [
+        81.90682983398438,
+        1.4000000192027073e-05,
+        148.52903747558594
+      ],
+      "level_vertex": 30249,
+      "game_vertex": 1726
+    },
+    {
+      "path": "bar_zastava_2_walker_1_walk",
+      "path_point_count": 2,
+      "point": 0,
+      "raw_xyz": [
+        86.80516052246094,
+        -0.00013600000238511711,
+        136.62612915039062
+      ],
+      "level_vertex": 30425,
+      "game_vertex": 1726
+    },
+    {
+      "path": "bar_zastava_2_walker_2_look",
+      "path_point_count": 3,
+      "point": 0,
+      "raw_xyz": [
+        73.83499145507812,
+        -2.300000051036477e-05,
+        138.25340270996094
+      ],
+      "level_vertex": 29837,
+      "game_vertex": 1745
+    },
+    {
+      "path": "bar_dolg_petrenko_walk",
+      "path_point_count": 4,
+      "point": 0,
+      "raw_xyz": [
+        207.3216552734375,
+        0.4299769997596741,
+        60.63040542602539
+      ],
+      "level_vertex": 51132,
+      "game_vertex": 1708
+    },
+    {
+      "path": "bar_dolg_petrenko_look",
+      "path_point_count": 2,
+      "point": 0,
+      "raw_xyz": [
+        200.79183959960938,
+        -2.4000000848900527e-05,
+        59.89585876464844
+      ],
+      "level_vertex": 48922,
+      "game_vertex": 1705
+    },
+    {
+      "path": "bar_zastava_2_walker_1_look",
+      "path_point_count": 2,
+      "point": 0,
+      "raw_xyz": [
+        86.91703033447266,
+        -2.4000000848900527e-05,
+        151.33421325683594
+      ],
+      "level_vertex": 30446,
+      "game_vertex": 1726
+    },
+    {
+      "path": "bar_zastava_2_walker_3_look",
+      "path_point_count": 1,
+      "point": 0,
+      "raw_xyz": [
+        73.19620513916016,
+        0.10001300275325775,
+        143.28155517578125
+      ],
+      "level_vertex": 29844,
+      "game_vertex": 1745
+    },
+    {
+      "path": "bar_zastava_2_walker_4_look",
+      "path_point_count": 1,
+      "point": 0,
+      "raw_xyz": [
+        73.06128692626953,
+        -2.300000051036477e-05,
+        139.50088500976562
+      ],
+      "level_vertex": 29794,
+      "game_vertex": 1745
+    },
+    {
+      "path": "bar_zastava_2_walker_5_look",
+      "path_point_count": 1,
+      "point": 0,
+      "raw_xyz": [
+        72.689208984375,
+        -2.300000051036477e-05,
+        140.34268188476562
+      ],
+      "level_vertex": 29795,
+      "game_vertex": 1745
+    },
+    {
+      "path": "bar_zastava_2_walker_6_walk",
+      "path_point_count": 2,
+      "point": 0,
+      "raw_xyz": [
+        92.59952545166016,
+        -2.300000051036477e-05,
+        138.25531005859375
+      ],
+      "level_vertex": 30705,
+      "game_vertex": 1726
+    },
+    {
+      "path": "bar_zastava_2_walker_6_look",
+      "path_point_count": 2,
+      "point": 0,
+      "raw_xyz": [
+        69.83839416503906,
+        6.199999916134402e-05,
+        145.34678649902344
+      ],
+      "level_vertex": 29596,
+      "game_vertex": 1745
+    }
+  ],
+  "native": {
+    "petrenko": {
+      "story_id": "bar_dolg_general_petrenko_stalker",
+      "profile": "bar_dolg_general_petrenko_stalker",
+      "logic": "bar_dolg_general_logic.ltx: animpoint@stand",
+      "trade": "misc/trade/trade_duty.ltx"
+    },
+    "voronin": {
+      "story_id": "bar_dolg_leader",
+      "profile": "bar_dolg_leader",
+      "logic": "bar_dolg_bunker_logic.ltx: walker@bar_dolg_leader"
+    }
+  },
+  "follow": "custom beh target actor, no companion squad registry; native teleport_object across levels only; clear CoC cached spawn vertices like _g.TeleportSquad",
+  "native_descriptor_sha256": "da738228b21225325e96d9f838f73a30a6a006da2531b6414cf3dcbc317af07e",
+  "merged_descriptor_sha256": "336dde5ddd373a638310650460fdd77a5a1a151c8f95d09e7f68d74e6149b372",
+  "native_bytes_verification": "Removing the two inserted actor_dialog byte strings restores installed configs.db descriptor byte-for-byte",
+  "actor_target": "scripts/se_actor.script:on_register registers story_id actor; axr_beh:set_desired_target resolves actor through get_story_object",
+  "transfer": "native CALifeUpdateManager::teleport_object(id,game_vertex,level_vertex,position) switches online entity offline then changes graph/position; carry one live owned ID per1s update, actor coherent coordinate tuple, no within-level teleport"
+}

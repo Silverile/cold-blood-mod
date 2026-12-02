@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""Build CP1251 CoC slice02 resources; never writes game directories."""
+import argparse
+from pathlib import Path
+import xml.etree.ElementTree as ET
+from merge_s02_resources import merge_bar,merge_system
+ROOT=Path(__file__).resolve().parents[1]
+C=ROOT/'mod/gamedata/configs'
+p=argparse.ArgumentParser(description=__doc__);p.add_argument('--base-bar',type=Path);p.add_argument('--base-system',type=Path);a=p.parse_args()
+bar=C/'gameplay/character_desc_bar.xml';system=C/'system.ltx'
+if not a.base_bar and not bar.exists():p.error('First build requires --base-bar from your own unpacked CoC configs.db')
+bar.write_bytes(merge_bar((a.base_bar or bar).read_bytes()))
+system.write_bytes(merge_system((a.base_system or system).read_bytes()))
+S={
+'TOPIC_P':'Петренко. По старой службе.', 'TOPIC_V':'Нужен доступ к архиву.',
+'NOTICE':'Внимание. «Монолит» назначил награду за живого сталкера в сером камуфляже с бесшумным оружием. Приметы переданы постам.',
+'START':'Найти Петренко в ангаре «Долга» в Баре. Тестовая сборка: бессмертие включено.',
+'P_001':'Серый. Знакомая выправка. По сети тебя уже ищут. Откуда столько внимания?',
+'P_002':'Нужен архив. Остальное не твоё дело.',
+'P_003':'Бывшим сослуживцам помогаю. Но архив — с разрешения Воронина. Он в бункере. Скажи, что от меня.',
+'P_REPEAT':'Воронин ждёт. В ангаре без команды ничего не трогай.',
+'V_001':'Петренко поручился за тебя. Прежде чем открыть архив, объясни, что ищешь.',
+'LEGEND':'Нужно уничтожить ракетный комплекс, доставшийся «Монолиту».',
+'HALF':'Комплекс ищу. На Агропроме уже побывал.',
+'REFUSE':'Ведомство не отчитывается.',
+'V_REFUSE':'Тогда архива не будет. Захочешь договориться — возвращайся.',
+'V_LEGEND':'Осторожничаешь. Ладно. Помощь за помощь: уберёшь Гурона, полевого командира «Монолита».',
+'V_HALF':'Агропром, значит. Ценю прямоту. Людей возьмёшь моих. Условие то же: Гурон должен исчезнуть.',
+'SNIPER':'Снайперская засада.',
+'V_SNIPER':'Не выйдет. Он без армии не ходит. Нужен предлог подпустить его близко.',
+'FAKE':'Ложная сделка. Твои люди поймали «серого» и хотят продать.',
+'V_FAKE':'Сводники. Сойдёт. На Складах у них вертолёт в ангаре. Вот план базы. Корсар, Мракобес и Бульба ждут у выхода на Дикие Земли.',
+'ACCEPT':'Договорились.',
+'V_DONE':'План у тебя. Встреться с отрядом у западного выхода из Бара. Командовать на месте будешь сам.',
+'MAP_NAME':'План базы на Военных Складах',
+'MAP_DESC':'План, выданный Ворониным: вертолёт «Монолита» убран в ангар на Военных Складах. Доступ к архиву — после операции против Гурона. Рабочая записка прототипа.',
+'MAP_RECEIVED':'Получено: план базы на Военных Складах. Встретиться с отрядом у выхода на Дикие Земли.',
+'KORSAR':'Корсар','MRAKOBES':'Мракобес','BULBA':'Бульба',
+'M_001':'Ты и есть «серый»? Этот нас первым продаст, если прижмёт. Ладно, майор. Веди.',
+'B_001':'Не слушай Леонида. Он ворчит, когда нервничает. Мы готовы.',
+'K_001':'Корсар. Пулемёт мой. Дорогу показывай.',
+'FOLLOW':'За мной.',
+'WAIT':'Ждать здесь.',
+'ACK':'Понял.',
+'FOLLOW_ACK':'Идём за тобой. Не убегай далеко.',
+'WAIT_ACK':'Держим место. Возвращайся.',
+'FOLLOW_NEWS':'Отряд следует за вами. Пройдите обычный переход Бар → Дикая территория; затем вернитесь.',
+'WILD':'Дикая территория: отряд перенесён на этот уровень. Проверьте, что живые бойцы подошли к вам.',
+'BACK':'Отряд вернулся в Бар. Первая итерация сопровождения выполнена; постановка сделки будет следующим шагом.',
+'K_DEAD':'Корсар погиб. Замены не дадут. Его позицию в операции держать некому.',
+'FAILED':'Мракобес или Бульба потерян до сюжетной сцены. Тест остановлен: загрузите сохранение до потери NPC.',
+'MISSING':'Один из отслеживаемых бойцов отсутствует. Копия не создана; проверьте лог CB_S02 и загрузите прежнее сохранение.',
+'OUTSIDE':'Сопровождение этой итерации ограничено Баром и Дикой территорией. Отряд не переносится на другие уровни.',
+'OFFLINE':'Не найден штатный Петренко или Воронин. Дубликат не создаётся: проверьте состояние базы «Долга».',
+}
+for lang in ['rus','eng']:
+    path=C/f'text/{lang}/st_cb_s02.xml';path.parent.mkdir(parents=True,exist_ok=True)
+    t=ET.Element('string_table')
+    for k,v in S.items():ET.SubElement(ET.SubElement(t,'string',id='CB_S02_'+k),'text').text=v
+    ET.indent(t);ET.ElementTree(t).write(path,encoding='windows-1251',xml_declaration=True)
+profiles=ET.Element('xml');characters=ET.Element('xml');dialogs=ET.Element('game_dialogs')
+for role in ['petrenko','voronin','korsar','mrakobes','bulba']:
+    d=ET.SubElement(dialogs,'dialog',id='cb_s02_'+role)
+    ET.SubElement(d,'precondition').text='cb_s02.is_'+role
+    ET.SubElement(d,'init_func').text='cb_s02.init_'+role
+for role in ['korsar','mrakobes','bulba']:
+    ident='cb_s02_'+role;ch=ET.SubElement(profiles,'character',id=ident)
+    ET.SubElement(ch,'class').text=ident;ET.SubElement(ch,'specific_character').text=ident
+    sp=ET.SubElement(characters,'specific_character',id=ident,no_random='1')
+    # Vanilla neutral suits stand in for Duty without insignia; final appearance is not settled.
+    fields={'name':'CB_S02_'+role.upper(),'icon':'ui_inGame2_neutral_1','class':ident,'community':'dolg','terrain_sect':'stalker_terrain','rank':'800','reputation':'0','visual':'actors\\stalker_neutral\\stalker_neutral_1','snd_config':'characters_voice\\human_01\\dolg\\','supplies':'[spawn] \\n wpn_ak74 \\n ammo_5.45x39_fmj = 3 \\n device_torch \\n','start_dialog':'cb_s02_'+role}
+    for k,v in fields.items():ET.SubElement(sp,k).text=v
+    ET.SubElement(sp,'money',min='0',max='0',infinitive='0')
+for name,tree in [('cb_s02_profiles',profiles),('cb_s02_characters',characters),('cb_s02_dialogs',dialogs)]:
+    ET.indent(tree);ET.ElementTree(tree).write(C/f'gameplay/{name}.xml',encoding='windows-1251',xml_declaration=True)
+parts=['; CB_S02 iteration1, CoC1.4.22. Independent from cb_s01.']
+for role in ['korsar','mrakobes','bulba']:
+    parts.append(f'[cb_s02_{role}]:stalker\ncharacter_profile = cb_s02_{role}\ncommunity = dolg\ncustom_data = scripts\\cb_s02\\{role}.ltx\nspec_rank = veteran\n')
+    logic='''[logic]
+active = remark@wait
+
+[remark@wait]
+anim = guard
+combat_ignore_cond = true
+combat_ignore_keep_when_attacked = true
+invulnerable = INVI
+meet = meet@cb
+
+[beh@follow]
+behavior_state = beh_move
+target = actor
+walk_dist = 5
+jog_dist = 10
+near_desired_dist = DIST
+far_desired_dist = DIST
+keep_distance = near
+walk_anim = patrol
+jog_anim = rush
+run_anim = assault
+wait_anim = guard
+delay_anim = guard
+use_camp = false
+gather_items_enabled = false
+help_wounded_enabled = false
+corpse_detection_enabled = false
+combat_ignore_cond = true
+combat_ignore_keep_when_attacked = true
+invulnerable = INVI
+meet = meet@cb
+
+[meet@cb]
+use = true
+use_wpn = true
+meet_dialog = cb_s02_ROLE
+close_snd_hello = nil
+close_snd_bye = nil
+'''.replace('INVI','false' if role=='korsar' else 'true').replace('DIST',str({'korsar':4,'mrakobes':6,'bulba':8}[role])).replace('ROLE',role)
+    out=C/f'scripts/cb_s02/{role}.ltx';out.parent.mkdir(parents=True,exist_ok=True);out.write_text(logic,encoding='ascii')
+parts.append('[cb_s02_base_map]:device_pda\nvisual = dynamics\\equipments\\quest\\notes_writing_book_1.ogf\ninv_weight = 0.05\ninv_grid_width = 2\ninv_grid_height = 1\ninv_grid_x = 2\ninv_grid_y = 7\ncost = 0\ninv_name = CB_S02_MAP_NAME\ninv_name_short = CB_S02_MAP_NAME\ndescription = CB_S02_MAP_DESC\nquest_item = true\ncan_trade = false\ndefault_to_ruck = true\n')
+(C/'misc/items/cb_s02.ltx').write_text('\n'.join(parts),encoding='ascii')
+print('Built CB_S02 resources; native topics merged; game directories unchanged')

@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='windows-1251'?>
+<xml>
+  <character id="cb_s02_korsar">
+    <class>cb_s02_korsar</class>
+    <specific_character>cb_s02_korsar</specific_character>
+  </character>
+  <character id="cb_s02_mrakobes">
+    <class>cb_s02_mrakobes</class>
+    <specific_character>cb_s02_mrakobes</specific_character>
+  </character>
+  <character id="cb_s02_bulba">
+    <class>cb_s02_bulba</class>
+    <specific_character>cb_s02_bulba</specific_character>
+  </character>
+</xml>

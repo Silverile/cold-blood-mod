@@ -1,0 +1,300 @@
+-- CoC1.4.22 + OpenXRay. Iteration1; ASCII script, CP1251 string tables.
+local version=1
+local roles={"korsar","mrakobes","bulba"}
+local native={petrenko="bar_dolg_general_petrenko_stalker",voronin="bar_dolg_leader"}
+local paths={korsar="bar_zastava_2_walker_5_walk",mrakobes="bar_zastava_2_walker_4_walk",bulba="bar_zastava_2_walker_3_walk"}
+local tick=nil
+local context="idle"
+local last_error=nil
+local marker_seen={}
+local function logmsg(s) log1("[CB_S02] "..tostring(s));if flush1 then flush1() end end
+local function text(k) return game.translate_string("CB_S02_"..k) end
+local function news(k)
+    logmsg("message CB_S02_"..k)
+    db.actor:give_game_news("CB S02",text(k),"ui_iconsTotal_grouping",0,8000,0)
+end
+local function ready() return db and db.actor and alife()~=nil end
+local function root()
+    assert(USE_MARSHAL==true,"cb_s02 requires CoC paired .scoc marshal saves")
+    return alife_storage_manager.get_state()
+end
+local function state() return ready() and root().cb_s02 or nil end
+local function live() local s=state();return s and s.version==version and s.enabled and s or nil end
+local function stage(s,value) if s.stage~=value then logmsg(s.stage.." -> "..value);s.stage=value end end
+local function section(kind) return kind=="plan" and "cb_s02_base_map" or "cb_s02_"..kind end
+local function owned(s,kind)
+    local id=s.ids[kind];local se=id and alife():object(id)
+    return se and se:section_name()==section(kind) and se or nil
+end
+local function npc_level(se)
+    assert(game_graph():valid_vertex_id(se.m_game_vertex_id),"invalid saved game vertex")
+    return alife():level_name(game_graph():vertex(se.m_game_vertex_id):level_id())
+end
+local function marker(s,id,label)
+    if not id or marker_seen[id]==level.name() then return end
+    if level.map_has_object_spot(id,"secondary_task_location")==0 then
+        level.map_add_object_spot_ser(id,"secondary_task_location",text(label));s.markers[id]=true
+    end
+    marker_seen[id]=level.name()
+end
+local function native_id(s,kind)
+    local id=s.native[kind];local se=id and alife():object(id)
+    if not se or se:section_name()~=native[kind] then
+        id=get_story_object_id(native[kind]);se=id and alife():object(id)
+        if se and se:section_name()==native[kind] then s.native[kind]=id else return nil end
+    end
+    return id
+end
+local function by_id(a,b,id)
+    return id and ((a and a:id()==id) or (b and b:id()==id)) and true or false
+end
+local function native_is(a,b,kind)
+    local s=live();return s and not s.resetting and by_id(a,b,native_id(s,kind)) or false
+end
+local function member_is(a,b)
+    local s=live();if not s or s.resetting then return false end
+    for _,kind in ipairs(roles) do local se=owned(s,kind);if se and by_id(a,b,se.id) then return true end end
+    return false
+end
+function is_petrenko(a,b) return native_is(a,b,"petrenko") end
+function is_voronin(a,b) return native_is(a,b,"voronin") end
+for _,role in ipairs(roles) do
+    local kind=role
+    this["is_"..kind]=function(a,b) local s=live();return s and not s.resetting and owned(s,kind) and by_id(a,b,s.ids[kind]) or false end
+end
+local function anchor(path)
+    assert(level.name()=="l05_bar" and level.patrol_path_exists(path),"missing Bar anchor "..path)
+    local p=patrol(path);assert(p:count()>0,"empty Bar anchor")
+    local lv,gv=p:level_vertex_id(0),p:game_vertex_id(0)
+    assert(level.valid_vertex(lv) and game_graph():valid_vertex_id(gv),"invalid anchor vertex")
+    assert(alife():level_name(game_graph():vertex(gv):level_id())==level.name(),"wrong anchor level")
+    local pos=level.vertex_position(lv)
+    assert(pos:distance_to_sqr(p:point(0))<=64,"anchor too far from navigation")
+    return vector():set(pos.x,pos.y+.15,pos.z),lv,gv
+end
+local function spawn(s,kind)
+    if s.created[kind] then return owned(s,kind) end
+    context="spawn/"..kind
+    local p,lv,gv,parent
+    if kind=="plan" then p,lv,gv,parent=db.actor:position(),db.actor:level_vertex_id(),db.actor:game_vertex_id(),db.actor:id()
+    else p,lv,gv=anchor(paths[kind]);parent=65535 end
+    local se=assert(alife():create(section(kind),p,lv,gv,parent),"create failed "..kind)
+    s.ids[kind]=se.id;s.created[kind]=true
+    logmsg("spawn "..kind.." id="..se.id.." level="..level.name())
+    return se
+end
+local function configure(s,kind,npc)
+    context="configure/"..kind
+    local se=owned(s,kind);if not se or not se:alive() or npc_level(se)~=level.name() then return end
+    npc=npc or level.object_by_id(se.id);if not npc or not npc:alive() then return end
+    local st=db.storage[se.id];if not st then return end
+    local filename="scripts\\cb_s02\\"..kind..".ltx"
+    local wanted=s.flags.CB2_Following and "beh@follow" or "remark@wait"
+    if st.cb_s02_revision~=1 or st.ini_filename~=filename then
+        local ini=ini_file(filename)
+        xr_logic.configure_schemes(npc,ini,filename,modules.stype_stalker,"logic","")
+        xr_logic.activate_by_section(npc,ini,wanted,"",true)
+        se:brain():can_choose_alife_tasks(false)
+        npc:invulnerable(kind~="korsar")
+        npc:force_set_goodwill(1000,db.actor);db.actor:force_set_goodwill(1000,npc)
+        st.cb_s02_revision=1
+        logmsg("bound "..kind.." id="..se.id.." mode="..wanted)
+    elseif st.active_section~=wanted then
+        xr_logic.switch_to_section(npc,st.ini,wanted)
+        logmsg("mode "..kind.."="..wanted)
+    end
+    marker(s,se.id,kind:upper())
+end
+local function allowed() return level.name()=="l05_bar" or level.name()=="l06_rostok" end
+local function arrival_point()
+    -- Exact actor position/LV/GV is the one coherent tuple exposed by this Lua API.
+    -- Transfer one member per update; walking separates arrivals before the next one.
+    local lv,gv=db.actor:level_vertex_id(),db.actor:game_vertex_id()
+    assert(level.valid_vertex(lv) and game_graph():valid_vertex_id(gv),"invalid actor arrival vertices")
+    assert(alife():level_name(game_graph():vertex(gv):level_id())==level.name(),"actor arrival belongs to other level")
+    local p=db.actor:position()
+    return vector():set(p.x,p.y+.15,p.z),lv,gv
+end
+
+local function transfer(s,kind,index,se)
+    context="transfer/"..kind
+    local pos,lv,gv=arrival_point(index)
+    -- Match _g.TeleportSquad's invalidation; stale caches can restore an old-level vertex.
+    if db.offline_objects and db.offline_objects[se.id] then db.offline_objects[se.id].level_vertex_id=nil end
+    if db.spawned_vertex_by_id then db.spawned_vertex_by_id[se.id]=nil end
+    local from=npc_level(se)
+    alife():teleport_object(se.id,gv,lv,pos) -- native code switches online object offline first
+    logmsg("transfer "..kind.." id="..se.id.." "..from.." -> "..level.name().." lv="..lv.." gv="..gv)
+    -- Do not configure a client from the old level after native switch_offline.
+end
+local function cleanup(s)
+    context="reset/cleanup"
+    local remaining=false
+    for _,kind in ipairs({"plan","korsar","mrakobes","bulba"}) do
+        local se=owned(s,kind)
+        if se then alife():release(se,true);remaining=true end
+    end
+    for id in pairs(s.markers) do level.map_remove_object_spot(id,"secondary_task_location") end
+    s.markers={}
+    if remaining then
+        for _,kind in ipairs({"plan","korsar","mrakobes","bulba"}) do if owned(s,kind) then return false end end
+    end
+    root().cb_s02=nil;marker_seen={};logmsg("reset complete; cb_s01/native NPCs untouched");return true
+end
+local function update()
+    context="update/state"
+    local s=live();if not s then return end
+    if s.resetting then cleanup(s);return end
+    local p=native_id(s,"petrenko");local v=native_id(s,"voronin")
+    if p then marker(s,p,"TOPIC_P") end;if v then marker(s,v,"TOPIC_V") end
+    if level.name()=="l05_bar" and (not p or not v) and not s.flags.CB2_NativeMissing then s.flags.CB2_NativeMissing=true;news("OFFLINE") end
+    if s.stage=="CB2_NotStarted" or s.stage=="CB2_Arsenal" then return end
+    if s.stage=="CB2_Failed" then return end
+    if level.name()=="l05_bar" then for _,kind in ipairs(roles) do spawn(s,kind) end end
+    local all_near=true
+    local transferred=false
+    for index,kind in ipairs(roles) do
+        context="member/"..kind
+        local se=owned(s,kind)
+        if not se then
+            all_near=false
+            if s.created[kind] and not s.flags["missing_"..kind] then s.flags["missing_"..kind]=true;news("MISSING");logmsg("missing tracked "..kind.."; no replacement") end
+            if s.created[kind] and kind~="korsar" then stage(s,"CB2_Failed");s.flags.CB2_Following=false;return end
+        elseif not se:alive() then
+            if kind=="korsar" then
+                if not s.flags.CB2_KorsarDead then s.flags.CB2_KorsarDead=true;news("K_DEAD") end
+            else stage(s,"CB2_Failed");s.flags.CB2_Following=false;news("FAILED");return end
+        elseif s.flags.CB2_Following and allowed() and npc_level(se)~=level.name() then
+            if not transferred then transfer(s,kind,index,se);transferred=true end
+            all_near=false
+        elseif npc_level(se)==level.name() then
+            configure(s,kind)
+            local obj=level.object_by_id(se.id)
+            if not obj or obj:position():distance_to_sqr(db.actor:position())>400 then all_near=false end
+        else all_near=false end
+    end
+    if s.flags.CB2_Following and not allowed() then
+        if not s.flags.CB2_OutsideReported then s.flags.CB2_OutsideReported=true;news("OUTSIDE") end
+    elseif s.flags.CB2_OutsideReported then s.flags.CB2_OutsideReported=nil end
+    if s.flags.CB2_Following and all_near then
+        if level.name()=="l06_rostok" and not s.flags.CB2_VisitedWild then s.flags.CB2_VisitedWild=true;news("WILD")
+        elseif level.name()=="l05_bar" and s.flags.CB2_VisitedWild and not s.flags.CB2_RoundTrip then s.flags.CB2_RoundTrip=true;news("BACK") end
+    end
+end
+local function guarded_update()
+    local ok,err=xpcall(update,function(e) return "step="..context..": "..tostring(e).."\n"..debug.traceback() end)
+    if not ok then
+        if err~=last_error then logmsg("ERROR "..err);last_error=err end
+    elseif last_error then logmsg("update recovered");last_error=nil end
+end
+function actor_on_first_update() marker_seen={};tick=time_global();guarded_update() end
+function actor_on_update()
+    local now=time_global();if tick and now>=tick and now-tick<1000 then return end
+    tick=now;guarded_update()
+end
+function npc_on_net_spawn(npc,se)
+    local s=live();if not s or s.resetting or not npc then return end
+    for _,kind in ipairs(roles) do if npc:id()==s.ids[kind] then configure(s,kind,npc);return end end
+end
+function on_game_start()
+    RegisterScriptCallback("actor_on_first_update",actor_on_first_update)
+    RegisterScriptCallback("actor_on_update",actor_on_update)
+    RegisterScriptCallback("npc_on_net_spawn",npc_on_net_spawn)
+end
+function start()
+    if not ready() then logmsg("ERROR load a separate test save first");return false end
+    for _,kind in ipairs({"plan","korsar","mrakobes","bulba"}) do
+        if not system_ini():section_exist(section(kind)) then logmsg("ERROR missing "..section(kind).."; install configs and restart");return false end
+    end
+    if state() then logmsg("already started; use status/reset explicitly");return true end
+    root().cb_s02={version=version,enabled=true,stage="CB2_NotStarted",ids={},created={},native={},markers={},flags={CB_TrustKnown=false}}
+    get_console():execute("g_god on");logmsg("test build: g_god on (disable via cb_tp.god(false))")
+    news("NOTICE");news("START");actor_on_first_update();return true
+end
+function reset()
+    local s=state();if not s then logmsg("already reset");return true end
+    s.resetting=true;s.flags.CB2_Following=false;return cleanup(s)
+end
+function status()
+    local s=state();if not s then logmsg("inactive");return nil end
+    logmsg("stage="..s.stage.." version="..s.version.." level="..level.name().." resetting="..tostring(s.resetting))
+    for k,v in pairs(s.flags) do logmsg(k.."="..tostring(v)) end
+    for k,id in pairs(s.ids) do
+        local se=owned(s,k)
+        logmsg(k.." id="..id.." level="..tostring(se and npc_level(se)).." alive="..tostring(se and (k=="plan" or se:alive())))
+        if se and k~="plan" and npc_level(se)==level.name() then
+            local obj=level.object_by_id(id);local st=db.storage[id]
+            local distance=obj and math.sqrt(obj:position():distance_to_sqr(db.actor:position()))
+            logmsg(k.." online="..tostring(obj~=nil).." mode="..tostring(st and st.active_section).." distance="..tostring(distance))
+        end
+    end
+    return s
+end
+function need_petrenko() local s=live();return s and s.stage=="CB2_NotStarted" or false end
+function need_deal() local s=live();return s and s.stage=="CB2_Arsenal" or false end
+function can_accept() local s=live();return need_deal() and (s.flags.CB2_Legend=="legend" or s.flags.CB2_Legend=="half") or false end
+function petrenko_report(a,b)
+    local s=live();if not is_petrenko(a,b) or not need_petrenko() then return false end
+    stage(s,"CB2_Arsenal");s.flags.CB2_PetrenkoMet=true;return true
+end
+function choose_legend(a,b) if is_voronin(a,b) and need_deal() then live().flags.CB2_Legend="legend";logmsg("CB2_Legend=legend") end end
+function choose_half(a,b) if is_voronin(a,b) and need_deal() then live().flags.CB2_Legend="half";logmsg("CB2_Legend=half") end end
+function choose_refuse(a,b) if is_voronin(a,b) and need_deal() then live().flags.CB2_Legend="refused";logmsg("CB2_Legend=refused; retry allowed") end end
+function accept_deal(a,b)
+    local s=live();if not is_voronin(a,b) or not can_accept() then return false end
+    assert(spawn(s,"plan"),"base plan missing; no duplicate issued")
+    stage(s,"CB2_Deal");news("MAP_RECEIVED");return true
+end
+function follow(a,b)
+    local s=live();if not member_is(a,b) or s.stage~="CB2_Deal" then return false end
+    if not s.flags.CB2_Following then s.flags.CB2_Following=true;news("FOLLOW_NEWS") end
+    return true
+end
+function wait(a,b)
+    local s=live();if not member_is(a,b) or s.stage~="CB2_Deal" then return false end
+    s.flags.CB2_Following=false;return true
+end
+function petrenko_greeting() return text(need_petrenko() and "P_001" or "P_REPEAT") end
+function voronin_greeting()
+    local s=live();return text(s.stage=="CB2_NotStarted" and "P_REPEAT" or (need_deal() and "V_001" or "V_DONE"))
+end
+local function builder(dialog)
+    local id=0
+    return function(parent,key,action,condition,script)
+        local n=tostring(id);id=id+1
+        local phrase=assert(dialog:AddPhrase("CB_S02_"..key,n,parent or "",-10000));local h=phrase:GetPhraseScript()
+        if action then h:AddAction("cb_s02."..action) end
+        if condition then h:AddPrecondition("cb_s02."..condition) end
+        if script then h:SetScriptText("cb_s02."..script) end
+        return n
+    end
+end
+function init_petrenko(dialog)
+    local add=builder(dialog);local topic=add(nil,"TOPIC_P")
+    local r=add(topic,"P_001",nil,nil,"petrenko_greeting")
+    local ask=add(r,"P_002","petrenko_report","need_petrenko");local answer=add(ask,"P_003");add(answer,"ACK")
+    add(r,"ACK")
+end
+function init_voronin(dialog)
+    local add=builder(dialog);local topic=add(nil,"TOPIC_V")
+    local r=add(topic,"V_001",nil,nil,"voronin_greeting")
+    local refuse=add(r,"REFUSE","choose_refuse","need_deal");local no=add(refuse,"V_REFUSE");add(no,"ACK")
+    local function fake(parent)
+        local a=add(parent,"FAKE");local deal=add(a,"V_FAKE");local accept=add(deal,"ACCEPT","accept_deal","can_accept");local done=add(accept,"V_DONE");add(done,"ACK")
+    end
+    for _,branch in ipairs({{"LEGEND","choose_legend","V_LEGEND"},{"HALF","choose_half","V_HALF"}}) do
+        local tell=add(r,branch[1],branch[2],"need_deal");local reaction=add(tell,branch[3])
+        fake(reaction)
+        local sniper=add(reaction,"SNIPER");local rejected=add(sniper,"V_SNIPER");fake(rejected)
+    end
+    add(r,"ACK")
+end
+for _,role in ipairs(roles) do
+    local kind=role
+    this["init_"..kind]=function(dialog)
+        local add=builder(dialog);local r=add(nil,({korsar="K_001",mrakobes="M_001",bulba="B_001"})[kind])
+        local go=add(r,"FOLLOW","follow");add(go,"FOLLOW_ACK")
+        local stop=add(r,"WAIT","wait");add(stop,"WAIT_ACK")
+        add(r,"ACK")
+    end
+end
