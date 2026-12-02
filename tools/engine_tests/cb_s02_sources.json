@@ -288,6 +288,42 @@
       ],
       "level_vertex": 29596,
       "game_vertex": 1745
+    },
+    {
+      "path": "bar_visitors_surge_15_walk",
+      "path_point_count": 1,
+      "point": 0,
+      "raw_xyz": [
+        127.09355926513672,
+        0.09997600317001343,
+        60.320255279541016
+      ],
+      "level_vertex": 35688,
+      "game_vertex": 1732
+    },
+    {
+      "path": "bar_visitors_surge_17_walk",
+      "path_point_count": 1,
+      "point": 0,
+      "raw_xyz": [
+        130.55421447753906,
+        0.09997600317001343,
+        57.58758544921875
+      ],
+      "level_vertex": 36175,
+      "game_vertex": 1732
+    },
+    {
+      "path": "bar_visitors_surge_35_walk",
+      "path_point_count": 1,
+      "point": 0,
+      "raw_xyz": [
+        132.20068359375,
+        0.09997499734163284,
+        55.2113037109375
+      ],
+      "level_vertex": 36345,
+      "game_vertex": 1732
     }
   ],
   "native": {
@@ -308,5 +344,16 @@
   "merged_descriptor_sha256": "336dde5ddd373a638310650460fdd77a5a1a151c8f95d09e7f68d74e6149b372",
   "native_bytes_verification": "Removing the two inserted actor_dialog byte strings restores installed configs.db descriptor byte-for-byte",
   "actor_target": "scripts/se_actor.script:on_register registers story_id actor; axr_beh:set_desired_target resolves actor through get_story_object",
-  "transfer": "native CALifeUpdateManager::teleport_object(id,game_vertex,level_vertex,position) switches online entity offline then changes graph/position; carry one live owned ID per1s update, actor coherent coordinate tuple, no within-level teleport"
+  "transfer": "native CALifeUpdateManager::teleport_object(id,game_vertex,level_vertex,position) switches online entity offline then changes graph/position; carry one live owned ID per1s update, actor coherent coordinate tuple, no within-level teleport",
+  "revision2": {
+    "spawn_paths": {
+      "korsar": "bar_visitors_surge_15_walk",
+      "mrakobes": "bar_visitors_surge_17_walk",
+      "bulba": "bar_visitors_surge_35_walk"
+    },
+    "source": "all.spawn patrol storage; ground-level bar_visitors courtyard positions near100Rads entrance; exact approach not human-tested",
+    "visuals_source": "configs/gameplay/character_desc_general.xml: stalker_merc2a,2b,2c",
+    "combat": "false ignore cond/keep_when_attacked; visible NPC memory filtered by actor relation; actor_on_hit_callback sends(obj,amount,direction,who,bone)",
+    "human_result_91": "Walking, Bar->Wild, save/load confirmed by human; Korsar killed by vanilla mercenaries while combat was ignored; return journey not confirmed"
+  }
 }

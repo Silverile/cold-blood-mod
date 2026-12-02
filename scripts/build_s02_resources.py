@@ -29,12 +29,12 @@ S={
 'SNIPER':'Снайперская засада.',
 'V_SNIPER':'Не выйдет. Он без армии не ходит. Нужен предлог подпустить его близко.',
 'FAKE':'Ложная сделка. Твои люди поймали «серого» и хотят продать.',
-'V_FAKE':'Сводники. Сойдёт. На Складах у них вертолёт в ангаре. Вот план базы. Корсар, Мракобес и Бульба ждут у выхода на Дикие Земли.',
+'V_FAKE':'Сводники. Сойдёт. На Складах у них вертолёт в ангаре. Вот план базы. Корсар, Мракобес и Бульба ждут во дворе у выхода из бара «Сто рентген».',
 'ACCEPT':'Договорились.',
-'V_DONE':'План у тебя. Встреться с отрядом у западного выхода из Бара. Командовать на месте будешь сам.',
+'V_DONE':'План у тебя. Встреться с отрядом во дворе у выхода из «Ста рентген». Командовать на месте будешь сам.',
 'MAP_NAME':'План базы на Военных Складах',
 'MAP_DESC':'План, выданный Ворониным: вертолёт «Монолита» убран в ангар на Военных Складах. Доступ к архиву — после операции против Гурона. Рабочая записка прототипа.',
-'MAP_RECEIVED':'Получено: план базы на Военных Складах. Встретиться с отрядом у выхода на Дикие Земли.',
+'MAP_RECEIVED':'Получено: план базы на Военных Складах. Встретиться с отрядом у выхода из бара «Сто рентген».',
 'KORSAR':'Корсар','MRAKOBES':'Мракобес','BULBA':'Бульба',
 'M_001':'Ты и есть «серый»? Этот нас первым продаст, если прижмёт. Ладно, майор. Веди.',
 'B_001':'Не слушай Леонида. Он ворчит, когда нервничает. Мы готовы.',
@@ -67,8 +67,8 @@ for role in ['korsar','mrakobes','bulba']:
     ident='cb_s02_'+role;ch=ET.SubElement(profiles,'character',id=ident)
     ET.SubElement(ch,'class').text=ident;ET.SubElement(ch,'specific_character').text=ident
     sp=ET.SubElement(characters,'specific_character',id=ident,no_random='1')
-    # Vanilla neutral suits stand in for Duty without insignia; final appearance is not settled.
-    fields={'name':'CB_S02_'+role.upper(),'icon':'ui_inGame2_neutral_1','class':ident,'community':'dolg','terrain_sect':'stalker_terrain','rank':'800','reputation':'0','visual':'actors\\stalker_neutral\\stalker_neutral_1','snd_config':'characters_voice\\human_01\\dolg\\','supplies':'[spawn] \\n wpn_ak74 \\n ammo_5.45x39_fmj = 3 \\n device_torch \\n','start_dialog':'cb_s02_'+role}
+    # Native CoC mercenary suits: visual disguise only, actual community remains Duty.
+    fields={'name':'CB_S02_'+role.upper(),'icon':'ui_inGame2_merc_2','class':ident,'community':'dolg','terrain_sect':'stalker_terrain','rank':'800','reputation':'0','visual':'actors\\stalker_merc\\stalker_merc2'+{'korsar':'a','mrakobes':'b','bulba':'c'}[role],'snd_config':'characters_voice\\human_01\\dolg\\','supplies':'[spawn] \\n wpn_ak74 \\n ammo_5.45x39_fmj = 3 \\n device_torch \\n','start_dialog':'cb_s02_'+role}
     for k,v in fields.items():ET.SubElement(sp,k).text=v
     ET.SubElement(sp,'money',min='0',max='0',infinitive='0')
 for name,tree in [('cb_s02_profiles',profiles),('cb_s02_characters',characters),('cb_s02_dialogs',dialogs)]:
@@ -81,8 +81,8 @@ active = remark@wait
 
 [remark@wait]
 anim = guard
-combat_ignore_cond = true
-combat_ignore_keep_when_attacked = true
+combat_ignore_cond = false
+combat_ignore_keep_when_attacked = false
 invulnerable = INVI
 meet = meet@cb
 
@@ -103,8 +103,8 @@ use_camp = false
 gather_items_enabled = false
 help_wounded_enabled = false
 corpse_detection_enabled = false
-combat_ignore_cond = true
-combat_ignore_keep_when_attacked = true
+combat_ignore_cond = false
+combat_ignore_keep_when_attacked = false
 invulnerable = INVI
 meet = meet@cb
 

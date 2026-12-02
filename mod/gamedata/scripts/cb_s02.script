@@ -2,7 +2,8 @@
 local version=1
 local roles={"korsar","mrakobes","bulba"}
 local native={petrenko="bar_dolg_general_petrenko_stalker",voronin="bar_dolg_leader"}
-local paths={korsar="bar_zastava_2_walker_5_walk",mrakobes="bar_zastava_2_walker_4_walk",bulba="bar_zastava_2_walker_3_walk"}
+local paths={korsar="bar_visitors_surge_15_walk",mrakobes="bar_visitors_surge_17_walk",bulba="bar_visitors_surge_35_walk"}
+local visuals={korsar="actors\\stalker_merc\\stalker_merc2a",mrakobes="actors\\stalker_merc\\stalker_merc2b",bulba="actors\\stalker_merc\\stalker_merc2c"}
 local tick=nil
 local context="idle"
 local last_error=nil
@@ -89,21 +90,65 @@ local function configure(s,kind,npc)
     npc=npc or level.object_by_id(se.id);if not npc or not npc:alive() then return end
     local st=db.storage[se.id];if not st then return end
     local filename="scripts\\cb_s02\\"..kind..".ltx"
+    if npc:get_visual_name()~=visuals[kind] then
+        npc:set_visual_name(visuals[kind])
+        logmsg("visual migration "..kind.." id="..se.id.." -> "..visuals[kind])
+    end
     local wanted=s.flags.CB2_Following and "beh@follow" or "remark@wait"
-    if st.cb_s02_revision~=1 or st.ini_filename~=filename then
+    if st.cb_s02_revision~=2 or st.ini_filename~=filename then
         local ini=ini_file(filename)
         xr_logic.configure_schemes(npc,ini,filename,modules.stype_stalker,"logic","")
         xr_logic.activate_by_section(npc,ini,wanted,"",true)
         se:brain():can_choose_alife_tasks(false)
         npc:invulnerable(kind~="korsar")
         npc:force_set_goodwill(1000,db.actor);db.actor:force_set_goodwill(1000,npc)
-        st.cb_s02_revision=1
+        st.cb_s02_revision=2
         logmsg("bound "..kind.." id="..se.id.." mode="..wanted)
     elseif st.active_section~=wanted then
         xr_logic.switch_to_section(npc,st.ini,wanted)
         logmsg("mode "..kind.."="..wanted)
     end
     marker(s,se.id,kind:upper())
+end
+-- Only individual relations of our live followers are changed. No faction-wide ceasefire.
+local function party_id(s,id)
+    if id==db.actor:id() then return true end
+    for _,kind in ipairs(roles) do if id==s.ids[kind] then return true end end
+    return false
+end
+local function support_enemy(s,npc,enemy,attacker)
+    if not enemy or party_id(s,enemy:id()) then return end
+    if not (IsStalker(enemy) or IsMonster(enemy)) or not enemy:alive() then return end
+    if not attacker and db.actor:relation(enemy)~=game_object.enemy then return end
+    if npc:relation(enemy)~=game_object.enemy then
+        npc:force_set_goodwill(-5000,enemy)
+        logmsg("support relation follower="..npc:id().." enemy="..enemy:id().." source="..(attacker and "actor_hit" or "visible_actor_enemy"))
+    end
+end
+local function support_actor(s,kind)
+    if not s.flags.CB2_Following then return end
+    local se=owned(s,kind)
+    if not se or not se:alive() or npc_level(se)~=level.name() then return end
+    local npc=level.object_by_id(se.id);if not npc or not npc:alive() then return end
+    -- CActor::best_enemy() is always nil in this engine: inspect NPC memory instead.
+    for memory in npc:memory_visible_objects() do
+        local enemy=memory:object()
+        support_enemy(s,npc,enemy,false)
+    end
+    local hit=s.actor_attacker
+    if hit then
+        local enemy=level.object_by_id(hit.id)
+        if enemy and enemy:section()==hit.section then support_enemy(s,npc,enemy,true) end
+    end
+end
+function actor_on_hit_callback(obj,amount,direction,who,bone)
+    local s=live()
+    if not s or s.resetting or not s.flags.CB2_Following or amount<=0 or not who or party_id(s,who:id()) then return end
+    if (IsStalker(who) or IsMonster(who)) and who:alive() then
+        -- Store no userdata; verify section as well as ID when resolving after reload.
+        s.actor_attacker={id=who:id(),section=who:section()}
+        logmsg("actor attacked id="..who:id())
+    end
 end
 local function allowed() return level.name()=="l05_bar" or level.name()=="l06_rostok" end
 local function arrival_point()
@@ -169,6 +214,7 @@ local function update()
             all_near=false
         elseif npc_level(se)==level.name() then
             configure(s,kind)
+            context="support/"..kind;support_actor(s,kind)
             local obj=level.object_by_id(se.id)
             if not obj or obj:position():distance_to_sqr(db.actor:position())>400 then all_near=false end
         else all_near=false end
@@ -200,6 +246,7 @@ function on_game_start()
     RegisterScriptCallback("actor_on_first_update",actor_on_first_update)
     RegisterScriptCallback("actor_on_update",actor_on_update)
     RegisterScriptCallback("npc_on_net_spawn",npc_on_net_spawn)
+    RegisterScriptCallback("actor_on_hit_callback",actor_on_hit_callback)
 end
 function start()
     if not ready() then logmsg("ERROR load a separate test save first");return false end
@@ -225,7 +272,9 @@ function status()
         if se and k~="plan" and npc_level(se)==level.name() then
             local obj=level.object_by_id(id);local st=db.storage[id]
             local distance=obj and math.sqrt(obj:position():distance_to_sqr(db.actor:position()))
-            logmsg(k.." online="..tostring(obj~=nil).." mode="..tostring(st and st.active_section).." distance="..tostring(distance))
+            logmsg(k.." online="..tostring(obj~=nil).." mode="..tostring(st and st.active_section).." distance="..tostring(distance).." visual="..tostring(obj and obj:get_visual_name()))
+            local enemy=obj and obj:best_enemy()
+            logmsg(k.." selected_enemy="..tostring(enemy and enemy:id()))
         end
     end
     return s
@@ -252,7 +301,7 @@ function follow(a,b)
 end
 function wait(a,b)
     local s=live();if not member_is(a,b) or s.stage~="CB2_Deal" then return false end
-    s.flags.CB2_Following=false;return true
+    s.flags.CB2_Following=false;s.actor_attacker=nil;return true
 end
 function petrenko_greeting() return text(need_petrenko() and "P_001" or "P_REPEAT") end
 function voronin_greeting()

@@ -26,7 +26,7 @@ for i,row in ipairs(anchors) do
     SIMBOARD.smarts_by_names[row[2]]={m_level_vertex_id=i,m_game_vertex_id=i,position=nav_positions[i]}
 end
 local routes={agr_smart_terrain_1_6_near_1_guard_1_look=15,pri_stadium_help_guard_1_walk=16}
-for i,row in ipairs({{"bar_dolg_general_petrenko_spawn","l05_bar"},{"bar_dolg_bunker_bar_dolg_leader_walk","l05_bar"},{"bar_zastava_2_walker_4_walk","l05_bar"},{"ros_smart_stalker1_walker_1_walk","l06_rostok"}}) do
+for i,row in ipairs({{"bar_dolg_general_petrenko_spawn","l05_bar"},{"bar_dolg_bunker_bar_dolg_leader_walk","l05_bar"},{"bar_visitors_surge_17_walk","l05_bar"},{"ros_smart_stalker1_walker_1_walk","l06_rostok"}}) do
     local id=16+i;routes[row[1]]=id;graph_levels[id]=row[2];nav_positions[id]={x=id*2,y=0,z=id*3}
 end
 graph_levels[15]="l03_agroprom";graph_levels[16]="l11_pripyat"

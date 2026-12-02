@@ -11,7 +11,11 @@ USE_MARSHAL=true
 alife_storage_manager={get_state=function() return root end}
 function vector() return {set=function(s,x,y,z) s.x=x;s.y=y;s.z=z;return s end,distance_to_sqr=function(s,p) return (s.x-p.x)^2+(s.y-p.y)^2+(s.z-p.z)^2 end} end
 local function pos(x,y,z) return vector():set(x or 70,y or 0,z or 140) end
-local actor={inventory={}}
+local actor={inventory={},enemies={}}
+game_object={enemy=1,friend=0}
+function IsStalker(obj) return obj and obj:section()~="cb_s02_base_map" end
+function IsMonster(obj) return false end
+function actor:relation(enemy) return self.enemies[enemy:id()] and game_object.enemy or game_object.friend end
 function actor:id() return 1 end
 function actor:position() return pos() end
 function actor:level_vertex_id() return current=="l05_bar" and 30000 or 60000 end
@@ -25,7 +29,18 @@ local function cl_for(se)
  function npc:alive() return se.living end
  function npc:position() return se.position end
  function npc:invulnerable(b) assert(type(b)=="boolean");se.inv=b end
- function npc:force_set_goodwill(v,n) assert(v==1000 and n:id()==1) end
+ function npc:force_set_goodwill(v,n)
+  assert((v==1000 and n:id()==1) or (v==-5000 and n:id()~=1))
+  se.relations=se.relations or {};se.relations[n:id()]=v
+ end
+ function npc:relation(other) return se.relations and se.relations[other:id()]==-5000 and game_object.enemy or game_object.friend end
+ function npc:get_visual_name() return se.visual or 'actors\\stalker_neutral\\stalker_neutral_1' end
+ function npc:set_visual_name(v) assert(type(v)=='string' and v:find('actors\\stalker_merc\\stalker_merc2',1,true));se.visual=v end
+ function npc:best_enemy() return nil end
+ function npc:memory_visible_objects()
+  local i=0
+  return function() i=i+1;local id=se.visible and se.visible[i];if id and online[id] then return {object=function() return online[id] end} end end
+ end
  function npc:set_npc_position(p) move_calls=move_calls+1;se.position=p end
  online[se.id]=npc;db.storage[se.id]={ini_filename="spawn_ini",active_section="remark@wait"}
  return npc
@@ -111,6 +126,26 @@ assert(not objects[ids[1]].inv and objects[ids[2]].inv and objects[ids[3]].inv)
 for _,id in ipairs(ids) do assert(objects[id].no_jobs and db.storage[id].active_section=='remark@wait') end
 assert(not cb.follow(actor,online[pet.id]));assert(cb.follow(actor,online[ids[2]]));advance(cb)
 for _,id in ipairs(ids) do assert(db.storage[id].active_section=='beh@follow') end
+-- Revision1 saves rebind combat and replace only live client visuals, preserving identities/health.
+local merc=life:create('merc_test_enemy',pos(),30000,1700,65535)
+local friend=life:create('friendly_test_npc',pos(),30000,1700,65535)
+local attacker=life:create('neutral_attacker_test',pos(),30000,1700,65535)
+actor.enemies[merc.id]=true
+for _,id in ipairs(ids) do objects[id].visible={merc.id,friend.id,ids[2]};objects[id].health=.4;objects[id].visual='actors\\stalker_neutral\\stalker_neutral_1';db.storage[id].cb_s02_revision=1 end
+local pre_migration=nextid;advance(cb)
+for _,id in ipairs(ids) do
+ assert(objects[id].visual:find('stalker_merc2',1,true) and objects[id].health==.4 and db.storage[id].cb_s02_revision==2)
+ assert(online[id]:relation(online[merc.id])==game_object.enemy)
+ assert(online[id]:relation(online[friend.id])~=game_object.enemy)
+ assert(online[id]:relation(online[ids[2]])~=game_object.enemy)
+end
+assert(nextid==pre_migration)
+assert(callbacks.actor_on_hit_callback)
+callbacks.actor_on_hit_callback(actor,0,pos(),online[attacker.id],0);assert(not s.actor_attacker)
+callbacks.actor_on_hit_callback(actor,1,pos(),online[ids[2]],0);assert(not s.actor_attacker)
+callbacks.actor_on_hit_callback(actor,1,pos(),online[attacker.id],0);assert(s.actor_attacker.id==attacker.id)
+root=copy(root);cb=fresh();s=cb.status();advance(cb)
+for _,id in ipairs(ids) do assert(online[id]:relation(online[attacker.id])==game_object.enemy) end
 local count=nextid
 root=copy(root);cb=fresh();cb.actor_on_first_update();s=cb.status();assert(s.flags.CB2_Following and nextid==count and move_calls==0)
 -- Follow uses navigation, never per-tick same-level teleport or client set-position.
@@ -122,7 +157,8 @@ root=copy(root);cb=fresh();advance(cb);advance(cb);advance(cb);s=cb.status()
 assert(teleport_count==3 and s.flags.CB2_VisitedWild and not s.flags.CB2_RoundTrip and nextid==count)
 for _,id in ipairs(ids) do assert(objects[id].m_game_vertex_id==1900 and db.storage[id].active_section=='beh@follow') end
 -- Pause is saved; an uncommanded companion must not cross a level.
-assert(cb.wait(actor,online[ids[2]]));advance(cb);assert(not s.flags.CB2_Following)
+assert(cb.wait(actor,online[ids[2]]));advance(cb);assert(not s.flags.CB2_Following and not s.actor_attacker)
+callbacks.actor_on_hit_callback(actor,1,pos(),online[friend.id],0);assert(not s.actor_attacker)
 current='l05_bar';root=copy(root);cb=fresh();cb.actor_on_first_update();assert(teleport_count==3)
 current='l06_rostok';cb.actor_on_first_update();assert(cb.follow(actor,online[ids[2]]))
 for _,id in ipairs(ids) do db.offline_objects[id]={level_vertex_id=888};db.spawned_vertex_by_id[id]=888 end
@@ -153,4 +189,5 @@ for _,init in ipairs({'petrenko','voronin','korsar','mrakobes','bulba'}) do
  end};cb['init_'..init](d)
 end
 for _,line in ipairs(logs) do assert(not line:find('ERROR',1,true),line) end
+print('CB_S02 combat revision2: visual/logic migration preserves ID/health, visible actor enemies, neutral/party filters, hit event across reload, wait filtering OK (mock API)')
 print('CB_S02: native identities, refusal/retry/legend, unique plan, state isolation, follow/wait, both level directions + mid-transfer reload, ID reuse/reset, deaths, graph '..phrases..' phrases OK (mock API, not AI navigation)')

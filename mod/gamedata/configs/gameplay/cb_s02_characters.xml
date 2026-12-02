@@ -2,13 +2,13 @@
 <xml>
   <specific_character id="cb_s02_korsar" no_random="1">
     <name>CB_S02_KORSAR</name>
-    <icon>ui_inGame2_neutral_1</icon>
+    <icon>ui_inGame2_merc_2</icon>
     <class>cb_s02_korsar</class>
     <community>dolg</community>
     <terrain_sect>stalker_terrain</terrain_sect>
     <rank>800</rank>
     <reputation>0</reputation>
-    <visual>actors\stalker_neutral\stalker_neutral_1</visual>
+    <visual>actors\stalker_merc\stalker_merc2a</visual>
     <snd_config>characters_voice\human_01\dolg\</snd_config>
     <supplies>[spawn] \n wpn_ak74 \n ammo_5.45x39_fmj = 3 \n device_torch \n</supplies>
     <start_dialog>cb_s02_korsar</start_dialog>
@@ -16,13 +16,13 @@
   </specific_character>
   <specific_character id="cb_s02_mrakobes" no_random="1">
     <name>CB_S02_MRAKOBES</name>
-    <icon>ui_inGame2_neutral_1</icon>
+    <icon>ui_inGame2_merc_2</icon>
     <class>cb_s02_mrakobes</class>
     <community>dolg</community>
     <terrain_sect>stalker_terrain</terrain_sect>
     <rank>800</rank>
     <reputation>0</reputation>
-    <visual>actors\stalker_neutral\stalker_neutral_1</visual>
+    <visual>actors\stalker_merc\stalker_merc2b</visual>
     <snd_config>characters_voice\human_01\dolg\</snd_config>
     <supplies>[spawn] \n wpn_ak74 \n ammo_5.45x39_fmj = 3 \n device_torch \n</supplies>
     <start_dialog>cb_s02_mrakobes</start_dialog>
@@ -30,13 +30,13 @@
   </specific_character>
   <specific_character id="cb_s02_bulba" no_random="1">
     <name>CB_S02_BULBA</name>
-    <icon>ui_inGame2_neutral_1</icon>
+    <icon>ui_inGame2_merc_2</icon>
     <class>cb_s02_bulba</class>
     <community>dolg</community>
     <terrain_sect>stalker_terrain</terrain_sect>
     <rank>800</rank>
     <reputation>0</reputation>
-    <visual>actors\stalker_neutral\stalker_neutral_1</visual>
+    <visual>actors\stalker_merc\stalker_merc2c</visual>
     <snd_config>characters_voice\human_01\dolg\</snd_config>
     <supplies>[spawn] \n wpn_ak74 \n ammo_5.45x39_fmj = 3 \n device_torch \n</supplies>
     <start_dialog>cb_s02_bulba</start_dialog>

@@ -159,6 +159,6 @@ run_string cb_tp.go("bar")
 
 ## Точки среза 02
 
-Добавлены реальные patrol anchors CoC из all.spawn: `bar_petrenko` — bar_dolg_general_petrenko_spawn (ангар «Долга»); `bar_voronin` — bar_dolg_bunker_bar_dolg_leader_walk (бункер); `bar_s02` — bar_zastava_2_walker_4_walk (отряд у западного выхода); `wild_s02` — ros_smart_stalker1_walker_1_walk (контрольная точка Дикой территории). Везде используется точка 0; XYZ/LV/GV — tools/engine_tests/cb_s02_sources.json. Пример: `run_string cb_tp.go("bar_petrenko")`. Проходимость новых точек человеком ещё не подтверждена.
+Добавлены реальные patrol anchors CoC из all.spawn: `bar_petrenko` — bar_dolg_general_petrenko_spawn (ангар «Долга»); `bar_voronin` — bar_dolg_bunker_bar_dolg_leader_walk (бункер); `bar_s02` — bar_visitors_surge_17_walk (новый сбор во дворе у «Ста рентген», прежний КПП исправлен); `wild_s02` — ros_smart_stalker1_walker_1_walk (контрольная точка Дикой территории). Везде используется точка 0; XYZ/LV/GV — tools/engine_tests/cb_s02_sources.json. Пример: `run_string cb_tp.go("bar_petrenko")`. Проходимость новых точек человеком ещё не подтверждена.
 
 Для приёмки сопровождения идти **обычным переходом** Бар ↔ Дикая территория; cb_tp нужен для разведки/сбора у отряда и отдельной проверки аварийного перехода. Телепортация не доказывает, что AI прошёл маршрут. Рекомендация отдельного сохранения остаётся.

@@ -26,7 +26,12 @@ def main():
         logic=(C/f'scripts/cb_s02/{role}.ltx').read_text()
         assert 'target = actor\n' in logic and 'behavior_state = beh_move' in logic
         assert 'actor_squad' not in logic and 'commander' not in logic
+        assert logic.count('combat_ignore_cond = false')==2 and logic.count('combat_ignore_keep_when_attacked = false')==2
+        assert 'combat_ignore_cond = true' not in logic
         assert ('invulnerable = false' if role=='korsar' else 'invulnerable = true') in logic
+    chars=parse(C/'gameplay/cb_s02_characters.xml')
+    for ch in chars.findall('specific_character'):
+        assert ch.findtext('visual').startswith('actors\\stalker_merc\\stalker_merc2') and ch.findtext('community')=='dolg'
     player=['TOPIC_P','TOPIC_V','P_002','LEGEND','HALF','REFUSE','SNIPER','FAKE','ACCEPT','FOLLOW','WAIT','ACK']
     code='SCRIPT=[=['+str(R/'mod/gamedata/scripts/cb_s02.script')+']=]\nSTRINGS={' + ','.join('["'+k+'"]=true' for k in strings)+'}\n'
     code+='PLAYERS={'+','.join('["CB_S02_'+k+'"]=true' for k in player)+'}\nANCHORS={\n'
