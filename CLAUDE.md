@@ -101,6 +101,21 @@
 - Call of Chernobyl 1.4.22 работает в `~/Games/STALKER-CoC` (CoC 1.4.12 + патч 1.4.22, `bin/` — наш OpenXRay, в `gamedata/` только `shaders/` OpenXRay и `scripts/sound_theme.script`; нужна пустая `gamedata/configs`). Запуск: `cd ~/Games/STALKER-CoC && ./bin/xr_3da -fsltx ./fsgame.ltx`. Старт новой игры идёт через уровень `fake_start`.
 - Известное: только `renderer_r3`; A-Life CoC иногда падает на проверках реестра (частично заглушено, разбирается); сохранения — только латиницей; `-start` подвешивает загрузку; упавшие `xr_3da` иногда не убиваются до перезагрузки — игру лучше запускать не из терминала, который нужно будет закрыть.
 
+## Call of Chernobyl на Windows (собрано 2026-12-02, x64)
+
+Решение человека: на Windows тоже наш OpenXRay с патчами, а не штатный движок CoC (у штатного нет `log1`/`flush1` и наших исправлений).
+
+- **Игра:** Call of Pripyat из Steam (`C:\Program Files (x86)\Steam\steamapps\common\Stalker Call of Pripyat`). CoC 1.4.12 (ModDB, `Call_of_Chernobyl_1_4_12.7z`) распакован в `C:\Games\STALKER-CoC`, сверху патч 1.4.22 (`1.4.22_patch.1.zip`). Оригинальный движок CoC сохранён в `bin_coc_1422`.
+- **Движок:** `tools/xray-16` на `e97301304` + серия 0001, 0003, 0004, 0005, 0006, 0008, 0009, 0012, 0013, 0014 (`git apply`, все ложатся; маковские части под `__APPLE__`). `core.autocrlf=true`: рабочие копии патчей с CRLF, хеши `BUILD_MANIFEST.json` совпадают с LF-версией из git.
+- **Сборка** (VS Build Tools 2022, MSVC 14.44, Windows SDK 10.0.26100), из `tools/xray-16/src`, в Git Bash:
+  1. Пакеты NuGet (SDL2, DirectXTex): `MSBuild.exe engine.sln -t:restore -p:RestorePackagesConfig=true;Configuration=Release;Platform=x64`.
+  2. `unset NoDefaultCurrentDirectoryInExePath` — оболочка Claude её выставляет, и тогда шаг `.GitInfo.cmd` у xrCore падает.
+  3. `MSBuild.exe engine.sln -m -t:XR_3DA;xrGame;xrRender_R4 -p:Configuration=Release;Platform=x64` (с `MSYS_NO_PATHCONV=1`). Результат — `tools/xray-16/bin/x64/Release/`, лог — `tools/engine_tests/build-win-x64.log`.
+- **Установка:** всё содержимое `bin/x64/Release/` → `C:\Games\STALKER-CoC\bin\`; `res/gamedata/shaders` → `gamedata\shaders`; наш мод — `mod/gamedata/{scripts,configs,meshes}` → `gamedata\` (игровой `configs\axr_options.ltx` не трогать). В `appdata\user.ltx` — `renderer renderer_r4` (R1–R3 в этой версии OpenXRay нет; копия `user.ltx.bak_coc`). Язык задаётся `configs\localization.ltx` (`g_language` в движке нет).
+- **Запуск:** `C:\Games\STALKER-CoC\CoC.cmd` (переходит в папку игры и запускает `bin\xrEngine.exe -fsltx fsgame.ltx`); двойной щелчок по `bin\xrEngine.exe` даёт «Cannot open file fsgame.ltx». Логи — `appdata\logs\openxray_*.log`.
+- **Проверено 2026-12-02:** штатный CoC 1.4.22 доходит до меню; наш OpenXRay (R4) доходит до меню и штатно выходит, ошибок в логе нет. Новая игра и скрипты `cb_*` на Windows ещё не проверялись. `sound_theme.script` из релизного архива OpenXRay (на маке был) не ставился — добавить, если понадобится.
+- **Известное:** `cb_tp` пишет файлы через `os.rename` поверх существующего — на Windows это не работает, повторные `cb_tp.mark` не запишутся (исправление — в зоне Codex). Тесты `scripts/test_*.py` завязаны на маковские `.dylib` и clang.
+
 ## Состояние на конец 2026-12-01
 
 - **Call of Chernobyl работает на маке** (OpenXRay + патчи `mod/engine/patches/`), уровни рисуются полностью — подтверждено в игре.
