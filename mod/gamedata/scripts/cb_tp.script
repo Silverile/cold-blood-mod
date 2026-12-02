@@ -140,6 +140,22 @@ local function remove_file(path)
     if ok or code==2 then return true end
     return false,err
 end
+-- POSIX rename replaces the target; Windows (MSVCRT rename) fails if it exists.
+-- Fall back to: target -> .bak, tmp -> target, drop .bak; restore .bak on failure.
+local function replace_file(tmp,path)
+    local ok,err=os.rename(tmp,path)
+    if ok then return true end
+    if not exists(path) then return false,err end
+    local bak=path..".bak"
+    local removed,remove_err=remove_file(bak)
+    if not removed then return false,remove_err end
+    local moved,move_err=os.rename(path,bak)
+    if not moved then return false,move_err end
+    local placed,place_err=os.rename(tmp,path)
+    if not placed then os.rename(bak,path);return false,place_err end
+    remove_file(bak)
+    return true
+end
 local function clear_pending()
     for _,suffix in ipairs({"",".claim",".tmp"}) do
         local ok,err=remove_file(pending_path(suffix))
@@ -285,7 +301,7 @@ local function persist()
     local ok,write_err=file:write(table.concat(out,"\n").."\n")
     local closed,close_err=file:close()
     if not ok or not closed then os.remove(path..".tmp");return false,write_err or close_err end
-    local renamed,rename_err=os.rename(path..".tmp",path)
+    local renamed,rename_err=replace_file(path..".tmp",path)
     if not renamed then os.remove(path..".tmp");return false,rename_err end
     return true
 end

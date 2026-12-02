@@ -10,7 +10,11 @@ import tempfile
 
 def main():
     root = Path(__file__).resolve().parents[1]
-    lib = ctypes.CDLL(str(root / 'tools/xray-16/bin/arm64/Release/xrLuaJIT.dylib'))
+    if sys.platform == 'win32':
+        luajit = root / 'tools/xray-16/bin/x64/Release/LuaJIT.dll'
+    else:
+        luajit = root / 'tools/xray-16/bin/arm64/Release/xrLuaJIT.dylib'
+    lib = ctypes.CDLL(str(luajit))
     lib.luaL_newstate.restype = ctypes.c_void_p
     lib.luaL_openlibs.argtypes = [ctypes.c_void_p]
     lib.luaL_loadbuffer.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t, ctypes.c_char_p]
@@ -28,7 +32,7 @@ def main():
             # Long strings keep paths out of Lua code syntax; fixed local paths contain no ]].
             script = root / 'mod/gamedata/scripts/cb_tp.script'
             code = (f'CB_SCRIPT=[=[{script}]=]\nCB_PERF_SCRIPT=[=[{script.parent / "cb_perf.script"}]=]\nCB_ROOT=[=[{temp}]=]\n' +
-                    (root / 'tools/engine_tests/cb_tp_test.lua').read_text()).encode()
+                    (root / 'tools/engine_tests/cb_tp_test.lua').read_text(encoding='utf-8')).encode()
             result = lib.luaL_loadbuffer(state, code, len(code), b'cb_tp_test')
             if result == 0:
                 result = lib.lua_pcall(state, 0, 0, 0)
@@ -45,7 +49,7 @@ def main():
             point = next(row for row in rows if row['name'] == 'высотка')
             assert point['x'] == 22.5 and point['game_vertex'] == 123
             print('read_cb_marks: decoded actual Lua output successfully')
-            fixture = (root / 'tools/engine_tests/cb_tp_test.lua').read_text().split('local tp=fresh()', 1)[0]
+            fixture = (root / 'tools/engine_tests/cb_tp_test.lua').read_text(encoding='utf-8').split('local tp=fresh()', 1)[0]
             bootstrap = f'CB_SCRIPT=[=[{script}]=]\nCB_PERF_SCRIPT=[=[{script.parent / "cb_perf.script"}]=]\nCB_ROOT=[=[{temp}]=]\n'
 
             def run_chunk(source):

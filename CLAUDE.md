@@ -114,7 +114,7 @@
 - **Установка:** всё содержимое `bin/x64/Release/` → `C:\Games\STALKER-CoC\bin\`; `res/gamedata/shaders` → `gamedata\shaders`; наш мод — `mod/gamedata/{scripts,configs,meshes}` → `gamedata\` (игровой `configs\axr_options.ltx` не трогать). В `appdata\user.ltx` — `renderer renderer_r4` (R1–R3 в этой версии OpenXRay нет; копия `user.ltx.bak_coc`). Язык задаётся `configs\localization.ltx` (`g_language` в движке нет).
 - **Запуск:** `C:\Games\STALKER-CoC\CoC.cmd` (переходит в папку игры и запускает `bin\xrEngine.exe -fsltx fsgame.ltx`); двойной щелчок по `bin\xrEngine.exe` даёт «Cannot open file fsgame.ltx». Логи — `appdata\logs\openxray_*.log`.
 - **Проверено 2026-12-02:** штатный CoC 1.4.22 доходит до меню; наш OpenXRay (R4) доходит до меню и штатно выходит, ошибок в логе нет. Новая игра и скрипты `cb_*` на Windows ещё не проверялись. `sound_theme.script` из релизного архива OpenXRay (на маке был) не ставился — добавить, если понадобится.
-- **Известное:** `cb_tp` пишет файлы через `os.rename` поверх существующего — на Windows это не работает, повторные `cb_tp.mark` не запишутся (исправление — в зоне Codex). Тесты `scripts/test_*.py` завязаны на маковские `.dylib` и clang.
+- **Известное:** Тесты `scripts/test_*.py` завязаны на маковские `.dylib` и clang.
 
 ## Состояние на конец 2026-12-01
 
