@@ -70,6 +70,11 @@
       "file": "mod/engine/patches/0014-squad-target-identification.patch",
       "sha256": "635f712e1e3069a69b6c4518c206b48761310ce7f140b574bf4b567d4f0a84b9",
       "base": "e97301304; apply after 0013"
+    },
+    {
+      "file": "mod/engine/patches/0015-windows-zero-scancode.patch",
+      "sha256": "4d4d58b885fdd929af7ec8b7e1c74cdaeeff2934b2e68152bee99c364cba6ba0",
+      "base": "e97301304; apply after 0014 and effective earlier patches"
     }
   ],
   "binaries": [
@@ -5890,5 +5895,95 @@
     "tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/HUDTarget.cpp.o",
     "tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/HUDTarget.cpp.o.d",
     "tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/compiler_depend.internal"
-  ]
+  ],
+  "windows_0015": {
+    "configuration": "Release x64, MSVC 14.44.35207",
+    "status": "built; not installed by Codex; runtime verification pending",
+    "changed_binaries": [
+      {
+        "file": "tools/xray-16/bin/x64/Release/luabind.dll",
+        "sha256": "3d8373452bea8aa6ded809d4ac18ffd6659e71b3447d75fedf4084e4bc8698b6"
+      },
+      {
+        "file": "tools/xray-16/bin/x64/Release/LuaJIT.dll",
+        "sha256": "7e11e364d12ea406fbd927160b256d809f738456b8d306514da0c629e3921eda"
+      },
+      {
+        "file": "tools/xray-16/bin/x64/Release/ODE.dll",
+        "sha256": "a9ea9443a9e26f25b70571e26d3ad02a41a77d23a7f5da309b606bcd79c39542"
+      },
+      {
+        "file": "tools/xray-16/bin/x64/Release/OPCODE.dll",
+        "sha256": "eb4ffcf5d4c3cb5b00b2d13f6ab3982b3fde242fd76ffe6f96941e5db2cc6d3b"
+      },
+      {
+        "file": "tools/xray-16/bin/x64/Release/xrAICore.dll",
+        "sha256": "d3e78ab4495d289916083cecb345033d3dd52e6c03764338f1c48f6fb71d996c"
+      },
+      {
+        "file": "tools/xray-16/bin/x64/Release/xrAPI.dll",
+        "sha256": "5397a33e416ec60adf867c7646fcad4a4a53ca5b21f4bbac3648f66fc5a77a86"
+      },
+      {
+        "file": "tools/xray-16/bin/x64/Release/xrCDB.dll",
+        "sha256": "f0734448000d5056ecebde4457356120c300e3967488cf419aaf4b33c207cf0b"
+      },
+      {
+        "file": "tools/xray-16/bin/x64/Release/xrCore.dll",
+        "sha256": "0b64903ff445944f2579bf4b47f20ca75dd4d92e9b8db1ff6efc93d809982ae1"
+      },
+      {
+        "file": "tools/xray-16/bin/x64/Release/xrEngine.dll",
+        "sha256": "eca28dfee4ae028ffe30eeb8db13b669b6ca4cc187d18743d6da31dbb27cdc01"
+      },
+      {
+        "file": "tools/xray-16/bin/x64/Release/xrEngine.exe",
+        "sha256": "10cbee214a2dfe364d0947cda229d426deeb03cca676db77a9728e44245d253b"
+      },
+      {
+        "file": "tools/xray-16/bin/x64/Release/xrGame.dll",
+        "sha256": "e480cbf3dd57fad6b5a91630f9b3f5c4717e1fc9334e2f7d27e08fa2ebb64d6c"
+      },
+      {
+        "file": "tools/xray-16/bin/x64/Release/xrGameSpy.dll",
+        "sha256": "8eb08a387ec600e9937a8de922074d6c7e5fee07e522ab16722319ad8904bee1"
+      },
+      {
+        "file": "tools/xray-16/bin/x64/Release/xrMaterialSystem.dll",
+        "sha256": "f0cbd7a985b0373a41607c85d88b1155cea5abdcdceeaa3b523496a0365a5e97"
+      },
+      {
+        "file": "tools/xray-16/bin/x64/Release/xrNetServer.dll",
+        "sha256": "a5c87820b5b39a6a2bb8e768e11f952a3c2f3400d50c06847d214d16f7fb4de2"
+      },
+      {
+        "file": "tools/xray-16/bin/x64/Release/xrParticles.dll",
+        "sha256": "e391d3eeef45b8f8be4900e19780efebae38a366b16382470bacc37108a92423"
+      },
+      {
+        "file": "tools/xray-16/bin/x64/Release/xrPhysics.dll",
+        "sha256": "60c45c36b0215ed54b38918abe7f223487dcda75bb5c04305246753d27799385"
+      },
+      {
+        "file": "tools/xray-16/bin/x64/Release/xrRender_GL.dll",
+        "sha256": "c43dc217e26c87cd79d683d7ae2cfc44b24ea60656bc503dd8217030221567bb"
+      },
+      {
+        "file": "tools/xray-16/bin/x64/Release/xrRender_R4.dll",
+        "sha256": "59dd9bf1256971e5d03e5e7854bbd3c39bc6cc7f9ad5f073e92d0d2f83f5e9d0"
+      },
+      {
+        "file": "tools/xray-16/bin/x64/Release/xrScriptEngine.dll",
+        "sha256": "7011ca03b11f2d1c064940cabf0331da4d68851aaa93a7bb5449ed119873d534"
+      },
+      {
+        "file": "tools/xray-16/bin/x64/Release/xrSound.dll",
+        "sha256": "fed394663f95a987f5e11718e741d27bae68eccb8606c47d3b1c3bd6cec4e8a3"
+      },
+      {
+        "file": "tools/xray-16/bin/x64/Release/xrUICore.dll",
+        "sha256": "d14e7c587b5d2353f4a493ec008a5bb77d11c18721b8162995416d73ab26f744"
+      }
+    ]
+  }
 }
