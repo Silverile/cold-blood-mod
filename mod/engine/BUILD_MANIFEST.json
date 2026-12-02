@@ -1,6 +1,6 @@
 {
   "base_commit": "e973013044fd9afcfa4eb214a811988d14b71a0d",
-  "deployment": "0010 Release arm64 full build prepared locally, not deployed by Codex. Copy complete tools/xray-16/bin/arm64/Release/ to bin of CoC and CoP with games closed; -use_diag enables diagnostics. Human game verification pending.",
+  "deployment": "0011 diagnostic Release arm64 prepared locally, not deployed by Codex. 0011 includes/replaces 0010; copy complete Release directory to both games while closed. Enable -render_diag for measurement, no FPS fix claimed.",
   "patches": [
     {
       "file": "mod/engine/patches/0001-existing-luajit-sysroot.patch",
@@ -46,6 +46,10 @@
     {
       "file": "mod/engine/patches/0010-use-ray-pick.patch",
       "sha256": "408cf461477a3d260fd7841cbd3c433634d49382266a240af139ac73c65771a6"
+    },
+    {
+      "file": "mod/engine/patches/0011-render-diagnostics.patch",
+      "sha256": "07c5cd111f80465d5dfcab9d1194adc73c3fe5e8a81c8ea9b855b3d1d34b2405"
     }
   ],
   "binaries": [
@@ -71,7 +75,7 @@
     },
     {
       "file": "tools/xray-16/bin/arm64/Release/xrGame.dylib",
-      "sha256": "7fb42cdedef327af65464529f766ad7093ac8cea365681b646af9978f4098036"
+      "sha256": "be9d1762450b35366daf7d3788b713d8832e40502a96fa31747754ef405144ff"
     },
     {
       "file": "tools/xray-16/bin/arm64/Release/xrGameSpy.dylib",
@@ -111,7 +115,7 @@
     },
     {
       "file": "tools/xray-16/bin/arm64/Release/xrRender_GL.dylib",
-      "sha256": "2cbc4267497f40ea5a231a83696a0a1c76876aa61396e715c32938d9b30a915f"
+      "sha256": "420d0a00a632063bb852d1f13b2f1e5040abb3bdeffda2479963009ee78df968"
     },
     {
       "file": "tools/xray-16/bin/arm64/Release/xrScriptEngine.dylib",
@@ -257,7 +261,7 @@
     "0006",
     "0008",
     "0009",
-    "0010"
+    "0011"
   ],
   "generated_build_files_updated_for_0006": [
     "tools/xray-16/bin/arm64/Release/xrGame.dylib",
@@ -3272,5 +3276,40 @@
     "tools/xray-16/bin/arm64/Release/xrCDB.dylib",
     "tools/xray-16/bin/arm64/Release/xrAICore.dylib",
     "tools/xray-16/bin/arm64/Release/xrPhysics.dylib"
+  ],
+  "binaries_changed_for_0011": [
+    "tools/xray-16/bin/arm64/Release/xrGame.dylib",
+    "tools/xray-16/bin/arm64/Release/xrRender_GL.dylib"
+  ],
+  "patch_0011_verification": {
+    "build": "Full Release arm64 build and final rebuild exit 0; tools/engine_tests/build-0011.log and build-0011-final.log",
+    "patch": "Cumulative 0011 includes/replaces 0010; all 9 source files exactly restored from e97301304 in temporary directory",
+    "tests": "test_render_diag.py: strict mocked GL; unavailable results never read, active queries not nested, unsupported fallback, frame tagging, counters, disabled mode. test_use_pick.py 0/100002; test_engine_macos.py passed",
+    "runtime": "Not game-tested. Diagnostic only: no proven cause or fix for view-dependent Sidorovich FPS."
+  },
+  "generated_build_files_updated_for_0011": [
+    "tools/xray-16/bin/src/xrSound/CMakeFiles/xrSound.dir/compiler_depend.internal",
+    "tools/xray-16/bin/src/xrPhysics/CMakeFiles/xrPhysics.dir/compiler_depend.internal",
+    "tools/xray-16/bin/src/xrEngine/CMakeFiles/xrEngine.dir/compiler_depend.internal",
+    "tools/xray-16/bin/src/xrAICore/CMakeFiles/xrAICore.dir/compiler_depend.internal",
+    "tools/xray-16/bin/src/xrUICore/CMakeFiles/xrUICore.dir/compiler_depend.internal",
+    "tools/xray-16/bin/src/xrCDB/CMakeFiles/xrCDB.dir/compiler_depend.internal",
+    "tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/compiler_depend.internal",
+    "tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/compiler_depend.make",
+    "tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/rgl_shaders.cpp.o.d",
+    "tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/rgl_shaders.cpp.o",
+    "tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender_R2/r2_R_render.cpp.o.d",
+    "tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender_R2/r2_R_render.cpp.o",
+    "tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/SkeletonX.cpp.o.d",
+    "tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRender/SkeletonX.cpp.o",
+    "tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRenderGL/glResourceManager_Resources.cpp.o",
+    "tools/xray-16/bin/src/Layers/xrRenderPC_GL/CMakeFiles/xrRender_GL.dir/__/xrRenderGL/glResourceManager_Resources.cpp.o.d",
+    "tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Actor.cpp.o",
+    "tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/compiler_depend.internal",
+    "tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/Actor.cpp.o.d",
+    "tools/xray-16/bin/src/xrParticles/CMakeFiles/xrParticles.dir/compiler_depend.internal",
+    "tools/xray-16/bin/arm64/Release/xr_3da",
+    "tools/xray-16/bin/arm64/Release/xrGame.dylib",
+    "tools/xray-16/bin/arm64/Release/xrRender_GL.dylib"
   ]
 }

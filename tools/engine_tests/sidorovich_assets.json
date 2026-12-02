@@ -1,0 +1,357 @@
+{
+  "models": [
+    {
+      "visual": "meshes\\actors\\stalker_trader\\stalker_trader_1.ogf",
+      "sha256": "54c241a2a8fa81ba563350956f42d28f6cc908e96bd83eeb0b6d7e7b357e77bc",
+      "bytes": 894317,
+      "bones": 57,
+      "root_chunks": [
+        [
+          1,
+          44
+        ],
+        [
+          18,
+          70
+        ],
+        [
+          9,
+          874918
+        ],
+        [
+          13,
+          4994
+        ],
+        [
+          16,
+          14160
+        ],
+        [
+          17,
+          47
+        ],
+        [
+          24,
+          28
+        ]
+      ],
+      "parts": [
+        {
+          "texture": "act\\act_stalker_trader_1",
+          "shader": "models\\model",
+          "vertex_format": "0x4",
+          "vertex_stride": 76,
+          "max_bone_index": 56,
+          "vertices": 6358,
+          "index_pool_triangles": 62210,
+          "lod_windows": 2286,
+          "highest_lod": [
+            161580,
+            8350,
+            6358
+          ]
+        }
+      ],
+      "strings": [
+        "\u0001\u0000\u0000\u0000actors\\trader_animation\u0000"
+      ]
+    },
+    {
+      "visual": "meshes\\actors\\stalker_neutral\\stalker_neutral_1.ogf",
+      "sha256": "1b197f19b8842554f5ad6ca1bbab31d267f673d503551affe71a6164cbbc69ca",
+      "bytes": 595422,
+      "bones": 47,
+      "root_chunks": [
+        [
+          1,
+          44
+        ],
+        [
+          18,
+          62
+        ],
+        [
+          9,
+          579199
+        ],
+        [
+          13,
+          4136
+        ],
+        [
+          16,
+          11744
+        ],
+        [
+          17,
+          48
+        ],
+        [
+          24,
+          133
+        ]
+      ],
+      "parts": [
+        {
+          "texture": "act\\act_stalker_neutral_1",
+          "shader": "models\\model_pn",
+          "vertex_format": "0x4",
+          "vertex_stride": 76,
+          "max_bone_index": 46,
+          "vertices": 3924,
+          "index_pool_triangles": 30832,
+          "lod_windows": 971,
+          "highest_lod": [
+            79146,
+            4450,
+            3924
+          ]
+        },
+        {
+          "texture": "act\\act_face_mask_03",
+          "shader": "models\\model_pn",
+          "vertex_format": "0x3",
+          "vertex_stride": 70,
+          "max_bone_index": 19,
+          "vertices": 780,
+          "index_pool_triangles": 5292,
+          "lod_windows": 192,
+          "highest_lod": [
+            13320,
+            852,
+            780
+          ]
+        }
+      ],
+      "strings": [
+        "\u0004\u0000\u0000\u0000actors\\stalker_animation\u0000actors\\stalker_scenario_animation\u0000actors\\stalker_scripts_animation\u0000actors\\stalker_smart_cover_animation\u0000"
+      ]
+    },
+    {
+      "visual": "meshes\\actors\\stalker_soldier\\stalker_soldier_3_beret.ogf",
+      "sha256": "cfd3ea6244e3ee561f1707c3624dd6fb8f8914d8c9f32ae77e6ff7ae0e310312",
+      "bytes": 837631,
+      "bones": 47,
+      "root_chunks": [
+        [
+          1,
+          44
+        ],
+        [
+          18,
+          148
+        ],
+        [
+          9,
+          821322
+        ],
+        [
+          13,
+          4136
+        ],
+        [
+          16,
+          11744
+        ],
+        [
+          17,
+          48
+        ],
+        [
+          24,
+          133
+        ]
+      ],
+      "parts": [
+        {
+          "texture": "act\\act_stalker_soldier_2",
+          "shader": "models\\model",
+          "vertex_format": "0x2",
+          "vertex_stride": 64,
+          "max_bone_index": 46,
+          "vertices": 9534,
+          "index_pool_triangles": 10831,
+          "lod_windows": 7,
+          "highest_lod": [
+            21657,
+            3612,
+            9534
+          ]
+        },
+        {
+          "texture": "act\\act_face_soldier_01",
+          "shader": "models\\model",
+          "vertex_format": "0x2",
+          "vertex_stride": 64,
+          "max_bone_index": 19,
+          "vertices": 1468,
+          "index_pool_triangles": 8314,
+          "lod_windows": 243,
+          "highest_lod": [
+            21180,
+            1254,
+            1468
+          ]
+        }
+      ],
+      "strings": [
+        "\u0004\u0000\u0000\u0000actors\\stalker_animation\u0000actors\\stalker_scripts_animation\u0000actors\\stalker_smart_cover_animation\u0000actors\\stalker_scenario_animation\u0000"
+      ]
+    }
+  ],
+  "textures": [
+    {
+      "texture": "textures\\act\\act_stalker_trader_1.dds",
+      "width": 2048,
+      "height": 2048,
+      "depth": 0,
+      "mips": 12,
+      "fourcc": "DXT1",
+      "bytes": 2796344,
+      "caps2": "0x0",
+      "sha256": "d18ce6b4eafbb884dfa97fb5296abe724a31c297d54907e5545498c1f23f60dd"
+    },
+    {
+      "texture": "textures\\act\\act_stalker_trader_1_bump.dds",
+      "width": 1024,
+      "height": 1024,
+      "depth": 0,
+      "mips": 11,
+      "fourcc": "DXT5",
+      "bytes": 1398256,
+      "caps2": "0x0",
+      "sha256": "e401cf15ba58ef849892801edcf17ba526181f36fc1dfd9c4bc24fe260d400a5"
+    },
+    {
+      "texture": "textures\\act\\act_stalker_trader_1_bump#.dds",
+      "width": 1024,
+      "height": 1024,
+      "depth": 0,
+      "mips": 11,
+      "fourcc": "DXT5",
+      "bytes": 1398256,
+      "caps2": "0x0",
+      "sha256": "629e9e9df8455c94d9c29e5e467c5163d13458f805b24d364883cbb967ed8326"
+    },
+    {
+      "texture": "textures\\act\\act_stalker_neutral_1.dds",
+      "width": 1024,
+      "height": 1024,
+      "depth": 0,
+      "mips": 11,
+      "fourcc": "DXT1",
+      "bytes": 699192,
+      "caps2": "0x0",
+      "sha256": "65333b8ce283737e2283aa4dc6d7c402b4595c83c7437338907881036b752291"
+    },
+    {
+      "texture": "textures\\act\\act_face_mask_03.dds",
+      "width": 1024,
+      "height": 512,
+      "depth": 0,
+      "mips": 11,
+      "fourcc": "DXT1",
+      "bytes": 349672,
+      "caps2": "0x0",
+      "sha256": "6955b5005d8b6c8e9b66041a0636cb0f1f6ee76d8122c87b7c3b70ce8af291e7"
+    },
+    {
+      "texture": "textures\\act\\act_face_mask_03_bump.dds",
+      "width": 1024,
+      "height": 512,
+      "depth": 0,
+      "mips": 11,
+      "fourcc": "DXT5",
+      "bytes": 699216,
+      "caps2": "0x0",
+      "sha256": "a91b5ad0af253e0620fb35f0ca9caad2fa4e5f92cedf03e7dc85267f63c0be75"
+    },
+    {
+      "texture": "textures\\act\\act_face_mask_03_bump#.dds",
+      "width": 1024,
+      "height": 512,
+      "depth": 0,
+      "mips": 11,
+      "fourcc": "DXT5",
+      "bytes": 699216,
+      "caps2": "0x0",
+      "sha256": "de3a19063b9fdb2b779adae38a1c710ca6dcd7372d4943f50432b37d45afe59f"
+    },
+    {
+      "texture": "textures\\act\\act_stalker_soldier_2.dds",
+      "width": 512,
+      "height": 1024,
+      "depth": 0,
+      "mips": 11,
+      "fourcc": "DXT1",
+      "bytes": 349672,
+      "caps2": "0x0",
+      "sha256": "c2826327f254375cbc4fb0a4eb461335c511279e56ec0da4bf1d860a03e84615"
+    },
+    {
+      "texture": "textures\\act\\act_stalker_soldier_2_bump.dds",
+      "width": 512,
+      "height": 1024,
+      "depth": 0,
+      "mips": 11,
+      "fourcc": "DXT5",
+      "bytes": 699216,
+      "caps2": "0x0",
+      "sha256": "4566adcf1dbe5f4ccc56e26563ed69c7e571eb48a48f592db25129694f08cb9b"
+    },
+    {
+      "texture": "textures\\act\\act_stalker_soldier_2_bump#.dds",
+      "width": 1024,
+      "height": 2048,
+      "depth": 0,
+      "mips": 12,
+      "fourcc": "DXT5",
+      "bytes": 2796368,
+      "caps2": "0x0",
+      "sha256": "172e011bd540dc78f18bd0a01f9726aa0a220d289bea1d7b6ac8baeb15bb1b18"
+    },
+    {
+      "texture": "textures\\act\\act_face_soldier_01.dds",
+      "width": 512,
+      "height": 512,
+      "depth": 0,
+      "mips": 10,
+      "fourcc": "DXT1",
+      "bytes": 174904,
+      "caps2": "0x0",
+      "sha256": "4156cf97ce9a0e727753cb9e712dbd3b826bc53061e62e49b0abe4e5357c3d4c"
+    },
+    {
+      "texture": "textures\\act\\act_face_soldier_01_bump.dds",
+      "width": 512,
+      "height": 512,
+      "depth": 0,
+      "mips": 10,
+      "fourcc": "DXT5",
+      "bytes": 349680,
+      "caps2": "0x0",
+      "sha256": "cb9d0fd3f118da7d1aa45db672e29bb09fd3fdbdbd7b5035dbfe936c4790b3f0"
+    },
+    {
+      "texture": "textures\\act\\act_face_soldier_01_bump#.dds",
+      "width": 512,
+      "height": 512,
+      "depth": 0,
+      "mips": 10,
+      "fourcc": "DXT5",
+      "bytes": 349680,
+      "caps2": "0x0",
+      "sha256": "0f6411bb2dcc1bf6a1adeb1a203258633c370e134ba53f5be8880882eda07d1f"
+    }
+  ],
+  "source": "read-only installed CoC meshes.db0/1 and textures.db0..3 through mmap; character_desc_escape.xml; OpenXRay source",
+  "interpretation": {
+    "gpu_bone_registers": 256,
+    "hardware_bone_limit": 77,
+    "sidorovich_max_bone": 56,
+    "sidorovich_expected_skinning": "4-weight hardware unless another runtime option overrides; new skin log confirms actual mode",
+    "skinw": "SKIN_COLOR visualization; not software-skinning toggle",
+    "index_pool_warning": "index_pool_triangles aggregates progressive-LOD index pool; highest_lod tuple = offset, triangle_count, vertex_count",
+    "runtime": "No OpenGL game frame timing recorded by Codex. User reports script about 0.1 ms/s and view-dependent FPS; cause not yet determined."
+  }
+}

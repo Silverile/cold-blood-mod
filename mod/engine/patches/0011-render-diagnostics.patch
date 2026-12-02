@@ -1,0 +1,346 @@
+diff --git a/src/Layers/xrRender/ShaderResourceTraits.h b/src/Layers/xrRender/ShaderResourceTraits.h
+index 6f426275f..346a5efb4 100644
+--- a/src/Layers/xrRender/ShaderResourceTraits.h
++++ b/src/Layers/xrRender/ShaderResourceTraits.h
+@@ -1,6 +1,7 @@
+ #pragma once
+ 
+ #include "ResourceManager.h"
++#include "RenderDiagCounters.h"
+ 
+ namespace xray::render::RENDER_NAMESPACE
+ {
+@@ -47,7 +48,7 @@ inline std::pair<char, GLuint> GLCompileShader(pcstr* buffer, size_t size, pcstr
+     const GLuint shader = glCreateShader(type);
+     R_ASSERT(shader);
+     CHK_GL(glShaderSource(shader, size, buffer, nullptr));
+-    CHK_GL(glCompileShader(shader));
++    { CBShaderDiagScope diag("compile",name); CHK_GL(glCompileShader(shader)); }
+ 
+     GLint status{};
+     CHK_GL(glGetShaderiv(shader, GL_COMPILE_STATUS, &status));
+@@ -76,7 +77,7 @@ inline std::pair<char, GLuint> GLCompileShader(pcstr* buffer, size_t size, pcstr
+     CHK_GL(glBindFragDataLocation(program, 1, "SV_Target1"));
+     CHK_GL(glBindFragDataLocation(program, 2, "SV_Target2"));
+ #endif
+-    CHK_GL(glLinkProgram(program));
++    { CBShaderDiagScope diag("link",name); CHK_GL(glLinkProgram(program)); }
+     CHK_GL(glDetachShader(program, shader));
+     CHK_GL(glDeleteShader(shader));
+ 
+@@ -130,7 +131,7 @@ static GLuint GLDepthOnlyFragmentShader()
+     constexpr pcstr source = "#version 300 es\nvoid main() {}\n";
+     shader = glCreateShader(GL_FRAGMENT_SHADER);
+     CHK_GL(glShaderSource(shader, 1, &source, nullptr));
+-    CHK_GL(glCompileShader(shader));
++    { CBShaderDiagScope diag("compile","<depth-only>"); CHK_GL(glCompileShader(shader)); }
+     return shader;
+ }
+ #endif
+@@ -165,7 +166,7 @@ static GLuint GLLinkMonolithicProgram(pcstr name, GLuint ps, GLuint vs, GLuint g
+     CHK_GL(glBindFragDataLocation(program, 1, "SV_Target1"));
+     CHK_GL(glBindFragDataLocation(program, 2, "SV_Target2"));
+ #endif
+-    CHK_GL(glLinkProgram(program));
++    { CBShaderDiagScope diag("link",name); CHK_GL(glLinkProgram(program)); }
+     CHK_GL(glDetachShader(program, ps));
+     CHK_GL(glDetachShader(program, vs));
+     if (gs)
+diff --git a/src/Layers/xrRender/SkeletonX.cpp b/src/Layers/xrRender/SkeletonX.cpp
+index 0f6315b66..f509afd20 100644
+--- a/src/Layers/xrRender/SkeletonX.cpp
++++ b/src/Layers/xrRender/SkeletonX.cpp
+@@ -342,6 +342,10 @@ void CSkeletonX::_Load(const char* N, IReader* data, u32& dwVertCount)
+     default: xrDebug::Fatal(DEBUG_INFO, "Invalid vertex type in skinned model '%s'", N); break;
+     }
+ 
++    if (Core.Params && strstr(Core.Params,"-render_diag"))
++        Msg("[CB_RENDER] skin visual=%s vertex_type=%u vertices=%u mode=%u max_bone=%u hw_limit=%u",
++            N,dwVertType,dwVertCount,u32(RenderMode),u32(sw_bones_cnt),u32(hw_bones_cnt));
++
+     // Look at single bone case in the switch above
+     const size_t count = RImplementation.o.ffp ? 0 : 1;
+ 
+diff --git a/src/Layers/xrRender_R2/r2_R_render.cpp b/src/Layers/xrRender_R2/r2_R_render.cpp
+index 50c56c8cd..50e4f76f4 100644
+--- a/src/Layers/xrRender_R2/r2_R_render.cpp
++++ b/src/Layers/xrRender_R2/r2_R_render.cpp
+@@ -1,4 +1,5 @@
+ #include "stdafx.h"
++#include "Layers/xrRender/RenderDiagnostics.h"
+ 
+ #include "xrCore/Threading/TaskManager.hpp"
+ 
+@@ -103,6 +104,9 @@ void CRender::Render()
+         m_bFirstFrameAfterReset = false;
+         return;
+     }
++#ifdef USE_OGL
++    CBRenderDiagScope renderDiag;
++#endif
+ 
+     //.	VERIFY					(g_pGameLevel && g_pGameLevel->pHUD);
+     auto& dsgraph = get_imm_context();
+diff --git a/src/xrCore/_fbox.h b/src/xrCore/_fbox.h
+index f432a1f04..250876471 100644
+--- a/src/xrCore/_fbox.h
++++ b/src/xrCore/_fbox.h
+@@ -1,6 +1,7 @@
+ #pragma once
+ 
+ #include "_vector3d.h"
++#include <cstring>
+ 
+ struct Fbox3
+ {
+@@ -381,7 +382,12 @@ public:
+         return false;
+     };
+ 
+-    u32& IntRref(float& x) { return (u32&)x; }
++    u32 IntRref(const float& x)
++    {
++        u32 bits;
++        std::memcpy(&bits, &x, sizeof(bits));
++        return bits;
++    }
+ 
+     enum ERP_Result : u32
+     {
+@@ -402,14 +408,14 @@ public:
+             {
+                 coord[0] = vMin[0];
+                 Inside = false;
+-                if (IntRref(dir[0]))
++                if (dir[0] != 0.0f)
+                     MaxT[0] = (vMin[0] - origin[0]) / dir[0]; // Calculate T distances to candidate planes
+             }
+             else if (origin[0] > vMax[0])
+             {
+                 coord[0] = vMax[0];
+                 Inside = false;
+-                if (IntRref(dir[0]))
++                if (dir[0] != 0.0f)
+                     MaxT[0] = (vMax[0] - origin[0]) / dir[0]; // Calculate T distances to candidate planes
+             }
+         }
+@@ -418,14 +424,14 @@ public:
+             {
+                 coord[1] = vMin[1];
+                 Inside = false;
+-                if (IntRref(dir[1]))
++                if (dir[1] != 0.0f)
+                     MaxT[1] = (vMin[1] - origin[1]) / dir[1]; // Calculate T distances to candidate planes
+             }
+             else if (origin[1] > vMax[1])
+             {
+                 coord[1] = vMax[1];
+                 Inside = false;
+-                if (IntRref(dir[1]))
++                if (dir[1] != 0.0f)
+                     MaxT[1] = (vMax[1] - origin[1]) / dir[1]; // Calculate T distances to candidate planes
+             }
+         }
+@@ -434,14 +440,14 @@ public:
+             {
+                 coord[2] = vMin[2];
+                 Inside = false;
+-                if (IntRref(dir[2]))
++                if (dir[2] != 0.0f)
+                     MaxT[2] = (vMin[2] - origin[2]) / dir[2]; // Calculate T distances to candidate planes
+             }
+             else if (origin[2] > vMax[2])
+             {
+                 coord[2] = vMax[2];
+                 Inside = false;
+-                if (IntRref(dir[2]))
++                if (dir[2] != 0.0f)
+                     MaxT[2] = (vMax[2] - origin[2]) / dir[2]; // Calculate T distances to candidate planes
+             }
+         }
+diff --git a/src/xrEngine/xr_collide_form.cpp b/src/xrEngine/xr_collide_form.cpp
+index 49a0c4f81..d4feb31e6 100644
+--- a/src/xrEngine/xr_collide_form.cpp
++++ b/src/xrEngine/xr_collide_form.cpp
+@@ -204,6 +204,8 @@ void CCF_Skeleton::BuildTopLevel()
+ bool CCF_Skeleton::_RayQuery(const collide::ray_defs& Q, collide::rq_results& R)
+ {
+     ZoneScoped;
++    const bool useDiag = strstr(Core.Params, "-use_diag") && Device.dwFrame % 120 == 0 &&
++        (strstr(owner->cName().c_str(), "cb_s01_") || strstr(owner->cName().c_str(), "esc_trader_door"));
+ 
+     if (dwFrameTL != Device.dwFrame)
+         BuildTopLevel();
+@@ -218,7 +220,10 @@ bool CCF_Skeleton::_RayQuery(const collide::ray_defs& Q, collide::rq_results& R)
+     int quant;
+     Fsphere::ERP_Result res1 = w_bv_sphere.intersect(Q.start, Q.dir, tgt_dist, quant, aft);
+     if ((Fsphere::rpNone == res1) || ((Fsphere::rpOriginOutside == res1) && (aft[0] > tgt_dist)))
++    {
++        if (useDiag) Msg("[CB_USE] skeleton %s sphere reject", owner->cName().c_str());
+         return false;
++    }
+ 
+     if (dwFrame != Device.dwFrame)
+         BuildState();
+@@ -261,6 +266,7 @@ bool CCF_Skeleton::_RayQuery(const collide::ray_defs& Q, collide::rq_results& R)
+                 break;
+         }
+     }
++    if (useDiag) Msg("[CB_USE] skeleton %s elements=%u hit=%d", owner->cName().c_str(), u32(elements.size()), int(bHIT));
+     return bHIT;
+ }
+ 
+diff --git a/src/xrGame/Actor.cpp b/src/xrGame/Actor.cpp
+index b45647495..77047eade 100644
+--- a/src/xrGame/Actor.cpp
++++ b/src/xrGame/Actor.cpp
+@@ -1456,6 +1456,25 @@ void CActor::shedule_Update(u32 DT)
+     //что актер видит перед собой
+     collide::rq_result& RQ = HUD().GetCurrentRayQuery();
+ 
++    if (strstr(Core.Params, "-use_diag") || strstr(Core.Params, "-render_diag"))
++    {
++        static u32 lastUseDiag = 0;
++        if (Device.dwTimeGlobal - lastUseDiag >= 1000)
++        {
++            lastUseDiag = Device.dwTimeGlobal;
++            auto* target = smart_cast<CGameObject*>(RQ.O);
++            auto* box = smart_cast<CInventoryBox*>(target);
++            if (strstr(Core.Params,"-render_diag"))
++                Msg("[CB_RENDER] aim frame=%u target=%s visual=%s range=%.3f",Device.dwFrame,
++                    target?target->cName().c_str():"<static/none>",target?target->cNameVisual().c_str():"-",RQ.range);
++            if (strstr(Core.Params,"-use_diag")) Msg("[CB_USE] ray target=%s section=%s range=%.3f element=%d visible=%d external=%d invbox=%d usable=%d closed=%d",
++                target ? target->cName().c_str() : "<static/none>",
++                target ? target->cNameSect().c_str() : "-", RQ.range, RQ.element,
++                target ? int(target->getVisible()) : 0, int(input_external_handler_installed()),
++                box ? 1 : 0, target ? int(target->nonscript_usable()) : 0, box ? int(box->closed()) : -1);
++        }
++    }
++
+     if (!input_external_handler_installed() && RQ.O && RQ.O->getVisible() && RQ.range < 2.0f)
+     {
+         m_pObjectWeLookingAt = smart_cast<CGameObject*>(RQ.O);
+diff --git a/src/xrGame/ActorInput.cpp b/src/xrGame/ActorInput.cpp
+index 47d79d2b7..cdbf31c25 100644
+--- a/src/xrGame/ActorInput.cpp
++++ b/src/xrGame/ActorInput.cpp
+@@ -644,6 +644,13 @@ bool CActor::use_Holder(CHolderCustom* holder)
+ 
+ void CActor::ActorUse()
+ {
++    if (strstr(Core.Params, "-use_diag"))
++    {
++        Msg("[CB_USE] key Use target=%s invbox=%d usable=%d closed=%d holder=%d",
++            m_pObjectWeLookingAt ? m_pObjectWeLookingAt->cName().c_str() : "<none>",
++            m_pInvBoxWeLookingAt ? 1 : 0, m_pUsableObject ? int(m_pUsableObject->nonscript_usable()) : 0,
++            m_pInvBoxWeLookingAt ? int(m_pInvBoxWeLookingAt->closed()) : -1, m_holder ? 1 : 0);
++    }
+     if (m_holder)
+     {
+         CGameObject* GO = smart_cast<CGameObject*>(m_holder);
+--- /dev/null
++++ b/src/Layers/xrRender/RenderDiagCounters.h
+@@ -0,0 +1,25 @@
++#pragma once
++#include <atomic>
++#include <chrono>
++namespace xray::render::RENDER_NAMESPACE
++{
++inline bool cb_render_diag_enabled() { return Core.Params && strstr(Core.Params, "-render_diag"); }
++inline std::atomic<u32> cb_render_compiles{0}, cb_render_links{0};
++struct CBShaderDiagScope
++{
++    bool active;
++    pcstr kind, name;
++    std::chrono::steady_clock::time_point start;
++    CBShaderDiagScope(pcstr k, pcstr n) : active(cb_render_diag_enabled()), kind(k), name(n)
++    {
++        if (!active) return;
++        if (strcmp(k,"compile")==0) ++cb_render_compiles; else ++cb_render_links;
++        start=std::chrono::steady_clock::now();
++    }
++    ~CBShaderDiagScope()
++    {
++        if (active) Msg("[CB_RENDER] shader %s name=%s cpu_ms=%.3f",kind,name,
++            std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count());
++    }
++};
++}
+--- /dev/null
++++ b/src/Layers/xrRender/RenderDiagnostics.h
+@@ -0,0 +1,75 @@
++#pragma once
++#include "RenderDiagCounters.h"
++#ifdef USE_OGL
++namespace xray::render::RENDER_NAMESPACE
++{
++// Only -render_diag. GPU queries are sampled and polled without waiting/finishing.
++class CBRenderDiagScope
++{
++    using Clock=std::chrono::steady_clock;
++    struct State
++    {
++        Clock::time_point last{},sample{};
++        GLuint query=0;
++        IRender::RenderContext context{};
++        u32 gpuFrame=0,compiles=0,links=0;
++        bool haveFrame=false,pending=false;
++    };
++    static State& state() { static State s;return s; }
++    bool enabled=false,sample=false,gpu=false;
++    double interval=0;
++    Clock::time_point start;
++public:
++    CBRenderDiagScope()
++    {
++        if (!(enabled=cb_render_diag_enabled())) return;
++        State& s=state();const auto context=HW.GetCurrentContext();
++        if (s.context!=context) { s=State{};s.context=context; }
++        if (s.pending)
++        {
++            if (!glIsQuery(s.query)) { s.query=0;s.pending=false; }
++            else
++            {
++                GLint ready=0;glGetQueryObjectiv(s.query,GL_QUERY_RESULT_AVAILABLE,&ready);
++                if (ready)
++                {
++                    GLuint64 ns=0;glGetQueryObjectui64v(s.query,GL_QUERY_RESULT,&ns);
++                    Msg("[CB_RENDER] gpu_frame=%u gpu_render_ms=%.3f",s.gpuFrame,double(ns)/1000000.0);
++                    glDeleteQueries(1,&s.query);s.query=0;s.pending=false;
++                }
++            }
++        }
++        start=Clock::now();
++        if (s.haveFrame) interval=std::chrono::duration<double,std::milli>(start-s.last).count();
++        s.last=start;s.haveFrame=true;
++        sample=s.sample.time_since_epoch().count()==0 || start-s.sample>=std::chrono::seconds(1);
++        if (!sample) return;
++        s.sample=start;
++        if (!s.pending && (GLAD_GL_VERSION_3_3 || GLAD_GL_ARB_timer_query) && glGetQueryObjectui64v)
++        {
++            GLint current=0,bits=0;
++            glGetQueryiv(GL_TIME_ELAPSED,GL_CURRENT_QUERY,&current);
++            glGetQueryiv(GL_TIME_ELAPSED,GL_QUERY_COUNTER_BITS,&bits);
++            if (!current && bits>0)
++            {
++                glGenQueries(1,&s.query);glBeginQuery(GL_TIME_ELAPSED,s.query);gpu=true;
++            }
++        }
++    }
++    ~CBRenderDiagScope()
++    {
++        if (!enabled || !sample) return;
++        const double cpu=std::chrono::duration<double,std::milli>(Clock::now()-start).count();
++        State& s=state();
++        if (gpu) { glEndQuery(GL_TIME_ELAPSED);s.pending=true;s.gpuFrame=Device.dwFrame; }
++        const u32 compiles=cb_render_compiles.load(),links=cb_render_links.load();
++        Msg("[CB_RENDER] frame=%u interval_ms=%.3f cpu_render_ms=%.3f draws=%u tris=%u dyn_draws=%u sw_draws=%u hw4_draws=%u shadow_lights=%u lights=%u compiles=%u links=%u gpu_sample=%d",
++            Device.dwFrame,interval,cpu,RCache.stat.render.calls,RCache.stat.render.polys,
++            RCache.stat.r.s_dynamic.dips,RCache.stat.r.s_dynamic_sw.dips,RCache.stat.r.s_dynamic_4B.dips,
++            RImplementation.Stats.l_shadowed,RImplementation.Stats.l_total,
++            compiles-s.compiles,links-s.links,gpu?1:0);
++        s.compiles=compiles;s.links=links;
++    }
++};
++}
++#endif
