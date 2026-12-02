@@ -1,5 +1,6 @@
 -- CoC 1.4.22 + OpenXRay; ASCII source. State is owned by CoC's per-save marshal storage.
 local version=1
+local meeting=cb_s01_sites.meeting
 local tick=nil
 local paused=false
 local contact_marker_id,contact_marker_level=nil,nil
@@ -14,6 +15,10 @@ local defs={
     chup={section="cb_s01_chup",level="l03_agroprom",path="agr_smart_terrain_1_6_walker_2_walk",title="CB_S01_X_CHUPRENKO"},
     chip_box={section="cb_s01_chip_box",level="l03_agroprom",path="agr_smart_terrain_1_6_guard_6_walk",title="CB_S01_X_CHIP_BOX",raw=true,visual="cb\\s01\\chip_box"},
     ledger_box={section="cb_s01_ledger_box",level="l03_agroprom",path="agr_smart_terrain_1_6_near_2_walker_1_walk",title="CB_S01_X_LEDGER_BOX",raw=true,visual="cb\\s01\\ledger_box"},
+    radist={section="cb_s01_radist",level=meeting.level,path=meeting.radist_path,title="CB_S01_X_RADIST",active="remark@idle"},
+    guard={section="cb_s01_guard",level=meeting.level,path=meeting.guard_path,title="CB_S01_X_GUARD",active="remark@idle"},
+    exchange_box={section="cb_s01_exchange_box",level=meeting.level,path=meeting.cache_path,title="CB_S01_X_RECOVERY_BOX",raw=true,visual="cb\\s01\\ledger_box"},
+    hoop={section="cb_item_hoop"},
     chip={section="cb_item_chip"},ledger={section="cb_item_ledger"},orders={section="cb_item_orders"},bolts={section="bolt"},bolt_pouch={section="cb_item_bolt_pouch"}
 }
 local function logmsg(text)
@@ -22,8 +27,12 @@ local function logmsg(text)
 end
 local function text(id) return game.translate_string(id) end
 local function notify(id)
+    local sender="CB S01"
+    if id=="CB_S01_PDA_002" or id=="CB_S01_PDA_010" or id=="CB_S01_PDA_031" then sender=text("CB_S01_X_UNKNOWN")
+    elseif id=="CB_S01_PDA_001" or id=="CB_S01_PDA_030" or id=="CB_S01_REC_010" then sender=text("CB_S01_X_STRATEG")
+    elseif id=="CB_S01_REC_001" or id=="CB_S01_EOL_030" then sender=text("CB_S01_X_INDEEC") end
     logmsg("message "..id)
-    if db and db.actor then db.actor:give_game_news("CB S01",text(id),"ui_iconsTotal_grouping",0,7000,0) end
+    if db and db.actor then db.actor:give_game_news(sender,text(id),"ui_iconsTotal_grouping",0,7000,0) end
 end
 local function error_msg(message) logmsg("ERROR: "..tostring(message));return false end
 local function ready() return db and db.actor and alife()~=nil end
@@ -95,7 +104,7 @@ local function configure(s,kind,npc)
         -- spawn_ini is baked into old NPC saves: explicitly bind the current external file.
         local ini=ini_file(filename)
         xr_logic.configure_schemes(npc,ini,filename,modules.stype_stalker,"logic","")
-        xr_logic.activate_by_section(npc,ini,hostile and "walker@fight" or "walker@idle","",true)
+        xr_logic.activate_by_section(npc,ini,hostile and "walker@fight" or defs[kind].active or "walker@idle","",true)
         st.cb_s01_logic_revision=3
         st.cb_s01_settings=nil
         if not hostile then
@@ -106,7 +115,7 @@ local function configure(s,kind,npc)
     local settings=hostile and "hostile" or "friendly"
     if st and st.cb_s01_settings~=settings then
         if se then se:brain():can_choose_alife_tasks(false) end
-        npc:invulnerable(kind~="chup")
+        npc:invulnerable(kind~="chup" and kind~="radist")
         npc:force_set_goodwill(hostile and -5000 or 1000,db.actor)
         db.actor:force_set_goodwill(hostile and -5000 or 1000,npc)
         st.cb_s01_settings=settings
@@ -234,15 +243,156 @@ local function reconcile(s)
         s.flags.CB_HasLedger=true;notify("CB_S01_LED_002");notify("CB_S01_LED_003")
     end
 end
+-- Branch B persists in the same per-save marshal table; no wall-clock deadline.
+local npc_is
+local function exchange_pending(s) return s.flags.CB_ExchangeRequested and not s.flags.CB_ExchangeReported end
+local function finish_exchange(s)
+    if s.stage=="CB_Exchanged" then return end
+    if not s.flags.CB_ChipDelivered or not held(s,"hoop") then return end
+    set_stage(s,"CB_Exchanged")
+    s.flags.CB_ExchangeReported=true
+    for _,kind in ipairs({"radist","guard","exchange_box","chip"}) do
+        if s.ids[kind] then level.map_remove_object_spot(s.ids[kind],"secondary_task_location") end
+    end
+    notify("CB_S01_PDA_030");notify("CB_S01_PDA_031");notify("CB_S01_PDA_032")
+    if s.flags.CB_ExtraGuard then notify("CB_S01_RDS_009") end
+end
+local function reset_branch_b(s)
+    local kinds={"hoop","chip","radist","guard","exchange_box"}
+    for _,kind in ipairs(kinds) do
+        local se=owned(s,kind)
+        if se then
+            level.map_remove_object_spot(se.id,"secondary_task_location")
+            alife():release(se,true)
+        end
+    end
+    -- Keep tracking IDs until asynchronous GE_DESTROY completes, including across saves.
+    for _,kind in ipairs(kinds) do if owned(s,kind) then return false end end
+    for _,kind in ipairs(kinds) do s.ids[kind]=nil;s.created[kind]=nil end
+    for _,flag in ipairs({"CB_ChipHanded","CB_ChipDelivered","CB_ReturnRequested","CB_ReturnReported","CB_ExchangeRequested","CB_ExchangeReported","CB_ExchangeViaCache","CB_HoopAnnounced","CB_ChipTaken","CB_EolMessages","CB_PhotoSent","CB_ExtraGuard","CB_EolMeeting","CB_RadistDead","CB_LostChipReported"}) do s.flags[flag]=nil end
+    s.flags.CB_EolTone=0;s.eol_step=0;s.flags.CB_DebugResetB=nil
+    create(s,"chip");set_stage(s,"CB_ChipHeld");notify("CB_S01_X_DEBUG_B")
+    logmsg("debug branch B ready; previous branch A outcome cleared for this TEST save")
+    return true
+end
+local function branch_update(s)
+    context="branch_b/update"
+    if s.flags.CB_DebugResetB then reset_branch_b(s);return end
+    if s.stage=="CB_Returned" or s.stage=="CB_Exchanged" then return end
+    if held(s,"chip") and not s.flags.CB_ChipHanded and not s.flags.CB_EolMessages then
+        s.flags.CB_EolMessages=true
+        notify("CB_S01_PDA_001");notify("CB_S01_PDA_002");notify("CB_S01_PDA_010")
+        logmsg("Eol channel available via Shpala radio")
+    end
+    if s.flags.CB_EolMeeting and level.name()==meeting.level then
+        if not s.flags.CB_RadistDead then
+            create(s,"radist");configure(s,"radist")
+            if s.flags.CB_ExtraGuard then create(s,"guard");configure(s,"guard") end
+            local se=owned(s,"radist")
+            if s.created.radist and (not se or not se:alive()) and not s.flags.CB_ExchangeRequested then
+                s.flags.CB_RadistDead=true;notify("CB_S01_REC_001")
+                if s.ids.radist then level.map_remove_object_spot(s.ids.radist,"secondary_task_location") end
+            end
+        end
+        if s.flags.CB_RadistDead then
+            local box=create(s,"exchange_box");configure_box(s,"exchange_box")
+            if not s.flags.CB_ExchangeRequested then
+                set_stage(s,"CB_Recovery")
+                local chip=owned(s,"chip")
+                if box and chip and chip.parent_id==box.id then
+                    s.flags.CB_ExchangeRequested=true;s.flags.CB_ExchangeViaCache=true
+                    s.flags.CB_ChipHanded=true;logmsg("cache deposit accepted chip id="..chip.id)
+                    reconcile(s)
+                end
+            end
+        end
+    end
+    if exchange_pending(s) and s.flags.CB_ChipDelivered then
+        local box=s.flags.CB_ExchangeViaCache and owned(s,"exchange_box") or nil
+        if not s.flags.CB_ExchangeViaCache or box then
+            create(s,"hoop",box)
+            if s.flags.CB_ExchangeViaCache and not s.flags.CB_HoopAnnounced then
+                s.flags.CB_HoopAnnounced=true;notify("CB_S01_X_RECOVERY_READY")
+            end
+            finish_exchange(s)
+        end
+    end
+    if s.flags.CB_ChipTaken and not s.flags.CB_ChipHanded and not held(s,"chip") then
+        local chip=owned(s,"chip")
+        if chip then marker(chip.id,"CB_S01_X_CHIP_NAME") end
+        if not s.flags.CB_LostChipReported then s.flags.CB_LostChipReported=true;notify("CB_S01_REC_010") end
+    elseif held(s,"chip") then
+        if s.flags.CB_LostChipReported then
+            s.flags.CB_LostChipReported=nil
+            if s.ids.chip then level.map_remove_object_spot(s.ids.chip,"secondary_task_location") end
+        end
+    end
+end
+function debug_branch_b()
+    local s=active();if not s then return error_msg("start the slice first") end
+    if level.name()~=meeting.level then return error_msg("debug_branch_b: use meeting level "..meeting.level) end
+    if db.actor:is_talking() then return error_msg("close dialogue before debug reset") end
+    for _,kind in ipairs({"chip","hoop","radist","guard","exchange_box"}) do
+        if not system_ini():section_exist(defs[kind].section) then return error_msg("missing section "..defs[kind].section.."; install configs and restart") end
+    end
+    s.flags.CB_DebugResetB=true
+    reset_branch_b(s)
+    logmsg("debug branch B reset requested (TEST ONLY; may finish next update)")
+    return true
+end
+function can_radio()
+    local s=active();return s and not s.flags.CB_DebugResetB and s.flags.CB_EolMessages and not s.flags.CB_ChipHanded and s.stage~="CB_Returned" and s.stage~="CB_Exchanged" and held(s,"chip") or false
+end
+function radio_first() local s=active();return can_radio() and (s.eol_step or 0)==0 end
+function radio_riddle() local s=active();return can_radio() and s.eol_step==1 end
+function radio_photo() local s=active();return can_radio() and s.eol_step==2 end
+function radio_terms() local s=active();return can_radio() and s.eol_step==3 end
+function tone_good() local s=active();return s and (s.flags.CB_EolTone or 0)==0 or false end
+function tone_bad() return not tone_good() end
+function eol_riddle() local s=active();if not radio_first() then return end;s.flags.CB_EolTone=0;s.eol_step=1;logmsg("CB_EolTone=0") end
+function eol_direct() local s=active();if not radio_first() then return end;s.flags.CB_EolTone=1;s.eol_step=2;logmsg("CB_EolTone=1") end
+function eol_offer() local s=active();if radio_riddle() then s.eol_step=3 end end
+function eol_photo() local s=active();if radio_photo() then s.flags.CB_PhotoSent=true;s.eol_step=3;logmsg("CB_PhotoSent=true (text action; no camera capture)") end end
+local function meeting_agreed(extra)
+    local s=active();if not radio_terms() then return end
+    s.flags.CB_ExtraGuard=extra or s.flags.CB_EolTone==1
+    s.flags.CB_EolMeeting=true;s.eol_step=4
+    logmsg("Eol meeting agreed CB_ExtraGuard="..tostring(s.flags.CB_ExtraGuard))
+    notify("CB_S01_EOL_030");notify("CB_S01_X_MEETING")
+end
+function eol_alone() meeting_agreed(false) end
+function eol_accept() meeting_agreed(true) end
+function radio_greeting()
+    local s=active()
+    if s.flags.CB_RadistDead then return text("CB_S01_X_RECOVERY_RESUME") end
+    return text((s.eol_step==1 and "CB_S01_EOL_003") or (s.eol_step==2 and "CB_S01_EOL_004") or (s.eol_step==3 and "CB_S01_EOL_020") or (s.eol_step==4 and "CB_S01_X_RADIO_WAIT") or "CB_S01_X_RADIO_OPEN")
+end
+function is_radist(a,b) return npc_is(a,b,"radist") end
+function is_guard(a,b) return npc_is(a,b,"guard") end
+function can_exchange()
+    local s=active();return s and s.flags.CB_EolMeeting and not s.flags.CB_RadistDead and can_submit_chip() or false
+end
+function submit_exchange(a,b)
+    local s=active();if not is_radist(a,b) or not can_exchange() then return false end
+    s.flags.CB_ExchangeRequested=true;s.flags.CB_ChipHanded=true
+    logmsg("Radist handoff queued chip id="..s.ids.chip)
+    reconcile(s);return true
+end
+function radist_greeting()
+    return text(can_exchange() and "CB_S01_RDS_001" or "CB_S01_X_EXCHANGE_PENDING")
+end
+
 local function update()
     context="update/state"
     local s=active();if not s then return end
+    if s.flags.CB_DebugResetB then branch_update(s);return end
     if s.flags.CB_TrapBlocked then
         if level.name()~="l01_escape" and not s.flags.CB_TrapLeft then s.flags.CB_TrapLeft=true
         elseif s.flags.CB_TrapLeft then s.flags.CB_TrapBlocked=false;logmsg("trap retry unlocked after level return") end
     end
     context="update/scene";cb_perf.measure("s01.scene",ensure_scene,s)
     context="update/reconcile";cb_perf.measure("s01.reconcile",reconcile,s)
+    cb_perf.measure("s01.branch_b",branch_update,s)
     -- One-time upgrade for saves which already completed the old bolt grant.
     context="update/bolt_pouch_migration"
     if s.flags.CB_BoltsGiven and not s.flags.CB_BoltPouchGiven then give_bolts() end
@@ -301,12 +451,12 @@ function perf(value)
 end
 function actor_on_item_take(item)
     local s=active();if not s or not item then return end
-    if item:id()==s.ids.chip or item:id()==s.ids.ledger then reconcile(s) end
+    if item:id()==s.ids.chip or item:id()==s.ids.ledger or item:id()==s.ids.hoop then reconcile(s);branch_update(s) end
 end
 function actor_on_item_take_from_box(box,item) actor_on_item_take(item) end
 function npc_on_net_spawn(npc,se)
     local s=active();if not s or not npc then return end
-    for _,kind in ipairs({"shpala","chup"}) do
+    for _,kind in ipairs({"shpala","chup","radist","guard"}) do
         if s.ids[kind]==npc:id() then configure(s,kind,npc);return end
     end
 end
@@ -341,7 +491,7 @@ function reset()
     local s=state();if not s then logmsg("already reset");return true end
     if s.sid_marker_owned and s.sidorovich_id then level.map_remove_object_spot(s.sidorovich_id,"secondary_task_location") end
     -- Children before boxes; only matching owned IDs, never vanilla NPCs or reused IDs.
-    for _,kind in ipairs({"chip","ledger","orders","bolts","bolt_pouch","chip_box","ledger_box","informant","shpala","chup"}) do
+    for _,kind in ipairs({"hoop","chip","ledger","orders","bolts","bolt_pouch","chip_box","ledger_box","exchange_box","radist","guard","informant","shpala","chup"}) do
         local se=owned(s,kind)
         if se then
             if defs[kind].title then level.map_remove_object_spot(se.id,"secondary_task_location") end
@@ -392,7 +542,7 @@ function open_box(kind)
     logmsg("native use(actor): "..kind.." id="..obj:id())
     return obj:use(db.actor)
 end
-local function npc_is(a,b,kind)
+npc_is=function(a,b,kind)
     local s=active();if not s then return false end
     local id=s.ids[kind]
     return (a and a:id()==id or b and b:id()==id) and true or false
@@ -452,13 +602,13 @@ function trade(a,b)
     return true
 end
 function can_submit_chip()
-    local s=active();return s and s.stage=="CB_ChipHeld" and not s.flags.CB_ChipHanded and held(s,"chip") or false
+    local s=active();return s and not s.flags.CB_DebugResetB and s.stage=="CB_ChipHeld" and not s.flags.CB_ChipHanded and held(s,"chip") or false
 end
 function can_submit_ledger()
-    local s=active();return s and s.stage~="CB_Exchanged" and s.flags.CB_ChipHanded and not s.flags.CB_LedgerHanded and held(s,"ledger") or false
+    local s=active();return s and s.stage~="CB_Exchanged" and not s.flags.CB_ExchangeRequested and s.flags.CB_ChipHanded and not s.flags.CB_LedgerHanded and held(s,"ledger") or false
 end
 function can_finish_return()
-    local s=active();return s and s.stage~="CB_Returned" and s.stage~="CB_Exchanged" and s.flags.CB_ChipHanded or false
+    local s=active();return s and s.stage~="CB_Returned" and s.stage~="CB_Exchanged" and not s.flags.CB_ExchangeRequested and s.flags.CB_ChipHanded or false
 end
 local function hand_item(kind,flag,a,b)
     local s=active();if not s or not is_contact(a,b) or not held(s,kind) then return error_msg("handoff requires native Sidorovich and the tracked item") end
@@ -546,8 +696,39 @@ function init_contact(dialog)
     end
     add(r,"CB_S01_SID_056","finish_return","can_finish_return")
 end
+local function radio_tree(add,parent)
+    local topic=add(parent,"CB_S01_X_RADIO_TOPIC",nil,"can_radio")
+    local root=add(topic,"CB_S01_X_RADIO_OPEN",nil,nil,"radio_greeting")
+    local function terms(p,condition)
+        local alone=add(p,"CB_S01_EOL_021","eol_alone",condition)
+        for _,pair in ipairs({{"023","tone_good"},{"025","tone_bad"}}) do
+            local reply=add(alone,"CB_S01_EOL_"..pair[1],nil,pair[2])
+            local ack=add(reply,"CB_S01_X_ACK");add(ack,"CB_S01_EOL_030")
+        end
+        local accept=add(p,"CB_S01_EOL_022","eol_accept",condition)
+        local reply=add(accept,"CB_S01_EOL_024");local ack=add(reply,"CB_S01_X_ACK");add(ack,"CB_S01_EOL_030")
+    end
+    local function riddle(p,condition)
+        local a=add(p,"CB_S01_EOL_005",nil,condition)
+        local reply=add(a,"CB_S01_EOL_006")
+        local offer=add(reply,"CB_S01_EOL_007","eol_offer")
+        local deal=add(offer,"CB_S01_EOL_020");terms(deal)
+    end
+    local function photo(p,condition)
+        local a=add(p,"CB_S01_EOL_010","eol_photo",condition)
+        local reply=add(a,"CB_S01_EOL_011")
+        local ack=add(reply,"CB_S01_X_ACK");local deal=add(ack,"CB_S01_EOL_020");terms(deal)
+    end
+    local good=add(root,"CB_S01_EOL_001","eol_riddle","radio_first")
+    local challenge=add(good,"CB_S01_EOL_003");riddle(challenge)
+    local direct=add(root,"CB_S01_EOL_002","eol_direct","radio_first")
+    local proof=add(direct,"CB_S01_EOL_004");photo(proof)
+    riddle(root,"radio_riddle");photo(root,"radio_photo");terms(root,"radio_terms")
+    add(root,"CB_S01_X_ACK")
+end
 function init_shpala(dialog)
     local add=builder(dialog);local r=add(nil,"CB_S01_SHP_001",nil,nil,"shpala_greeting")
+    radio_tree(add,r)
     for _,pair in ipairs({{"002","005"},{"003","006"},{"004","007"}}) do
         local a=add(r,"CB_S01_SHP_"..pair[1],"shpala_done","shpala_first");add(a,"CB_S01_SHP_"..pair[2])
     end
@@ -560,4 +741,23 @@ function init_chup(dialog)
         local a=add(r,"CB_S01_CHU_"..pair[1]);local n=add(a,"CB_S01_CHU_"..pair[2],pair[3])
         local proceed=add(n,"CB_S01_CHU_002");add(proceed,"CB_S01_CHU_010","duel")
     end
+end
+
+function init_radist(dialog)
+    local add=builder(dialog)
+    local r=add(nil,"CB_S01_RDS_001",nil,nil,"radist_greeting")
+    local inspect=add(r,"CB_S01_RDS_002",nil,"can_exchange")
+    local show=add(inspect,"CB_S01_RDS_004")
+    for _,pair in ipairs({{r,"CB_S01_RDS_003"},{show,"CB_S01_RDS_005"}}) do
+        local give=add(pair[1],pair[2],"submit_exchange","can_exchange")
+        local accepted=add(give,"CB_S01_RDS_006")
+        local ack=add(accepted,"CB_S01_X_ACK")
+        local reward=add(ack,"CB_S01_RDS_007")
+        add(reward,"CB_S01_RDS_008")
+    end
+    add(r,"CB_S01_X_ACK")
+end
+function guard_greeting() local s=active();return text(s and s.stage=="CB_Exchanged" and "CB_S01_RDS_009" or "CB_S01_X_GUARD_WAIT") end
+function init_guard(dialog)
+    local add=builder(dialog);local r=add(nil,"CB_S01_RDS_009",nil,nil,"guard_greeting");add(r,"CB_S01_X_ACK")
 end

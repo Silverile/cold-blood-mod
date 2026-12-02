@@ -39,7 +39,7 @@ function life:object(id) return objects[id] end
 function life:level_name(id) return current end
 function life:create(section,p,lv,gv,parent)
     nextid=nextid+1
-    local se={id=nextid,position=p,m_level_vertex_id=lv,m_game_vertex_id=gv,parent=parent,section_name=function() return section end,alive=function() return true end}
+    local se={id=nextid,position=p,m_level_vertex_id=lv,m_game_vertex_id=gv,parent=parent,parent_id=parent,section_name=function() return section end,alive=function() return true end}
     function se:brain() return {can_choose_alife_tasks=function(_,value) calls.brain_writes=calls.brain_writes+1;self.choose_tasks=value end} end
     objects[se.id]=se
     local cl={dead=false,goodwill={},id=function() return se.id end,section=function() return section end,alive=function(self) return not self.dead end,
@@ -231,6 +231,7 @@ cb.begin_contact(actor,online[sidid]);assert(not actor.inventory[late.id] and s.
 assert(not cb.finish_return(actor,online[sidid]) and s.stage=="CB_Returned")
 local turnInLogs=#logs;cb.submit_chip(actor,online[sidid]);cb.submit_ledger(actor,online[sidid]);cb.finish_return(actor,online[sidid]);cb.actor_on_first_update()
 assert(s.stage=="CB_Returned" and #logs==turnInLogs)
+assert(not cb.can_radio() and not cb.can_exchange())
 root=copy(root);cb=fresh();s=cb.status();cb.actor_on_first_update();assert(s.stage=="CB_Returned" and s.flags.CB_ReturnReported)
 local n=nextid;cb.actor_on_first_update();assert(nextid==n)
 -- Owned NPC disappearing must not duplicate; reused ID of another section must never be deleted.
@@ -249,9 +250,68 @@ root=copy(root);cb=fresh();cb.actor_on_first_update()
 local migrated=cb.status().ids.bolt_pouch;assert(migrated and cb.status().flags.CB_BoltPouchGiven)
 local afterMigration=nextid;cb.actor_on_first_update();cb.give_bolts();assert(nextid==afterMigration)
 cb.reset();assert(objects[vanillaBolt.id] and released[migrated])
+-- Branch B starts on an existing completed save without replaying Agroprom.
+root={};current="l01_escape";cb=fresh();cb.start();s=cb.status();s.stage="CB_Returned";s.flags.CB_ReturnReported=true
+assert(cb.debug_branch_b());cb.actor_on_first_update();s=cb.status()
+assert(s.stage=="CB_ChipHeld" and cb.can_radio() and not s.flags.CB_ReturnReported)
+local testChip=s.ids.chip
+local msgs=#logs;cb.actor_on_first_update();assert(#logs==msgs)
+cb.eol_riddle();assert(s.flags.CB_EolTone==0 and cb.radio_riddle())
+root=copy(root);cb=fresh();s=cb.status();assert(cb.radio_riddle())
+cb.eol_offer();assert(cb.radio_terms());cb.eol_alone();cb.actor_on_first_update()
+assert(s.flags.CB_EolMeeting and not s.flags.CB_ExtraGuard and s.ids.radist and not s.ids.guard)
+assert(online[s.ids.radist].inv==false and objects[s.ids.radist].choose_tasks==false)
+assert(db.storage[s.ids.radist].active_section=="remark@idle")
+assert(not cb.submit_exchange(actor,online[sidid]))
+deferRelease=true
+assert(cb.submit_exchange(actor,online[s.ids.radist]));assert(not cb.can_finish_return() and not cb.can_submit_ledger())
+cb.actor_on_first_update();assert(s.stage~="CB_Exchanged" and not s.ids.hoop)
+root=copy(root);cb=fresh();s=cb.status();cb.actor_on_first_update()
+deferRelease=false
+for id in pairs(pendingRelease) do if objects[id] then life:release(objects[id]) end;pendingRelease[id]=nil end
+cb.actor_on_first_update();assert(s.stage=="CB_Exchanged" and actor.inventory[s.ids.hoop] and not objects[testChip])
+local reward=s.ids.hoop;local nspawn=nextid;local terminalMessages=#logs
+cb.actor_on_first_update();assert(nextid==nspawn and #logs==terminalMessages)
+root=copy(root);cb=fresh();s=cb.status();cb.actor_on_first_update();assert(s.ids.hoop==reward and nextid==nspawn)
+-- Explicit debug restart waits for asynchronous destruction and never grants two chips.
+deferRelease=true;assert(cb.debug_branch_b());assert(s.flags.CB_DebugResetB and not cb.can_submit_chip())
+cb.actor_on_first_update();assert(s.ids.hoop==reward and nextid==nspawn)
+root=copy(root);cb=fresh();s=cb.status();deferRelease=false
+for id in pairs(pendingRelease) do if objects[id] then life:release(objects[id]) end;pendingRelease[id]=nil end
+cb.actor_on_first_update();assert(not s.flags.CB_DebugResetB and s.stage=="CB_ChipHeld")
+cb.actor_on_first_update();assert(cb.can_radio())
+-- Lost tracked chip: marker and one notice, never replacement.
+local lost=s.ids.chip;actor.inventory[lost]=nil
+cb.actor_on_first_update();assert(s.stage=="CB_Recovery" and s.flags.CB_LostChipReported and marks[lost])
+local lossLogs=#logs;cb.actor_on_first_update();assert(#logs==lossLogs and s.ids.chip==lost)
+actor.inventory[lost]=online[lost];cb.actor_on_first_update();assert(s.stage=="CB_ChipHeld" and not s.flags.CB_LostChipReported)
+cb.eol_direct();assert(s.flags.CB_EolTone==1 and cb.radio_photo())
+root=copy(root);cb=fresh();s=cb.status();assert(cb.radio_photo())
+cb.eol_photo();assert(s.flags.CB_PhotoSent and cb.radio_terms())
+cb.eol_alone();cb.actor_on_first_update();assert(s.flags.CB_ExtraGuard and s.ids.guard)
+local rad=s.ids.radist;objects[rad].alive=function() return false end;online[rad].dead=true
+cb.actor_on_first_update();assert(s.flags.CB_RadistDead and s.stage=="CB_Recovery" and s.ids.exchange_box)
+local boxid=s.ids.exchange_box;assert(online[boxid].usable)
+assert(not s.ids.hoop and not cb.can_exchange())
+-- Depositing an unrelated chip cannot pay for the reward.
+local wrong=life:create("cb_item_chip",pos(),5,7,boxid)
+cb.actor_on_first_update();assert(not s.ids.hoop and not s.flags.CB_ExchangeRequested)
+-- Actual deposit uses the native server parent_id, not a visual or historically-held flag.
+actor.inventory[lost]=nil;objects[lost].parent_id=boxid
+cb.actor_on_first_update();assert(s.flags.CB_ExchangeViaCache and not objects[lost])
+assert(s.ids.hoop and objects[s.ids.hoop].parent_id==boxid and not actor.inventory[s.ids.hoop] and s.stage=="CB_Recovery")
+root=copy(root);cb=fresh();s=cb.status();local cacheReward=s.ids.hoop;cb.actor_on_first_update();assert(s.ids.hoop==cacheReward)
+actor.inventory[cacheReward]=online[cacheReward];objects[cacheReward].parent_id=1
+cb.actor_on_item_take_from_box(online[boxid],online[cacheReward]);assert(s.stage=="CB_Exchanged")
+local afterB=nextid;local bLogs=#logs;cb.actor_on_first_update();assert(nextid==afterB and #logs==bLogs)
+assert(cb.debug_branch_b());cb.actor_on_first_update();s=cb.status()
+cb.eol_riddle();cb.eol_offer();cb.eol_accept();cb.actor_on_first_update()
+assert(s.flags.CB_EolTone==0 and s.flags.CB_ExtraGuard and s.ids.guard)
+cb.reset();assert(objects[sidid] and objects[wrong.id])
+print("cb_s01 branch B: radio persistence, tone/photo/guard, async handoff, mutually exclusive endings, death/cache deposit, reward pickup, debug migration and lost-item recovery OK (mock API)")
 -- Compile all graph branches and resolve every exported action/precondition/script-text.
 local phraseCount=0
-for _,init in ipairs({"init_contact","init_shpala","init_chup"}) do
+for _,init in ipairs({"init_contact","init_shpala","init_chup","init_radist","init_guard"}) do
     local graph={}
     local dialog={AddPhrase=function(self,label,id,parent,goodwill)
         assert(not graph[id]);assert(id=="0" or graph[parent])

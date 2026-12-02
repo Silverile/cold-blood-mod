@@ -42,8 +42,15 @@ def main():
     foreign = raw.replace(b'cb_s01_dialogs', b'foreign_dialogs, cb_s01_dialogs')
     assert merge(foreign) == foreign, 'Merge changed existing addon registrations'
     item_text = (CONFIG / 'misc/items/cb_s01.ltx').read_text('ascii')
-    assert 'story_id' not in item_text and item_text.count(':device_pda') == 4
+    assert 'story_id' not in item_text and item_text.count(':device_pda') == 5
     assert 'visual = cb\\s01\\chip_box.ogf' in item_text and 'visual = cb\\s01\\ledger_box.ogf' in item_text
+    chip_config = item_text.split('[cb_item_chip]:device_pda', 1)[1].split('\n[', 1)[0]
+    assert 'quest_item = false' in chip_config and 'can_trade = false' in chip_config, 'Native box UI rejects quest_item=true deposits'
+    for role in ['radist', 'guard']:
+        profile = item_text.split('[cb_s01_'+role+']:stalker',1)[1].split('\n[',1)[0]
+        assert 'community = trader' in profile, 'Scene NPC must not inherit hostile Monolith relations'
+        logic = (CONFIG / f'scripts/cb_s01/{role}.ltx').read_text()
+        assert 'active = remark@idle' in logic and 'combat_ignore_keep_when_attacked = true' in logic
     from prepare_s01_box_models import chunks, GHOST, TEXTURE
     for name in ['chip_box', 'ledger_box']:
         model = (ROOT / f'mod/gamedata/meshes/cb/s01/{name}.ogf').read_bytes()
@@ -57,6 +64,10 @@ def main():
         logic = (CONFIG / f'scripts/cb_s01/{role}.ltx').read_text()
         path = next(line.split('=', 1)[1].strip() for line in logic.splitlines() if line.startswith('path_walk'))
         assert counts[path] == 1, 'Story NPC must not receive a multi-point patrol'
+    meeting = json.loads((CONFIG/'scripts/cb_s01/meeting.json').read_text())
+    anchors_b = json.loads((ROOT/'tools/engine_tests/cb_s01_eol_anchors.json').read_text())['anchors']
+    assert {meeting[k] for k in ['radist_path','guard_path','cache_path']} <= {a['path'] for a in anchors_b}
+    assert meeting['level']=='l01_escape'
     localization = (CONFIG / 'localization.ltx').read_text()
     assert 'language = rus' in localization and 'font_prefix =\n' in localization
     print(f'cb_s01 resources: {len(ids)} source IDs preserved in rus/eng; CP1251 XML; registrations idempotent; no inherited quest story IDs')
@@ -78,7 +89,7 @@ def main():
         lib.luaL_openlibs(state)
         script = ROOT / 'mod/gamedata/scripts/cb_s01.script'
         speakers = 'CB_PLAYERS={' + ','.join('["' + row['ID'] + '"]=true' for row in rows if row['Speaker'] == 'Kalter') + '}\n'
-        code = (f'CB_SCRIPT=[=[{script}]=]\nCB_PERF_SCRIPT=[=[{script.parent / "cb_perf.script"}]=]\n' + speakers + (ROOT / 'tools/engine_tests/cb_s01_test.lua').read_text()).encode()
+        code = (f'CB_SCRIPT=[=[{script}]=]\nCB_PERF_SCRIPT=[=[{script.parent / "cb_perf.script"}]=]\n' + 'cb_s01_sites={}\nassert(loadfile([=['+str(script.parent/'cb_s01_sites.script')+']=]))()\ncb_s01_sites.meeting=meeting\n' + speakers + (ROOT / 'tools/engine_tests/cb_s01_test.lua').read_text()).encode()
         status = lib.luaL_loadbuffer(state, code, len(code), b'cb_s01_test')
         if not status:
             status = lib.lua_pcall(state, 0, 0, 0)

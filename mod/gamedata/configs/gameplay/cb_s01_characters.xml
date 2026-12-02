@@ -42,4 +42,32 @@
     <start_dialog>cb_s01_chup</start_dialog>
     <money min="100" max="100" infinitive="0" />
   </specific_character>
+  <specific_character id="cb_s01_radist" no_random="1">
+    <name>CB_S01_X_RADIST</name>
+    <icon>ui_inGame2_neutral_1</icon>
+    <class>cb_s01_radist</class>
+    <community>trader</community>
+    <terrain_sect>stalker_terrain</terrain_sect>
+    <rank>500</rank>
+    <reputation>0</reputation>
+    <visual>actors\stalker_monolith\stalker_monolith_2</visual>
+    <snd_config>characters_voice\human_01\stalker\</snd_config>
+    <supplies>[spawn] \n wpn_pm \n ammo_9x18_fmj = 2 \n device_torch \n</supplies>
+    <start_dialog>cb_s01_radist</start_dialog>
+    <money min="100" max="100" infinitive="0" />
+  </specific_character>
+  <specific_character id="cb_s01_guard" no_random="1">
+    <name>CB_S01_X_GUARD</name>
+    <icon>ui_inGame2_neutral_1</icon>
+    <class>cb_s01_guard</class>
+    <community>trader</community>
+    <terrain_sect>stalker_terrain</terrain_sect>
+    <rank>500</rank>
+    <reputation>0</reputation>
+    <visual>actors\stalker_monolith\stalker_monolith_2</visual>
+    <snd_config>characters_voice\human_01\stalker\</snd_config>
+    <supplies>[spawn] \n wpn_pm \n ammo_9x18_fmj = 2 \n device_torch \n</supplies>
+    <start_dialog>cb_s01_guard</start_dialog>
+    <money min="100" max="100" infinitive="0" />
+  </specific_character>
 </xml>

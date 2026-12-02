@@ -348,8 +348,29 @@
   <string id="CB_S01_X_CONTACT_TOPIC">
     <text>По делу Ведомства.</text>
   </string>
+  <string id="CB_S01_X_DEBUG_B">
+    <text>Тест ветки «Эол»: плата выдана заново. Свяжитесь с Индейцем по рации Шпалы.</text>
+  </string>
   <string id="CB_S01_X_DEV_GOD">
     <text>Тестовая сборка: бессмертие включено. Выключить: cb_tp.god(false).</text>
+  </string>
+  <string id="CB_S01_X_EXCHANGE_PENDING">
+    <text>Передача платы подтверждается. Дождитесь получения обруча.</text>
+  </string>
+  <string id="CB_S01_X_GUARD">
+    <text>Охранник Радиста</text>
+  </string>
+  <string id="CB_S01_X_GUARD_WAIT">
+    <text>Говори с Радистом. Я здесь только для страховки.</text>
+  </string>
+  <string id="CB_S01_X_HOOP_DESC">
+    <text>Синий мерцающий обруч, полученный в обмен на плату ЦМТ. Тест механики: временная модель Медузы, без паралича и иных эффектов.</text>
+  </string>
+  <string id="CB_S01_X_HOOP_NAME">
+    <text>Обруч Медузы</text>
+  </string>
+  <string id="CB_S01_X_INDEEC">
+    <text>Индеец</text>
   </string>
   <string id="CB_S01_X_ITER_END">
     <text>Плата у вас. Можно вернуться к Сидоровичу и сдать её Ведомству.</text>
@@ -360,11 +381,41 @@
   <string id="CB_S01_X_LEDGER_NAME">
     <text>Записи Чупренко</text>
   </string>
+  <string id="CB_S01_X_MEETING">
+    <text>Тест: Радист ждёт у восточной окраины деревни новичков. Без ограничения по времени.</text>
+  </string>
   <string id="CB_S01_X_NEXT">
     <text>Дальше.</text>
   </string>
   <string id="CB_S01_X_ORDERS_NAME">
     <text>Указание Ведомства</text>
+  </string>
+  <string id="CB_S01_X_RADIO_OPEN">
+    <text>Рация: канал «Эол». На другом конце — Индеец. Выберите сообщение.</text>
+  </string>
+  <string id="CB_S01_X_RADIO_TOPIC">
+    <text>Связаться с «Индейцем» по рации Шпалы.</text>
+  </string>
+  <string id="CB_S01_X_RADIO_WAIT">
+    <text>Рация: встреча назначена у восточной окраины деревни. Координаты в ПДА.</text>
+  </string>
+  <string id="CB_S01_X_RADIST">
+    <text>Радист «Монолита»</text>
+  </string>
+  <string id="CB_S01_X_RADIST_BUSY">
+    <text>Обмен завершён или недоступен.</text>
+  </string>
+  <string id="CB_S01_X_RECOVERY_BOX">
+    <text>Тайник обмена с «Монолитом»</text>
+  </string>
+  <string id="CB_S01_X_RECOVERY_DONE">
+    <text>Обруч уже передан.</text>
+  </string>
+  <string id="CB_S01_X_RECOVERY_READY">
+    <text>Плата принята тайником. Откройте его и заберите обруч.</text>
+  </string>
+  <string id="CB_S01_X_RECOVERY_RESUME">
+    <text>Сделка в силе. Тайник отмечен на карте.</text>
   </string>
   <string id="CB_S01_X_RETURN_DONE">
     <text>Плату отправил. Ждите указаний, майор.</text>
@@ -375,7 +426,13 @@
   <string id="CB_S01_X_START">
     <text>Гость от Ведомства: найти Сидоровича в бункере на Кордоне.</text>
   </string>
+  <string id="CB_S01_X_STRATEG">
+    <text>Стратег</text>
+  </string>
   <string id="CB_S01_X_TRAP_WAIT">
     <text>Уйдите с Кордона и вернитесь, прежде чем повторять проверку.</text>
+  </string>
+  <string id="CB_S01_X_UNKNOWN">
+    <text>Неизвестный отправитель</text>
   </string>
 </string_table>

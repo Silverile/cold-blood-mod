@@ -1,0 +1,41 @@
+{
+  "source": "installed CoC 1.4.22 all.spawn chunk3; graph vertex0 data",
+  "anchors": [
+    {
+      "path": "esc_smart_terrain_2_12_walker_8_walk",
+      "path_point_count": 1,
+      "point": 0,
+      "raw_xyz": [
+        -198.83334350585938,
+        -19.870346069335938,
+        -139.25390625
+      ],
+      "level_vertex": 53177,
+      "game_vertex": 453
+    },
+    {
+      "path": "esc_smart_terrain_2_12_guard_3_walk",
+      "path_point_count": 1,
+      "point": 0,
+      "raw_xyz": [
+        -159.62625122070312,
+        -19.398357391357422,
+        -147.4904022216797
+      ],
+      "level_vertex": 91358,
+      "game_vertex": 452
+    },
+    {
+      "path": "esc_smart_terrain_2_12_guard_3_look",
+      "path_point_count": 5,
+      "point": 0,
+      "raw_xyz": [
+        -152.98951721191406,
+        -17.565868377685547,
+        -147.31898498535156
+      ],
+      "level_vertex": 98943,
+      "game_vertex": 452
+    }
+  ]
+}

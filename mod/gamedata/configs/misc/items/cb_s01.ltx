@@ -17,6 +17,33 @@ community = army
 custom_data = scripts\cb_s01\chup.ltx
 spec_rank = veteran
 
+[cb_s01_radist]:stalker
+character_profile = cb_s01_radist
+community = trader
+custom_data = scripts\cb_s01\radist.ltx
+spec_rank = veteran
+
+[cb_s01_guard]:stalker
+character_profile = cb_s01_guard
+community = trader
+custom_data = scripts\cb_s01\guard.ltx
+spec_rank = veteran
+
+[cb_item_hoop]:device_pda
+visual = dynamics\artefacts\af_medusa.ogf
+inv_weight = 0.05
+inv_grid_width = 1
+inv_grid_height = 1
+inv_grid_x = 0
+inv_grid_y = 1
+cost = 0
+inv_name = CB_S01_X_HOOP_NAME
+inv_name_short = CB_S01_X_HOOP_NAME
+description = CB_S01_X_HOOP_DESC
+quest_item = true
+can_trade = false
+default_to_ruck = true
+
 [cb_item_chip]:device_pda
 visual = dynamics\equipments\quest\notes_writing_book_1.ogf
 inv_weight = 0.05
@@ -28,7 +55,7 @@ cost = 0
 inv_name = CB_S01_X_CHIP_NAME
 inv_name_short = CB_S01_X_CHIP_NAME
 description = CB_S01_PRK_001
-quest_item = true
+quest_item = false
 can_trade = false
 default_to_ruck = true
 
@@ -82,5 +109,9 @@ visual = cb\s01\chip_box.ogf
 custom_data = scripts\cb_s01\box.ltx
 
 [cb_s01_ledger_box]:inventory_box
+visual = cb\s01\ledger_box.ogf
+custom_data = scripts\cb_s01\box.ltx
+
+[cb_s01_exchange_box]:inventory_box
 visual = cb\s01\ledger_box.ogf
 custom_data = scripts\cb_s01\box.ltx

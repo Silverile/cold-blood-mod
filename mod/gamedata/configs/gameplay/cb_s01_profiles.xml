@@ -12,4 +12,12 @@
     <class>cb_s01_chup</class>
     <specific_character>cb_s01_chup</specific_character>
   </character>
+  <character id="cb_s01_radist">
+    <class>cb_s01_radist</class>
+    <specific_character>cb_s01_radist</specific_character>
+  </character>
+  <character id="cb_s01_guard">
+    <class>cb_s01_guard</class>
+    <specific_character>cb_s01_guard</specific_character>
+  </character>
 </xml>

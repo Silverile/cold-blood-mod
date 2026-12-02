@@ -12,4 +12,12 @@
     <precondition>cb_s01.is_chup</precondition>
     <init_func>cb_s01.init_chup</init_func>
   </dialog>
+  <dialog id="cb_s01_radist">
+    <precondition>cb_s01.is_radist</precondition>
+    <init_func>cb_s01.init_radist</init_func>
+  </dialog>
+  <dialog id="cb_s01_guard">
+    <precondition>cb_s01.is_guard</precondition>
+    <init_func>cb_s01.init_guard</init_func>
+  </dialog>
 </game_dialogs>

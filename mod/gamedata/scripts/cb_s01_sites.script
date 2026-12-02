@@ -1,0 +1,7 @@
+-- Generated from configs/scripts/cb_s01/meeting.json; point 0 only.
+meeting = {
+    level="l01_escape",
+    radist_path="esc_smart_terrain_2_12_guard_3_walk",
+    guard_path="esc_smart_terrain_2_12_guard_3_look",
+    cache_path="esc_smart_terrain_2_12_walker_8_walk",
+}
