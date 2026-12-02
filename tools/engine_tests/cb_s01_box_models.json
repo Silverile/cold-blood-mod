@@ -1,0 +1,64 @@
+{
+  "source": "installed CoC meshes.db; native inventory_box visuals in all.spawn",
+  "material": {
+    "texture": "prop\\prop_dangerbox_2",
+    "shader": "models\\model"
+  },
+  "models": [
+    {
+      "role": "chip_box",
+      "source": "equipment_box_01_case.ogf",
+      "source_sha256": "b793c279e036223cc7fa377e85724a12020c66a06f0cd1c025d150bbc7ae3149",
+      "output": "mod/gamedata/meshes/cb/s01/chip_box.ogf",
+      "output_sha256": "627820e435dfae531b56939443a04f66d4713d6367ddc7fc718958668fc6b713",
+      "bytes": 2184,
+      "shape": "one pickable box bone; original IK/geometry unchanged"
+    },
+    {
+      "role": "ledger_box",
+      "source": "equipment_box_03_case.ogf",
+      "source_sha256": "95ca25b3f110aff5c5cdbace2d479f5335dbc338896f999ea6bbdd23134427f3",
+      "output": "mod/gamedata/meshes/cb/s01/ledger_box.ogf",
+      "output_sha256": "2e53de871ef5216a66b4dad5f8d1b331e614c24a555351408e6892c113a7f33a",
+      "bytes": 2172,
+      "shape": "one pickable box bone; original IK/geometry unchanged"
+    }
+  ],
+  "runtime": "Not game-tested",
+  "all_spawn_examples": {
+    "dynamics\\equipment_cache\\equipment_box_01_case": {
+      "entity_chunk": 130,
+      "strings": [
+        "inventory_box",
+        "mar_smart_terrain_11_11_box",
+        "dynamics\\equipment_cache\\equipment_box_01_case",
+        "inventory_box_use"
+      ]
+    },
+    "dynamics\\equipment_cache\\equipment_box_03_case": {
+      "entity_chunk": 17756,
+      "strings": [
+        "inventory_box",
+        "trc_inventory_box_0009",
+        "dynamics\\equipment_cache\\equipment_box_03_case",
+        "inventory_box_use"
+      ]
+    }
+  },
+  "all_spawn_visual_counts": {
+    "dynamics\\equipment_cache\\equipment_box_01_case": 46,
+    "dynamics\\equipment_cache\\equipment_box_02_case": 130,
+    "dynamics\\equipment_cache\\equipment_box_03_case": 1
+  },
+  "key_binding": "Installed appdata/user.ltx line 52: bind use kF",
+  "opaque_texture": {
+    "source": "textures/prop/prop_dangerbox_2.dds",
+    "format": "DXT1",
+    "top_mip_size": [
+      512,
+      512
+    ],
+    "transparent_pixels": 0,
+    "sha256": "bc5655592cad6fc3fb1165aa2073cf094aff05f10e80e1afd6dc938821473a63"
+  }
+}

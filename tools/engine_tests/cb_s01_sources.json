@@ -4,7 +4,7 @@
   "storage": "alife_storage_manager.get_state(), full-table marshal in paired .scoc",
   "encoding": "windows-1251 XML in rus and eng; addon default rus, empty font_prefix; original installation eng",
   "temporary_item_base": "device_pda with vanilla quest-book visual/grid; no inherited story_id",
-  "container_base": "inventory_box (S_INVBOX, cform skeleton), explicit visible dynamics/box/box_metall_01.ogf; base equipment_cache model is invisible",
+  "container_base": "inventory_box (S_INVBOX, cform skeleton), visible material copies cb/s01/chip_box and ledger_box of native equipment_cache boxes; explicit ph_idle nonscript_usable=true",
   "all_spawn_sha256": "9becab7074debb314f2d72b7fa8d24a20be314b655d9e0c0573492cc16e1e549",
   "anchors": [
     {

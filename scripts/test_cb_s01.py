@@ -32,7 +32,12 @@ def main():
     assert merge(foreign) == foreign, 'Merge changed existing addon registrations'
     item_text = (CONFIG / 'misc/items/cb_s01.ltx').read_text('ascii')
     assert 'story_id' not in item_text and item_text.count(':device_pda') == 4
-    assert item_text.count('visual = dynamics\\box\\box_metall_01.ogf') == 2, 'Containers must use visible prop, not ghost cache mesh'
+    assert 'visual = cb\\s01\\chip_box.ogf' in item_text and 'visual = cb\\s01\\ledger_box.ogf' in item_text
+    from prepare_s01_box_models import chunks, GHOST, TEXTURE
+    for name in ['chip_box', 'ledger_box']:
+        model = (ROOT / f'mod/gamedata/meshes/cb/s01/{name}.ogf').read_bytes()
+        assert GHOST not in model and TEXTURE in model
+        assert 16 in dict(chunks(model)), 'Missing native collision/IK data'
     for role in ['informant', 'shpala', 'chup']:
         assert (CONFIG / f'scripts/cb_s01/{role}.ltx').exists()
     anchors = json.loads((ROOT / 'tools/engine_tests/cb_s01_sources.json').read_text())['anchors']

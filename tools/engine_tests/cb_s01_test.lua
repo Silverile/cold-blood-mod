@@ -40,7 +40,7 @@ function life:create(section,p,lv,gv,parent)
     local cl={dead=false,goodwill={},id=function() return se.id end,section=function() return section end,alive=function(self) return not self.dead end,
         invulnerable=function(self,v) self.inv=v end,force_set_goodwill=function(self,v,n) self.goodwill[n:id()]=v end,
         set_npc_position=function(self,p) self.moves=(self.moves or 0)+1;se.position=p end}
-    cl.visual=section:match('_box$') and 'dynamics\\box\\box_metall_01' or 'actors\\test'
+    cl.visual=section:match('_box$') and ('cb\\s01\\'..section:sub(8)) or 'actors\\test'
     function cl:is_inventory_box() return section:match('_box$')~=nil end
     function cl:position() return se.position end
     function cl:get_visual_name() return self.visual end
@@ -51,6 +51,7 @@ function life:create(section,p,lv,gv,parent)
     function cl:set_nonscript_usable(v) assert(type(v)=="boolean");self.usable=v end
     function cl:set_tip_text(v) assert(type(v)=="string");self.tip=v end
     function cl:parent() return parent==1 and actor or online[parent] end
+    function cl:use(who) assert(who==actor and self:is_inventory_box());self.native_opens=(self.native_opens or 0)+1;return true end
     online[se.id]=cl
     db.storage[se.id]={ini_filename="<customdata>",active_section="walker@old_patrol"}
     if parent==1 then actor.inventory[se.id]=cl end
@@ -131,6 +132,8 @@ assert(objects[s.ids.chip].parent==s.ids.chip_box and objects[s.ids.ledger].pare
 assert(online[s.ids.chip_box].can_take and online[s.ids.chip_box].usable and not online[s.ids.chip_box].closed)
 assert(math.abs(objects[s.ids.chip_box].position.y-2.03)<.0001) -- raw patrol point, 3 cm lift
 cb.inspect()
+assert(cb.open_box("chip") and online[s.ids.chip_box].native_opens==1)
+assert(s.stage=="CB_Briefed") -- opening does not grant loot
 local a,b=level.object_by_id(s.ids.chip_box),level.object_by_id(s.ids.chip_box)
 local equalOK,equalError=pcall(function() return a==b end)
 assert(not equalOK and equalError=="No such operator defined") -- the removed cache expression
@@ -159,7 +162,7 @@ db.storage[s.ids.chip_box].cb_s01_box_revision=nil -- a newly loaded binder
 cb=fresh();cb.actor_on_first_update();assert(nextid==spawnCount and s.stage=="CB_Briefed")
 local warned=false;for _,line in ipairs(logs) do if line:find('legacy box visual',1,true) then warned=true end end
 assert(warned)
-online[s.ids.chip_box].visual='dynamics\\box\\box_metall_01'
+online[s.ids.chip_box].visual='cb\\s01\\chip_box'
 assert(s.stage=="CB_Briefed") -- opening box / spawn does not grant chip
 cb.actor_on_item_take_from_box(online[s.ids.chip_box],online[s.ids.ledger]);assert(s.stage=="CB_Briefed")
 cb.knows_patron();cb.duel();assert(s.flags.CB_KnowsPatron and s.flags.CB_Duel)

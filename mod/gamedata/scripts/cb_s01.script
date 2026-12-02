@@ -1,7 +1,6 @@
 -- CoC 1.4.22 + OpenXRay; ASCII source. State is owned by CoC's per-save marshal storage.
 local version=1
 local tick=nil
-local box_visual="dynamics\\box\\box_metall_01"
 local context="idle"
 local last_error=nil
 local error_count=0
@@ -9,8 +8,8 @@ local defs={
     informant={section="cb_s01_informant",level="l01_escape",path="esc_smart_terrain_2_12_home_2",title="CB_S01_X_CONTACT"},
     shpala={section="cb_s01_shpala",level="l01_escape",path="esc_smart_terrain_2_12_home_1",title="CB_S01_X_SHPALA"},
     chup={section="cb_s01_chup",level="l03_agroprom",path="agr_smart_terrain_1_6_walker_2_walk",title="CB_S01_X_CHUPRENKO"},
-    chip_box={section="cb_s01_chip_box",level="l03_agroprom",path="agr_smart_terrain_1_6_guard_6_walk",title="CB_S01_X_CHIP_BOX",raw=true},
-    ledger_box={section="cb_s01_ledger_box",level="l03_agroprom",path="agr_smart_terrain_1_6_near_2_walker_1_walk",title="CB_S01_X_LEDGER_BOX",raw=true},
+    chip_box={section="cb_s01_chip_box",level="l03_agroprom",path="agr_smart_terrain_1_6_guard_6_walk",title="CB_S01_X_CHIP_BOX",raw=true,visual="cb\\s01\\chip_box"},
+    ledger_box={section="cb_s01_ledger_box",level="l03_agroprom",path="agr_smart_terrain_1_6_near_2_walker_1_walk",title="CB_S01_X_LEDGER_BOX",raw=true,visual="cb\\s01\\ledger_box"},
     chip={section="cb_item_chip"},ledger={section="cb_item_ledger"},orders={section="cb_item_orders"},bolts={section="bolt"},bolt_pouch={section="cb_item_bolt_pouch"}
 }
 local function logmsg(text)
@@ -114,7 +113,7 @@ local function configure_box(s,kind)
     if not obj then return end
     -- Never compare luabind game-object userdata: CScriptGameObject has no __eq.
     local st=db.storage[obj:id()]
-    if not st or st.cb_s01_box_revision==1 then return end
+    if not st or st.cb_s01_box_revision==2 then return end
     context="configure_box/"..kind.."/type"
     assert(obj:is_inventory_box(),"wrong runtime class for "..kind)
     context="configure_box/"..kind.."/unlock"
@@ -122,11 +121,11 @@ local function configure_box(s,kind)
     obj:inv_box_can_take(true)
     obj:set_nonscript_usable(true)
     obj:set_tip_text(defs[kind].title)
-    st.cb_s01_box_revision=1 -- binder-local Lua data; resets when a new client binder spawns
+    st.cb_s01_box_revision=2 -- binder-local Lua data; resets when a new client binder spawns
     context="configure_box/"..kind.."/diagnostics"
     local visual=obj:get_visual_name()
     logmsg("box "..kind.." online=true id="..obj:id().." visual="..tostring(visual).." closed="..tostring(obj:inv_box_closed_status()))
-    if visual~=box_visual then
+    if visual~=defs[kind].visual then
         logmsg("WARNING: legacy box visual; load cb_s01_briefed from before the first Agroprom spawn; no items were recreated")
     end
 end
@@ -273,6 +272,8 @@ function inspect()
         logmsg(string.format("%s id=%d section=%s pos=%.3f,%.3f,%.3f visual=%s invbox=%s",label,obj:id(),obj:section(),p.x,p.y,p.z,tostring(obj:get_visual_name()),tostring(obj:is_inventory_box())))
         if obj:is_inventory_box() then
             logmsg(label.." closed="..tostring(obj:inv_box_closed_status()).." can_take="..tostring(obj:inv_box_can_take_status()))
+            local st=db.storage[obj:id()]
+            logmsg(label.." distance_feet="..string.format("%.2f",math.sqrt(db.actor:position():distance_to_sqr(p))).." active="..tostring(st and st.active_section).." box_revision="..tostring(st and st.cb_s01_box_revision))
         end
         local parent=obj:parent();logmsg(label.." parent="..tostring(parent and parent:id() or 65535))
     end
@@ -285,6 +286,18 @@ function inspect()
         else logmsg("server "..kind..": missing") end
         describe(kind,client(s,kind))
     end
+end
+-- Diagnostic native opening: separates ray-picking/input problems from inventory-box UI.
+function open_box(kind)
+    if kind=="chip" then kind="chip_box" elseif kind=="ledger" then kind="ledger_box" end
+    if kind~="chip_box" and kind~="ledger_box" then return error_msg("open_box expects chip or ledger") end
+    local s=active();if not s then return error_msg("slice inactive") end
+    local obj=client(s,kind)
+    if not obj or not obj:is_inventory_box() then return error_msg(kind.." is offline/not an inventory box") end
+    if db.actor:position():distance_to_sqr(obj:position())>4 then return error_msg("stand within 2 metres of "..kind) end
+    if obj:inv_box_closed_status() or not obj:inv_box_can_take_status() then return error_msg(kind.." is closed/cannot take") end
+    logmsg("native use(actor): "..kind.." id="..obj:id())
+    return obj:use(db.actor)
 end
 local function npc_is(a,b,kind)
     local s=active();if not s then return false end
