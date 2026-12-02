@@ -411,6 +411,32 @@ local function go_impl(name)
 end
 function go(name) return cb_perf.measure("tp.go",go_impl,name) end
 -- Local diagnostic placement only; does not advance quest state or change level.
+-- AI graph connectivity alone does not describe the standing actor's volume.
+-- Conservative static-geometry samples reject railings/low ceilings and blocked
+-- interaction sightlines. This is a scout check, not a physics capsule sweep.
+local function near_space_clear(p,target)
+    local result=rq_result()
+    local function clear(a,b)
+        local dx,dy,dz=b.x-a.x,b.y-a.y,b.z-a.z
+        local length=math.sqrt(dx*dx+dy*dy+dz*dz)
+        if length<.001 then return true end
+        return not level.ray_pick(a,vector():set(dx/length,dy/length,dz/length),length,
+            rq_target.rqtStatic,result,db.actor)
+    end
+    for _,offset in ipairs({{0,0},{.32,0},{-.32,0},{0,.32},{0,-.32}}) do
+        if not clear(vector():set(p.x+offset[1],p.y+.25,p.z+offset[2]),
+            vector():set(p.x+offset[1],p.y+1.9,p.z+offset[2])) then return false end
+    end
+    for _,height in ipairs({.4,1,1.7}) do
+        local centre=vector():set(p.x,p.y+height,p.z)
+        for step=0,7 do
+            local angle=step*math.pi/4
+            local edge=vector():set(p.x+math.cos(angle)*.32,p.y+height,p.z+math.sin(angle)*.32)
+            if not clear(centre,edge) or not clear(edge,centre) then return false end
+        end
+    end
+    return clear(vector():set(p.x,p.y+1.7,p.z),vector():set(target.x,target.y+1,target.z))
+end
 local function near_impl(name)
     if not actor_ready() then return fail("near: load a scouting save first") end
     if in_progress() then return fail("near: jump already pending") end
@@ -435,7 +461,7 @@ local function near_impl(name)
     if not level.valid_vertex(base) then return fail("near: invalid target navigation") end
     local origin=level.vertex_position(base)
     if (origin.x-raw.x)^2+(origin.z-raw.z)^2>16 or math.abs(origin.y-raw.y)>2 then
-        return fail("near: target/nav mismatch")
+        return fail("near "..name..": target/nav mismatch; use a verified scout mark for interiors")
     end
     local forward=obj:direction()
     local angle=math.atan2(forward.z,forward.x)
@@ -455,14 +481,14 @@ local function near_impl(name)
                     local back=level.vertex_in_direction(lv,vector():set(origin.x-p.x,0,origin.z-p.z),
                         math.sqrt((origin.x-p.x)^2+(origin.z-p.z)^2)+.1)
                     local score=math.abs(distance-1.5)+math.abs(offset)*.25
-                    if back==base and (not best_score or score<best_score) then
+                    if back==base and (not best_score or score<best_score) and near_space_clear(p,raw) then
                         best,best_lv,best_score=p,lv,score
                     end
                 end
             end
         end
     end
-    if not best then return fail("near "..name..": no connected accessible adjacent cell") end
+    if not best then return fail("near "..name..": no connected clear adjacent cell") end
     local heading=-vector():set(raw.x-best.x,0,raw.z-best.z):getH()
     db.actor:set_actor_position(vector():set(best.x,best.y+.20,best.z))
     db.actor:set_actor_direction(heading)

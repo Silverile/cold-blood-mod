@@ -1,4 +1,7 @@
 local moves,heading,position=0,nil,nil
+local obstructed,front_obstructed=false,false
+function rq_result() return {} end
+rq_target={rqtStatic=1}
 local logs={}
 local current='l01_escape'
 local blocked,disconnected,foreign,offline=false,false,false,false
@@ -18,7 +21,10 @@ function alife() return {object=function(_,id) return id and se end,
     level_name=function() return foreign and 'l03_agroprom' or current end} end
 function game_graph() return {valid_vertex_id=function(_,id) return id==5 end,
     vertex=function() return {level_id=function() return 1 end} end} end
-level={name=function() return current end,valid_vertex=function(v) return nav[v]~=nil end,
+level={ray_pick=function(a,b,length,flags,result,ignore)
+        assert(flags==rq_target.rqtStatic and ignore==db.actor)
+        return obstructed or (front_obstructed and a.x>1)
+    end,name=function() return current end,valid_vertex=function(v) return nav[v]~=nil end,
     vertex_position=function(v) return nav[v] end,
     object_by_id=function() if not offline then return obj end end,
     vertex_in_direction=function(base,d,r)
@@ -40,6 +46,9 @@ assert(math.abs(position.x-1.4)<.001 and position.z==0 and position.y==.2)
 assert(math.abs(heading+math.pi/2)<.001) -- faces the object at the origin
 for name in pairs(ids) do assert(env.near(name)) end
 assert(moves==6)
+front_obstructed=true;assert(env.near('chup') and position.x<=1);front_obstructed=false
+obstructed=true;assert(not env.near('chup'));obstructed=false
+moves=6 -- independent refusal checks below
 foreign=true;assert(not env.near('shpala') and moves==6);foreign=false
 offline=true;assert(not env.near('sidorovich') and moves==6);offline=false
 ids.chup=nil;assert(not env.near('chup') and moves==6)
@@ -47,4 +56,4 @@ blocked=true;assert(not env.near('chip_box') and moves==6);blocked=false
 disconnected=true;assert(not env.near('ledger_box') and moves==6);disconnected=false
 assert(not env.near('unknown') and moves==6)
 assert(table.concat(logs,'\n'):find('[CB_TP] near sidorovich',1,true))
-print('cb_tp.near: actor without restricted-object API, story/save IDs, front nav cell, heading, wrong level/offline/missing/blocked/disconnected refusal passed')
+print('cb_tp.near: actor without restricted-object API, story/save IDs, front nav cell, heading, wrong level/offline/missing/blocked/disconnected/geometry refusal and alternate clear cell passed')
