@@ -5,7 +5,7 @@ local blocked,disconnected,foreign,offline=false,false,false,false
 local nav={[1]={x=0,y=0,z=0}}
 function vector() return {set=function(self,x,y,z) self.x=x;self.y=y;self.z=z;return self end,
     getH=function(self) return -math.atan2(self.x,self.z) end} end
-db={actor={accessible=function() return not blocked end,
+db={actor={accessible=function() error('actor has no CRestrictedObject accessible API') end,
     set_actor_position=function(_,p) moves=moves+1;position=p end,
     set_actor_direction=function(_,h) heading=h end,
     give_game_news=function() end}}
@@ -22,6 +22,7 @@ level={name=function() return current end,valid_vertex=function(v) return nav[v]
     vertex_position=function(v) return nav[v] end,
     object_by_id=function() if not offline then return obj end end,
     vertex_in_direction=function(base,d,r)
+        if blocked then return base end
         if base~=1 then return disconnected and base or 1 end
         -- Grid cell centres, including the target cell when blocked by geometry.
         local x=math.floor(d.x*r/.7+.5)*.7
@@ -46,4 +47,4 @@ blocked=true;assert(not env.near('chip_box') and moves==6);blocked=false
 disconnected=true;assert(not env.near('ledger_box') and moves==6);disconnected=false
 assert(not env.near('unknown') and moves==6)
 assert(table.concat(logs,'\n'):find('[CB_TP] near sidorovich',1,true))
-print('cb_tp.near: story/save IDs, front nav cell, heading, wrong level/offline/missing/inaccessible/disconnected refusal passed')
+print('cb_tp.near: actor without restricted-object API, story/save IDs, front nav cell, heading, wrong level/offline/missing/blocked/disconnected refusal passed')

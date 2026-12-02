@@ -4,6 +4,28 @@ local function emit(message)
     if type(log1)=="function" then log1("[CB_CMD] "..message) end
     if type(flush1)=="function" then flush1() end
 end
+-- This callback runs inside the live actor update. Loading/disconnecting or
+-- capturing another input receiver here can invalidate that update's context.
+-- Keep native dispatch deliberately small, including dispatch from inline Lua.
+local native_allowed={save=true, mouse_sens=true, g_god=true, stat_memory=true}
+local function execute_native(line)
+    local name=type(line)=="string" and line:match("^%s*(%S+)") or nil
+    if not name or not native_allowed[name] or line:find("[\r\n%z]") then
+        error("native command refused in actor callback: "..tostring(name)..
+            "; use the game console/menu",0)
+    end
+    return get_console():execute(line)
+end
+local function command_environment()
+    local env=setmetatable({}, {__index=_G, __newindex=_G})
+    -- Preserve normal global writes while guarding the usual inline-Lua path.
+    -- This is a developer guard, not a sandbox for arbitrary trusted Lua/modules.
+    rawset(env,"_G",env)
+    rawset(env,"get_console",function()
+        return {execute=function(_,line) return execute_native(line) end}
+    end)
+    return env
+end
 function actor_on_update()
     if not enabled or not (db and db.actor) then return end
     -- CoC creates an actor on its temporary new-game level too. Keep the inbox
@@ -26,7 +48,7 @@ function actor_on_update()
     local file=io.open(claim,"rb")
     if not file then emit("ERROR cannot read claimed file");return end
     local text=file:read(65537) or "";file:close()
-    -- Consume before executing: commands may change level or reload the Lua VM.
+    -- Consume before executing so errors cannot replay a partially run batch.
     ok,err=os.remove(claim)
     if not ok then emit("ERROR consume: "..tostring(err));return end
     if #text>65536 or text:find("%z") then emit("ERROR invalid/oversized batch");return end
@@ -45,10 +67,10 @@ function actor_on_update()
                 -- multiple queued strings can all run the last compiled wrapper.
                 local chunk,reason=loadstring(source or "", "@cb_cmd")
                 if not chunk then error("compile: "..tostring(reason),0) end
-                setfenv(chunk,_G)
+                setfenv(chunk,command_environment())
                 chunk()
             else
-                get_console():execute(line)
+                execute_native(line)
             end
         end)
         if not executed then emit("ERROR execute: "..tostring(why)) end

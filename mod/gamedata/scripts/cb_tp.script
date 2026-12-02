@@ -445,7 +445,9 @@ local function near_impl(name)
         for _,radius in ipairs({1.5,2,1.25}) do
             local a=angle+offset
             local lv=level.vertex_in_direction(base,vector():set(math.cos(a),0,math.sin(a)),radius)
-            if level.valid_vertex(lv) and db.actor:accessible(lv) then
+            -- Actor is not a CRestrictedObject in OpenXRay; accessible() is an
+            -- NPC restriction API. Use the connected level AI cells below.
+            if level.valid_vertex(lv) then
                 local p=level.vertex_position(lv)
                 local dx,dz=p.x-raw.x,p.z-raw.z
                 local distance=math.sqrt(dx*dx+dz*dz)
