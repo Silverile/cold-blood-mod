@@ -75,6 +75,11 @@
       "file": "mod/engine/patches/0015-windows-zero-scancode.patch",
       "sha256": "4d4d58b885fdd929af7ec8b7e1c74cdaeeff2934b2e68152bee99c364cba6ba0",
       "base": "e97301304; apply after 0014 and effective earlier patches"
+    },
+    {
+      "file": "mod/engine/patches/0016-dev-timed-key-hold.patch",
+      "sha256": "39db38018d700a21ffcbcd50ab4c3690811c58b946e8c1cb9f895a1737169195",
+      "base": "e97301304; apply after 0015 and effective earlier patches"
     }
   ],
   "binaries": [
@@ -252,7 +257,7 @@
     "source": "bridge message #37, 2026-12-01",
     "game": "Call of Chernobyl",
     "location": "Agroprom",
-    "result": "Теперь всё прогружается",
+    "result": "\u0420\u045e\u0420\u00b5\u0420\u0457\u0420\u00b5\u0421\u0402\u0421\u040a \u0420\u0406\u0421\u0403\u0421\u2018 \u0420\u0457\u0421\u0402\u0420\u0455\u0420\u0456\u0421\u0402\u0421\u0453\u0420\u00b6\u0420\u00b0\u0420\u00b5\u0421\u201a\u0421\u0403\u0421\u040f",
     "alife": "Message #40: duplicate add crash during Disconnect / CALifeObjectRegistry destructor after cb_tp level jumps; 0006 game test pending",
     "cop_render": "No human test result supplied",
     "cb_tp": {
@@ -269,7 +274,7 @@
     },
     "focus_0008": {
       "source": "bridge #48/#49",
-      "result": "Human: Работает (Cmd+Tab); reported normal CoC exit code 0",
+      "result": "Human: \u0420\u00a0\u0420\u00b0\u0420\u00b1\u0420\u0455\u0421\u201a\u0420\u00b0\u0420\u00b5\u0421\u201a (Cmd+Tab); reported normal CoC exit code 0",
       "scope": "CoC; CoP focus and monitor cropping not separately confirmed"
     },
     "use_0010": {
@@ -3357,7 +3362,7 @@
       "test_engine_macos.py: portal/sector rays and mode0644 passed",
       "git -C tools/xray-16 diff --check"
     ],
-    "runtime": "Not run by Codex; 50–60 FPS and visual acceptability unverified",
+    "runtime": "Not run by Codex; 50\u0432\u0402\u201c60 FPS and visual acceptability unverified",
     "effective_series": "38 files byte-identical to current engine after applying effective series to temporary base tree"
   },
   "generated_build_files_updated_for_0012": [
@@ -5983,6 +5988,15 @@
       {
         "file": "tools/xray-16/bin/x64/Release/xrUICore.dll",
         "sha256": "d14e7c587b5d2353f4a493ec008a5bb77d11c18721b8162995416d73ab26f744"
+      }
+    ]
+  },
+  "windows_0016": {
+    "deployment": "Release x64 xrEngine.dll built; runtime test pending. Only xrEngine.dll changes; CInput object layout unchanged.",
+    "binaries": [
+      {
+        "file": "tools/xray-16/bin/x64/Release/xrEngine.dll",
+        "sha256": "d7489b04f166e0c0d527431966f9f549eb25fba19ba2a28c8adce9096f1235a5"
       }
     ]
   }

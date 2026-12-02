@@ -1,0 +1,214 @@
+--- a/src/xrEngine/xr_input.cpp
++++ b/src/xrEngine/xr_input.cpp
+@@ -6,6 +6,8 @@
+ #include "IInputReceiver.h"
+ #include "GameFont.h"
+ #include "XR_IOConsole.h"
++#include "IGame_Level.h"
++#include "TimedKeyHold.h"
+ #include "xrCore/Text/StringConversion.hpp"
+ 
+ #include <locale>
+@@ -65,6 +67,7 @@
+ #endif
+ 
+ CInput* pInput = nullptr;
++static xray::TimedKeyHold devKeyHold;
+ 
+ class DummyReceiver : public IInputReceiver
+ {
+@@ -306,11 +309,44 @@
+     }
+ }
+ 
++bool CInput::DevHoldKey(int key, u32 milliseconds)
++{
++    if (!strstr(Core.Params, "-cb_dev") || !g_pGameLevel || CurrentIR() != g_pGameLevel ||
++        !Device.b_is_Active || Device.Paused() || milliseconds < 50 || milliseconds > 5000)
++        return false;
++    // Movement only: do not leave fire, interaction, or menu actions latched.
++    switch (key)
++    {
++    case SDL_SCANCODE_W: case SDL_SCANCODE_A: case SDL_SCANCODE_S: case SDL_SCANCODE_D:
++    case SDL_SCANCODE_Q: case SDL_SCANCODE_E: case SDL_SCANCODE_SPACE:
++        break;
++    default: return false;
++    }
++    CancelDevHold();
++    if (keyboardState[key]) return false;
++    devKeyHold.Arm(key, milliseconds);
++    Msg("[CB_INPUT] hold armed key=%s ms=%u", SDL_GetScancodeName(SDL_Scancode(key)), milliseconds);
++    FlushLog();
++    return true;
++}
++
++void CInput::CancelDevHold()
++{
++    const int key = devKeyHold.Key();
++    const bool pressed = devKeyHold.Pressed();
++    devKeyHold.Reset();
++    if (!key) return;
++    keyboardState[key] = false;
++    if (pressed && CurrentIR()) CurrentIR()->IR_OnKeyboardRelease(key);
++    Msg("[CB_INPUT] hold cancelled key=%s", SDL_GetScancodeName(SDL_Scancode(key)));
++    FlushLog();
++}
++
+ void CInput::KeyUpdate()
+ {
+     ZoneScoped;
+ 
+-    SDL_Event events[MAX_KEYBOARD_EVENTS];
++    SDL_Event events[MAX_KEYBOARD_EVENTS + 1];
+     auto count = SDL_PeepEvents(events, MAX_KEYBOARD_EVENTS,
+         SDL_GETEVENT, SDL_KEYDOWN, SDL_KEYMAPCHANGED);
+ #ifdef XR_PLATFORM_APPLE
+@@ -335,6 +371,24 @@
+     count = accepted;
+ #endif
+ 
++    // Keep an explicit dev gesture alive across frames, unlike a tap whose down
++    // and up may both be consumed in this frame. Native input takes precedence.
++    for (int i = 0; i < count; ++i)
++        if ((events[i].type == SDL_KEYDOWN || events[i].type == SDL_KEYUP) &&
++            events[i].key.keysym.scancode == devKeyHold.Key())
++            CancelDevHold();
++    const int heldKey = devKeyHold.Key();
++    const int edge = devKeyHold.Poll(SDL_GetTicks());
++    if (edge)
++    {
++        auto& event = events[count++];
++        event = {};
++        event.key.type = edge > 0 ? SDL_KEYDOWN : SDL_KEYUP;
++        event.key.keysym.scancode = SDL_Scancode(heldKey);
++        Msg("[CB_INPUT] hold %s key=%s", edge > 0 ? "press" : "release", SDL_GetScancodeName(SDL_Scancode(heldKey)));
++        FlushLog();
++    }
++
+     // Let iGetAsyncKeyState work correctly during this frame immediately
+     for (int i = 0; i < count; ++i)
+     {
+@@ -375,6 +429,10 @@
+     for (int i = 0; i < count; ++i)
+     {
+         const SDL_Event& event = events[i];
++        // A preceding native event may have opened a menu and cancelled the
++        // pending gesture. Never deliver its staged press to the new receiver.
++        if (edge > 0 && i == count - 1 && devKeyHold.Key() != heldKey)
++            continue;
+ 
+         switch (event.type)
+         {
+@@ -797,6 +855,7 @@
+ void CInput::iCapture(IInputReceiver* p)
+ {
+     VERIFY(p);
++    CancelDevHold();
+ 
+     // change focus
+     if (!cbStack.empty())
+@@ -812,6 +871,7 @@
+ {
+     if (p == cbStack.back())
+     {
++        CancelDevHold();
+         cbStack.back()->IR_OnDeactivate();
+         cbStack.pop_back();
+         cbStack.back()->IR_OnActivate();
+@@ -842,6 +902,7 @@
+ 
+ void CInput::OnAppDeactivate(void)
+ {
++    CancelDevHold();
+     if (CurrentIR())
+         CurrentIR()->IR_OnDeactivate();
+ 
+@@ -856,6 +917,9 @@
+ 
+     if (AltF4Pressed)
+         return;
++    if (devKeyHold.Key() && (!Device.b_is_Active || Device.Paused() || Device.dwPrecacheFrame ||
++        SDL_GetKeyboardFocus() != Device.m_sdlWnd))
++        CancelDevHold();
+ 
+     stats.FrameStart();
+     stats.FrameTime.Begin();
+--- a/src/xrEngine/xr_input.h
++++ b/src/xrEngine/xr_input.h
+@@ -211,6 +211,8 @@
+ 
+ public:
+     const InputStatistics& GetStats() const { return stats; }
++    bool DevHoldKey(int key, u32 milliseconds);
++    void CancelDevHold();
+     void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert);
+ 
+     void iCapture(IInputReceiver* pc);
+--- a/src/xrEngine/xr_ioc_cmd.cpp
++++ b/src/xrEngine/xr_ioc_cmd.cpp
+@@ -688,6 +688,26 @@
+     virtual void Info(TInfo& I) { xr_sprintf(I, sizeof(I), "hide console"); }
+ };
+ 
++class CCC_DevInputHold : public IConsole_Command
++{
++public:
++    CCC_DevInputHold(pcstr name) : IConsole_Command(name) {}
++    void Execute(pcstr args) override
++    {
++        if (!xr_strcmp(args, "stop")) { pInput->CancelDevHold(); return; }
++        char key[32]{}, extra{};
++        unsigned duration = 0;
++        if (sscanf(args, "%31s %u %c", key, &duration, &extra) != 2 || duration < 50 || duration > 5000)
++        { InvalidSyntax(); return; }
++        const auto scan = SDL_GetScancodeFromName(key);
++        Console->Hide();
++        if (!pInput->DevHoldKey(scan, duration))
++            Msg("[CB_INPUT] hold refused: requires active unpaused gameplay, movement key, -cb_dev");
++    }
++    void Info(TInfo& info) override { xr_strcpy(info, "<W|A|S|D|Q|E|Space> <50..5000 ms> | stop"); }
++    void Save(IWriter*) override {}
++};
++
+ class CCC_Editor : public IConsole_Command
+ {
+ public:
+@@ -723,6 +743,8 @@
+ {
+     // General
+     CMD1(CCC_Help, "help");
++    if (strstr(Core.Params, "-cb_dev"))
++        CMD1(CCC_DevInputHold, "cb_input_hold");
+     CMD1(CCC_Quit, "quit");
+     CMD1(CCC_Start, "start");
+     CMD1(CCC_Disconnect, "disconnect");
+--- /dev/null
++++ b/src/xrEngine/TimedKeyHold.h
+@@ -0,0 +1,27 @@
++#pragma once
++#include <cstdint>
++
++namespace xray
++{
++// One bounded input gesture; time starts when the first frame consumes it.
++class TimedKeyHold
++{
++    int key_ = 0;
++    std::uint32_t duration_ = 0, started_ = 0;
++    bool pressed_ = false;
++public:
++    void Arm(int key, std::uint32_t duration) { key_ = key; duration_ = duration; pressed_ = false; }
++    int Key() const { return key_; }
++    bool Pressed() const { return pressed_; }
++    // +1 = press, -1 = release, 0 = no edge. Unsigned subtraction tolerates tick wrap.
++    int Poll(std::uint32_t now)
++    {
++        if (!key_) return 0;
++        if (!pressed_) { pressed_ = true; started_ = now; return 1; }
++        if (now - started_ < duration_) return 0;
++        Reset();
++        return -1;
++    }
++    void Reset() { key_ = 0; pressed_ = false; }
++};
++}
