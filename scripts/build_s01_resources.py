@@ -52,13 +52,14 @@ for role in paths:
     parts.append(f'[cb_s01_{role}]:stalker\ncharacter_profile = cb_s01_{role}\ncommunity = {"army" if role=="chup" else "stalker"}\ncustom_data = scripts\\cb_s01\\{role}.ltx\nspec_rank = veteran\n')
 for kind,name,desc in [('chip','CB_S01_X_CHIP_NAME','CB_S01_PRK_001'),('ledger','CB_S01_X_LEDGER_NAME','CB_S01_LED_002'),('orders','CB_S01_X_ORDERS_NAME','CB_S01_ORD_002')]:
     parts.append(f'[cb_item_{kind}]:device_pda\nvisual = dynamics\\equipments\\quest\\notes_writing_book_1.ogf\ninv_weight = 0.05\ninv_grid_width = 2\ninv_grid_height = 1\ninv_grid_x = 2\ninv_grid_y = 7\ncost = 0\ninv_name = {name}\ninv_name_short = {name}\ndescription = {desc}\nquest_item = true\ncan_trade = false\ndefault_to_ruck = true\n')
-parts += ['[cb_s01_chip_box]:inventory_box\n','[cb_s01_ledger_box]:inventory_box\n']
+for kind in ['chip','ledger']:
+    parts.append(f'[cb_s01_{kind}_box]:inventory_box\nvisual = dynamics\\box\\box_metall_01.ogf\n')
 (root/'misc/items/cb_s01.ltx').write_text('\n'.join(parts),encoding='ascii')
 source_path=project/'tools/engine_tests/cb_s01_sources.json'
 meta=json.loads(source_path.read_text()) if source_path.exists() else {}
 if base is not None:
     meta['system_baseline_sha256']=hashlib.sha256(base).hexdigest()
-meta.update({'system_baseline':'installed CoC configs.db/configs/system.ltx','storage':'alife_storage_manager.get_state(), full-table marshal in paired .scoc','encoding':'windows-1251 XML in rus and eng; addon default rus, empty font_prefix; original installation eng','temporary_item_base':'device_pda with vanilla quest-book visual/grid; no inherited story_id','container_base':'inventory_box from misc/devices.ltx'})
+meta.update({'system_baseline':'installed CoC configs.db/configs/system.ltx','storage':'alife_storage_manager.get_state(), full-table marshal in paired .scoc','encoding':'windows-1251 XML in rus and eng; addon default rus, empty font_prefix; original installation eng','temporary_item_base':'device_pda with vanilla quest-book visual/grid; no inherited story_id','container_base':'inventory_box (S_INVBOX, cform skeleton), explicit visible dynamics/box/box_metall_01.ogf; base equipment_cache model is invisible'})
 source_path.write_text(json.dumps(meta,indent=2)+'\n')
 (root/'localization.ltx').write_text('[string_table]\nfont_prefix =\nlanguage = rus\n',encoding='ascii')
 print('Built cb_s01 resources; game directories unchanged')

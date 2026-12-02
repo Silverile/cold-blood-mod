@@ -4,7 +4,7 @@
   "storage": "alife_storage_manager.get_state(), full-table marshal in paired .scoc",
   "encoding": "windows-1251 XML in rus and eng; addon default rus, empty font_prefix; original installation eng",
   "temporary_item_base": "device_pda with vanilla quest-book visual/grid; no inherited story_id",
-  "container_base": "inventory_box from misc/devices.ltx",
+  "container_base": "inventory_box (S_INVBOX, cform skeleton), explicit visible dynamics/box/box_metall_01.ogf; base equipment_cache model is invisible",
   "all_spawn_sha256": "9becab7074debb314f2d72b7fa8d24a20be314b655d9e0c0573492cc16e1e549",
   "anchors": [
     {
@@ -95,5 +95,38 @@
     "font_archive": "database/resource/textures.db2",
     "font_evidence": "38 base font INIs; letter_18_1024 and arial_14_1024 with DDS and nonzero symbol 192 coordinates",
     "runtime": "Not visually tested; voice language not checked"
+  },
+  "container_fix": {
+    "report": "Claude bridge #64, 2026-12-02",
+    "old_visual": "dynamics/equipment_cache/equipment_box_01_case.ogf",
+    "old_material": {
+      "texture": "glow/glow_ghost",
+      "shader": "models/model_aref",
+      "dds_format": "DXT5",
+      "width": 256,
+      "height": 256,
+      "top_mip_alpha_histogram": {
+        "0": 65536
+      },
+      "dds_sha256": "c6d5cd327a0cc228d9262c011155b72d63c6e39cdadcd21bb71aa2fc9a3782b1"
+    },
+    "new_visual": "dynamics/box/box_metall_01.ogf",
+    "new_material": {
+      "texture": "prop/prop_dangerbox_2",
+      "shader": "models/model"
+    },
+    "new_bounds_xyz_min_max": [
+      -0.2422884,
+      1.7e-05,
+      -0.2120656,
+      0.242311,
+      0.2253171,
+      0.2120656
+    ],
+    "placement": "authored raw patrol XYZ + 0.03 m vertical; retain validated navigation/game vertices",
+    "legacy_saves": "Old server visual is serialized; use pre-Agroprom cb_s01_briefed save, not just reload post-spawn save",
+    "native_use": "Actor.cpp ray range <2 m; ActorInput.cpp ActorUse/StartCarBody, box nonscript_usable and not closed",
+    "warning_children": "xrServer_process_event_reject.cpp:46 prints e_parent pointer with %d; child 25408 differs from our chip/ledger IDs in that logged episode",
+    "runtime": "Visible prop/accessibility/use not yet tested in game"
   }
 }
