@@ -1,0 +1,60 @@
+// Read-only CoC database extractor. See README_read_coc_db.md.
+#include <windows.h>
+#include <cstdint>
+#include <fstream>
+#include <iostream>
+#include <vector>
+#include <string>
+#include <stdexcept>
+bool _decompressLZ(unsigned char**, size_t*, void*, size_t, size_t);
+using Bytes = std::vector<unsigned char>;
+static uint32_t u32(const Bytes& b, size_t p) {
+    if (p + 4 > b.size()) throw std::runtime_error("truncated database");
+    return b[p] | (uint32_t(b[p+1])<<8) | (uint32_t(b[p+2])<<16) | (uint32_t(b[p+3])<<24);
+}
+int main(int argc, char** argv) try {
+    if (argc != 5) throw std::runtime_error("usage: read_coc_db xrCore.dll archive.db internal/path output");
+    std::ifstream in(argv[2], std::ios::binary);
+    if (!in) throw std::runtime_error("cannot open archive");
+    Bytes b{std::istreambuf_iterator<char>(in), {}}, table;
+    for (size_t p=0; p+8<=b.size();) {
+        auto type=u32(b,p), n=u32(b,p+4); p+=8;
+        if (n>b.size()-p) throw std::runtime_error("invalid chunk bounds");
+        if ((type&0x7fffffff)==1) {
+            if (type&0x80000000) {
+                unsigned char* dest=nullptr; size_t size=0;
+                if (!_decompressLZ(&dest,&size,b.data()+p,n,b.size())) throw std::runtime_error("cannot decode table");
+                table.assign(dest,dest+size); free(dest);
+            } else table.assign(b.begin()+p,b.begin()+p+n);
+            break;
+        }
+        p+=n;
+    }
+    if (table.empty()) throw std::runtime_error("missing table (encrypted archives unsupported)");
+    std::string wanted=argv[3]; for(auto& c:wanted) if(c=='/') c='\\';
+    for (size_t p=0; p+2<=table.size();) {
+        size_t n=table[p] | (size_t(table[p+1])<<8); p+=2;
+        if(n<16 || n>table.size()-p) throw std::runtime_error("invalid file entry");
+        auto real=u32(table,p), packed=u32(table,p+4);
+        std::string name(reinterpret_cast<char*>(table.data()+p+12),n-16);
+        auto offset=u32(table,p+n-4); p+=n;
+        if(name!=wanted) continue;
+        if(offset>b.size() || packed>b.size()-offset || real>256*1024*1024) throw std::runtime_error("invalid file bounds");
+        Bytes out(real);
+        if(real==packed) std::copy(b.begin()+offset,b.begin()+offset+real,out.begin());
+        else {
+            char full[MAX_PATH];
+            if(!GetFullPathNameA(argv[1],MAX_PATH,full,nullptr)) throw std::runtime_error("invalid DLL path");
+            auto dll=LoadLibraryExA(full,nullptr,LOAD_WITH_ALTERED_SEARCH_PATH);
+            if(!dll) throw std::runtime_error("cannot load xrCore.dll");
+            using Decompress=size_t(*)(void*,size_t,const void*,size_t);
+            auto decompress=reinterpret_cast<Decompress>(GetProcAddress(dll,"?rtc_decompress@@YA_KPEAX_KPEBX1@Z"));
+            if(!decompress || decompress(out.data(),real,b.data()+offset,packed)!=real) throw std::runtime_error("decompression failed");
+        }
+        std::ofstream file(argv[4],std::ios::binary);
+        file.write(reinterpret_cast<char*>(out.data()),out.size());
+        if(!file) throw std::runtime_error("cannot write output");
+        std::cout<<name<<": "<<out.size()<<" bytes\n"; return 0;
+    }
+    throw std::runtime_error("file not found");
+} catch(const std::exception& e) {std::cerr<<e.what()<<'\n';return 1;}

@@ -1,3 +1,7 @@
 /portal_math
 /*.log
 /writer-mode-test.ltx
+/*.exe
+/*.obj
+/*.generated.cpp
+/*.stock.script
