@@ -1,6 +1,19 @@
 -- Iteration2a only: candidate site, reversible isolation, squad placement, checkpoint.
 local roles={"korsar","mrakobes","bulba"}
 local config=cb_s02_scene_sites.config
+local talk_seen=false
+local resume_at=nil
+-- is_talking is exported by OpenXRay's inventory-owner bindings.
+-- Keep a quiet update after closing: TalkMenu may still be unwinding this frame.
+function dialog_blocked()
+    if db.actor:is_talking() then talk_seen=true;resume_at=nil;return true end
+    return talk_seen or (resume_at~=nil and time_global()<resume_at)
+end
+function hold_for_dialog()
+    if db.actor:is_talking() then dialog_blocked();return true end
+    if talk_seen then talk_seen=false;resume_at=time_global()+1000;return true end
+    return dialog_blocked()
+end
 local function logmsg(s) log1("[CB_S02_SCENE] "..tostring(s));if flush1 then flush1() end end
 local function news(key)
     logmsg(key);db.actor:give_game_news("CB S02",game.translate_string("CB_S02_"..key),"ui_iconsTotal_grouping",0,9000,0)
@@ -98,7 +111,7 @@ local function mask(s,obj)
     target:move_offline(false)
     -- Native scheduler performs the actual switch_offline; no release/unregister/teleport.
 end
-function observe(s,obj) if active(s) and level.name()==config.level then mask(s,obj) end end
+function observe(s,obj) if not dialog_blocked() and active(s) and level.name()==config.level then mask(s,obj) end end
 local function scan(s)
     s.scene.blockers={}
     level.iterate_online_objects(function(obj) mask(s,obj);return false end)
@@ -115,6 +128,7 @@ local function scan(s)
     return clear
 end
 function configure(s,kind,npc)
+    if dialog_blocked() then return true end
     if not active(s) or s.scene.phase~="placed" and s.scene.phase~="ready" then return false end
     local se=member(s,kind);if not se or not se:alive() then return true end
     npc=npc or level.object_by_id(se.id);if not npc or not npc:alive() then return true end
@@ -134,7 +148,22 @@ local function invalidate(id)
     if db.offline_objects and db.offline_objects[id] then db.offline_objects[id].level_vertex_id=nil end
     if db.spawned_vertex_by_id then db.spawned_vertex_by_id[id]=nil end
 end
+function request(s,action,restore_positions)
+    if not s or s.resetting then return false end
+    if s.scene_command then return s.scene_command.action==action end
+    if action=="prepare" then
+        if not can_prepare(s) then return false end
+    elseif action=="cancel" then
+        if not active(s) then return false end
+    else return false end
+    -- Marshal-safe: never keep NPC/dialog userdata in a deferred command.
+    s.scene_command={action=action,restore_positions=restore_positions==true}
+    dialog_blocked()
+    logmsg("queued "..action.."; waiting for closed conversation")
+    return true
+end
 function prepare(s)
+    if dialog_blocked() then return request(s,"prepare",false) end
     if not can_prepare(s) then return false end
     for _,kind in ipairs({"mrakobes","bulba"}) do
         local se=member(s,kind);if not se or not se:alive() then news("SCENE_MISSING");return false end
@@ -153,6 +182,7 @@ function prepare(s)
     respawn_mask(true);scan(s);news("SCENE_CLEARING");return true
 end
 function cancel(s,restore_positions)
+    if dialog_blocked() then return request(s,"cancel",restore_positions) end
     if not active(s) then return true end
     local sc=s.scene
     for id,saved in pairs(sc.isolated) do
@@ -174,6 +204,14 @@ function cancel(s,restore_positions)
     news("SCENE_CANCELLED");return true
 end
 function update(s)
+    if dialog_blocked() then return true end
+    local command=s.scene_command
+    if command then
+        s.scene_command=nil -- claim once, before a native teleport can reload clients
+        logmsg("execute queued "..command.action)
+        if command.action=="prepare" then prepare(s) else cancel(s,command.restore_positions) end
+        return true
+    end
     if not active(s) then return false end
     if s.resetting or level.name()~=config.level then cancel(s,not s.resetting);return false end
     respawn_mask(true)

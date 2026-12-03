@@ -41,6 +41,7 @@ end
 -- Blue spots have both PDA/minimap icons and above/below-floor indicators in CoC.
 -- Keep this separate from AI configuration: scene placement bypasses follower logic.
 local function identify(s,kind,npc)
+    if cb_s02_scene.dialog_blocked() then return end
     local id=s.ids[kind];if not id then return end
     s.squad_markers=s.squad_markers or {}
     if s.markers[id] then
@@ -114,6 +115,7 @@ local function spawn(s,kind)
     return se
 end
 local function configure(s,kind,npc)
+    if cb_s02_scene.dialog_blocked() then return end
     context="configure/"..kind
     local se=owned(s,kind);if not se or not se:alive() or npc_level(se)~=level.name() then return end
     if cb_s02_scene.configure(s,kind,npc) then return end
@@ -320,6 +322,7 @@ local function scout_update(s)
     return transferred
 end
 function scout_arrival(p)
+    if cb_s02_scene.dialog_blocked() then return false end
     local s=live()
     if not scout_enabled(s) or p.level~=level.name() or not allowed() then return false end
     local q={level=p.level,x=p.x,y=p.y,z=p.z,level_vertex=p.level_vertex,pending={},rehomed={},tries=0}
@@ -341,6 +344,8 @@ function scout_carry(enabled)
 end
 
 local function cleanup(s)
+    if cb_s02_scene.dialog_blocked() then return false end
+    s.scene_command=nil
     context="reset/cleanup"
     cb_s02_scene.cancel(s,false)
     local remaining=false
@@ -360,6 +365,7 @@ end
 local function update()
     context="update/state"
     local s=live();if not s then return end
+    if cb_s02_scene.hold_for_dialog() then return end
     if s.resetting then cleanup(s);return end
     for _,kind in ipairs(roles) do identify(s,kind) end
     local p=native_id(s,"petrenko");local v=native_id(s,"voronin")
@@ -477,13 +483,13 @@ function accept_deal(a,b)
     stage(s,"CB2_Deal");news("MAP_RECEIVED");return true
 end
 function can_group_orders() local s=live();return s and s.stage=="CB2_Deal" and not cb_s02_scene.active(s) or false end
-function can_scene_prepare() return cb_s02_scene.can_prepare(live()) end
-function can_scene_cancel() return cb_s02_scene.active(live()) end
-function prepare_scene(a,b) if member_is(a,b) then return cb_s02_scene.prepare(live()) end;return false end
-function cancel_scene(a,b) if member_is(a,b) then return cb_s02_scene.cancel(live(),true) end;return false end
+function can_scene_prepare() local s=live();return s and not s.scene_command and cb_s02_scene.can_prepare(s) or false end
+function can_scene_cancel() local s=live();return s and not s.scene_command and cb_s02_scene.active(s) or false end
+function prepare_scene(a,b) if member_is(a,b) then return cb_s02_scene.request(live(),"prepare",false) end;return false end
+function cancel_scene(a,b) if member_is(a,b) then return cb_s02_scene.request(live(),"cancel",true) end;return false end
 -- Explicit recovery helper if the actor cannot reach a staged NPC.
-function debug_prepare_scene() local s=live();return s and cb_s02_scene.prepare(s) or false end
-function debug_cancel_scene() local s=live();return s and cb_s02_scene.cancel(s,true) or false end
+function debug_prepare_scene() return cb_s02_scene.request(live(),"prepare",false) end
+function debug_cancel_scene() return cb_s02_scene.request(live(),"cancel",true) end
 function follow(a,b)
     local s=live();if not member_is(a,b) or not can_group_orders() then return false end
     if not s.flags.CB2_Following then s.flags.CB2_Following=true;news("FOLLOW_NEWS") end

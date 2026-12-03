@@ -15,6 +15,7 @@ local block_scout_nav=false
 local disconnected_scout_nav=false
 local function pos(x,y,z) return vector():set(x or 70,y or 0,z or 140) end
 local actor={inventory={},enemies={}}
+function actor:is_talking() return self.talking==true end
 game_object={enemy=1,friend=0}
 function IsStalker(obj) return obj and obj:section()~="cb_s02_base_map" end
 function IsMonster(obj) return false end
@@ -62,6 +63,7 @@ function life:create(section,p,lv,gv,parent)
  objects[se.id]=se;local cl=cl_for(se);if parent==1 then actor.inventory[se.id]=cl end;return se
 end
 function life:teleport_object(id,gv,lv,p)
+ assert(not actor:is_talking(),'must never destroy the talk partner client inside a conversation')
  assert(type(id)=="number" and type(gv)=="number" and type(lv)=="number" and p.x and p.y and p.z)
  local se=assert(objects[id]);assert(se:section_name():find('cb_s02_',1,true));assert(se.living)
  local anchored=false;for _,a in pairs(ANCHORS) do if a.gv==gv and a.lv==lv then anchored=true end end
@@ -119,7 +121,7 @@ end
 db={actor=actor,storage={},offline_objects={},spawned_vertex_by_id={}}
 function ini_file(name) return {filename=name} end
 modules={stype_stalker=1}
-xr_logic={configure_schemes=function(n,ini,filename) local st=db.storage[n:id()];st.ini=ini;st.ini_filename=filename end,
+xr_logic={configure_schemes=function(n,ini,filename) assert(not actor:is_talking());local st=db.storage[n:id()];st.ini=ini;st.ini_filename=filename end,
  activate_by_section=function(n,ini,section) db.storage[n:id()].active_section=section end,
  switch_to_section=function(n,ini,section) db.storage[n:id()].active_section=section end}
 game={translate_string=function(s) return s end}
@@ -285,7 +287,13 @@ function local_group:squad_members() local i=0;return function() i=i+1;if locals
 local_group.allow_offline=false;local_group.offline_move=true
 local respawn=SIMBOARD.smarts_by_names.ros_smart_stalker_killers1.respawn_params
 local npc_count=nextid;assert(cb.can_scene_prepare())
-assert(cb.prepare_scene(actor,online[s.ids.mrakobes]));assert(s.scene.active and not s.flags.CB2_Following)
+actor.talking=true
+local before_prepare=teleport_count
+assert(cb.prepare_scene(actor,online[s.ids.mrakobes]));assert(not s.scene and s.scene_command.action=='prepare')
+assert(not cb.can_scene_prepare());advance(cb);advance(cb)
+assert(not s.scene and s.flags.CB2_Following and teleport_count==before_prepare)
+actor.talking=false;advance(cb);assert(not s.scene,'first quiet update must allow TalkMenu to unwind')
+advance(cb);assert(s.scene.active and not s.flags.CB2_Following and not s.scene_command)
 assert(s.scene.isolated[local_group.id] and not s.scene.isolated[locals[1].id])
 assert(not local_group.allow_online and local_group.allow_offline and not local_group.offline_move)
 assert(SIMBOARD.smarts_by_names.ros_smart_stalker_killers1.respawn_params.sentinel==nil)
@@ -315,7 +323,20 @@ assert(scene_saves==1 and s.scene.phase=='ready')
 local intruder=life:create('new_local_intruder',actor:position(),16389,1901,65535)
 callbacks.npc_on_net_spawn(online[intruder.id],intruder);assert(s.scene.isolated[intruder.id] and not intruder.allow_online)
 advance(cb);assert(not intruder.online)
-assert(cb.debug_cancel_scene());assert(not s.scene.active and s.flags.CB2_Following and s.stage=='CB2_Deal')
+-- Reproduce the reported action from the live talk partner; reloading the Lua state
+-- must retain a scalar command, not a pointer to a destroyed client/dialog.
+actor.talking=true
+local before_cancel=teleport_count
+local partner=online[s.ids.mrakobes]
+assert(cb.cancel_scene(actor,partner));assert(s.scene.active and s.scene_command.action=='cancel')
+assert(not cb.can_scene_cancel() and cb.cancel_scene(actor,partner))
+advance(cb);callbacks.npc_on_net_spawn(partner,objects[s.ids.mrakobes]);assert(online[s.ids.mrakobes]==partner)
+root=copy(root);cb=fresh();s=cb.status();advance(cb)
+assert(s.scene.active and teleport_count==before_cancel and online[s.ids.mrakobes]==partner)
+actor.talking=false;advance(cb);assert(teleport_count==before_cancel and s.scene.active)
+advance(cb);assert(not s.scene.active and not s.scene_command and s.flags.CB2_Following and s.stage=='CB2_Deal')
+assert(teleport_count==before_cancel+3)
+advance(cb);assert(teleport_count==before_cancel+3,'queued cancellation must execute once')
 assert(local_group.allow_online and not local_group.allow_offline and local_group.offline_move)
 assert(intruder.allow_online and SIMBOARD.smarts_by_names.ros_smart_stalker_killers1.respawn_params==respawn)
 assert(objects[locals[1].id] and objects[intruder.id])
@@ -325,11 +346,18 @@ assert(cb.prepare_scene(actor,online[s.ids.mrakobes]));advance(cb)
 local snapshot=s.scene.isolated[intruder.id];assert(snapshot)
 local old_section=intruder.section_name;intruder.section_name=function() return 'unrelated_reused_id' end
 intruder.allow_online=false
-cb.debug_cancel_scene();assert(intruder.allow_online==false)
+cb.debug_cancel_scene();advance(cb);assert(intruder.allow_online==false)
 intruder.section_name=old_section
-cb.reset();assert(root.cb_s01.flags.sentinel and objects[local_group.id])
+actor.talking=true
+local reset_partner=s.ids.mrakobes
+assert(not cb.reset() and objects[reset_partner] and s.resetting)
+advance(cb);assert(objects[reset_partner],'reset must not release a live talk partner')
+actor.talking=false;advance(cb);assert(objects[reset_partner])
+advance(cb);assert(not root.cb_s02 and not objects[reset_partner])
+assert(root.cb_s01.flags.sentinel and objects[local_group.id])
 for _,by_type in pairs(marks) do assert(not by_type.blue_location and not by_type.secondary_task_location) end
 print('CB_S02 identity: named blue map/minimap markers, old-save migration, death/reset removal and active-scene repair OK (mock API)')
+print('CB_S02 conversation safety: prepare/cancel queued, no teleport/rebind while talking, quiet update, reload persistence and once-only cancellation OK (mock API)')
 print('CB_S02 scene2a: group-root offline isolation, story blockers, respawn mask restore/reload, upper-floor placement, one checkpoint, callback intruders, cancellation/ID reuse OK (mock scheduler, not native A-Life)')
 -- Compile graph, check native/player turn parity and all handlers/labels.
 local phrases=0

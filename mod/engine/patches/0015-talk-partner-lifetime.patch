@@ -1,0 +1,50 @@
+diff --git a/src/xrGame/actor_communication.cpp b/src/xrGame/actor_communication.cpp
+index 6632b348b..e8ad746d3 100644
+--- a/src/xrGame/actor_communication.cpp
++++ b/src/xrGame/actor_communication.cpp
+@@ -202,6 +202,12 @@ void CActor::UpdateAvailableDialogs(CPhraseDialogManager* partner)
+     m_AvailableDialogs.clear();
+     m_CheckedDialogs.clear();
+ 
++    // A disconnected/offline talk partner may already have been cleared by the UI.
++    // VERIFY alone is compiled out in Release; do not enter dialog scripts with null.
++    CInventoryOwner* pInvOwnerPartner = smart_cast<CInventoryOwner*>(partner);
++    if (!pInvOwnerPartner)
++        return;
++
+     if (m_known_info_registry->registry().objects_ptr())
+     {
+         auto& infoPortionRegistry = *m_known_info_registry->registry().objects_ptr();
+@@ -218,9 +224,6 @@ void CActor::UpdateAvailableDialogs(CPhraseDialogManager* partner)
+     }
+ 
+     //добавить актерский диалог собеседника
+-    CInventoryOwner* pInvOwnerPartner = smart_cast<CInventoryOwner*>(partner);
+-    VERIFY(pInvOwnerPartner);
+-
+     for (u32 i = 0; i < pInvOwnerPartner->CharacterInfo().ActorDialogs().size(); i++)
+         AddAvailableDialog(pInvOwnerPartner->CharacterInfo().ActorDialogs()[i], partner);
+ 
+diff --git a/src/xrGame/ui/UITalkWnd.cpp b/src/xrGame/ui/UITalkWnd.cpp
+index 792a63f89..67191eecf 100644
+--- a/src/xrGame/ui/UITalkWnd.cpp
++++ b/src/xrGame/ui/UITalkWnd.cpp
+@@ -192,6 +192,7 @@ void CUITalkWnd::Update()
+     if (g_actor && m_pActor && !m_pActor->IsTalking())
+     {
+         StopTalk();
++        return;
+     }
+     else
+     {
+@@ -199,7 +200,10 @@ void CUITalkWnd::Update()
+         CGameObject* pOtherGO = smart_cast<CGameObject*>(m_pOthersInvOwner);
+ 
+         if (NULL == pOurGO || NULL == pOtherGO)
++        {
+             HideDialog();
++            return;
++        }
+     }
+ 
+     CUIGameSP* pGameSP = smart_cast<CUIGameSP*>(CurrentGameUI());

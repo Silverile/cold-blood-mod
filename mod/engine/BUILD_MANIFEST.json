@@ -1,6 +1,6 @@
 {
   "base_commit": "e973013044fd9afcfa4eb214a811988d14b71a0d",
-  "deployment": "0014 Release arm64 xrGame built locally, not deployed by Codex. Over installed 0013 copy xrGame.dylib to CoC/bin and updated cb_s02.script to CoC/gamedata/scripts while closed. HUD/minimap runtime verification pending.",
+  "deployment": "0015 Release arm64 xrGame built locally, not deployed by Codex. Over installed 0014 replace CoC/bin/xrGame.dylib, cb_s02.script, cb_s02_scene.script and rus/eng st_cb_s02.xml while closed; restart. Deferred scene cancellation and native talk lifetime require human game test.",
   "patches": [
     {
       "file": "mod/engine/patches/0001-existing-luajit-sysroot.patch",
@@ -70,6 +70,11 @@
       "file": "mod/engine/patches/0014-squad-target-identification.patch",
       "sha256": "635f712e1e3069a69b6c4518c206b48761310ce7f140b574bf4b567d4f0a84b9",
       "base": "e97301304; apply after 0013"
+    },
+    {
+      "file": "mod/engine/patches/0015-talk-partner-lifetime.patch",
+      "sha256": "3a84477a6a888dba61a7ba2b2cf2615459a74e9b7de254c5406a36907bdd9316",
+      "base": "e97301304; apply after 0014"
     }
   ],
   "binaries": [
@@ -95,7 +100,7 @@
     },
     {
       "file": "tools/xray-16/bin/arm64/Release/xrGame.dylib",
-      "sha256": "eb167914279555b95b587e4c3dee85b05597a8a76ea9e7308c25887424b0b48b"
+      "sha256": "d6e0c46fd4e58df3fa0e12216d24c78d8bf7cf88fe8c42504523094f86db8c8a"
     },
     {
       "file": "tools/xray-16/bin/arm64/Release/xrGameSpy.dylib",
@@ -288,7 +293,8 @@
     "0009",
     "0012",
     "0013",
-    "0014"
+    "0014",
+    "0015"
   ],
   "generated_build_files_updated_for_0006": [
     "tools/xray-16/bin/arm64/Release/xrGame.dylib",
@@ -5890,5 +5896,28 @@
     "tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/HUDTarget.cpp.o",
     "tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/HUDTarget.cpp.o.d",
     "tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/compiler_depend.internal"
+  ],
+  "patch_0015_verification": {
+    "build": "cmake --build tools/xray-16/bin --target xrGame -j 6: exit 0; tools/engine_tests/build-0015.log",
+    "patch": "0015 applies to base and reconstructs actor_communication.cpp and ui/UITalkWnd.cpp byte-for-byte",
+    "tests": [
+      "python3 scripts/test_cb_s02.py",
+      "python3 scripts/test_talk_lifetime.py",
+      "python3 scripts/test_cb_tp.py",
+      "git diff --check",
+      "git -C tools/xray-16 diff --check"
+    ],
+    "runtime": "Not run by Codex. Reported log proves client destruction for all three squad NPCs during cancel immediately before actor dialog crash; exact faulting pointer not established. Guards do not validate arbitrary dangling pointers."
+  },
+  "binaries_changed_for_0015": [
+    "tools/xray-16/bin/arm64/Release/xrGame.dylib"
+  ],
+  "generated_build_files_updated_for_0015": [
+    "tools/xray-16/bin/arm64/Release/xrGame.dylib",
+    "tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/actor_communication.cpp.o",
+    "tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/actor_communication.cpp.o.d",
+    "tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/compiler_depend.internal",
+    "tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UITalkWnd.cpp.o",
+    "tools/xray-16/bin/src/xrGame/CMakeFiles/xrGame.dir/ui/UITalkWnd.cpp.o.d"
   ]
 }
