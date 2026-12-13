@@ -13,10 +13,16 @@ static uint32_t u32(const Bytes& b, size_t p) {
     return b[p] | (uint32_t(b[p+1])<<8) | (uint32_t(b[p+2])<<16) | (uint32_t(b[p+3])<<24);
 }
 int main(int argc, char** argv) try {
-    if (argc != 5) throw std::runtime_error("usage: read_coc_db xrCore.dll archive.db internal/path output");
+    const bool list = argc == 3 && std::string(argv[1]) == "--list";
+    if (!list && argc != 5) throw std::runtime_error("usage: read_coc_db --list archive.db | xrCore.dll archive.db internal/path output");
     std::ifstream in(argv[2], std::ios::binary);
     if (!in) throw std::runtime_error("cannot open archive");
-    Bytes b{std::istreambuf_iterator<char>(in), {}}, table;
+    in.seekg(0, std::ios::end);
+    auto length = in.tellg();
+    if(length < 0 || length > std::streamoff(1ULL<<32)) throw std::runtime_error("invalid database size");
+    Bytes b(static_cast<size_t>(length)), table;
+    in.seekg(0);
+    if(!in.read(reinterpret_cast<char*>(b.data()), b.size())) throw std::runtime_error("truncated database");
     for (size_t p=0; p+8<=b.size();) {
         auto type=u32(b,p), n=u32(b,p+4); p+=8;
         if (n>b.size()-p) throw std::runtime_error("invalid chunk bounds");
@@ -31,13 +37,14 @@ int main(int argc, char** argv) try {
         p+=n;
     }
     if (table.empty()) throw std::runtime_error("missing table (encrypted archives unsupported)");
-    std::string wanted=argv[3]; for(auto& c:wanted) if(c=='/') c='\\';
+    std::string wanted=list ? "" : argv[3]; for(auto& c:wanted) if(c=='/') c='\\';
     for (size_t p=0; p+2<=table.size();) {
         size_t n=table[p] | (size_t(table[p+1])<<8); p+=2;
         if(n<16 || n>table.size()-p) throw std::runtime_error("invalid file entry");
         auto real=u32(table,p), packed=u32(table,p+4);
         std::string name(reinterpret_cast<char*>(table.data()+p+12),n-16);
         auto offset=u32(table,p+n-4); p+=n;
+        if(list) { std::cout << name << '\t' << real << '\n'; continue; }
         if(name!=wanted) continue;
         if(offset>b.size() || packed>b.size()-offset || real>256*1024*1024) throw std::runtime_error("invalid file bounds");
         Bytes out(real);
@@ -56,5 +63,6 @@ int main(int argc, char** argv) try {
         if(!file) throw std::runtime_error("cannot write output");
         std::cout<<name<<": "<<out.size()<<" bytes\n"; return 0;
     }
+    if(list) return 0;
     throw std::runtime_error("file not found");
 } catch(const std::exception& e) {std::cerr<<e.what()<<'\n';return 1;}
