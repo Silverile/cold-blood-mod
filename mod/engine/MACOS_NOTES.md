@@ -75,7 +75,7 @@
 - POSIX: `::open(..., 0666)` с действующей umask.
 - При ошибке открытия не вызывать `fdopen(-1)`; закрыть дескриптор, если `fdopen` не удался.
 
-Это не меняет права **уже созданных** файлов. Claude/человек может отдельно исправить только известные проблемные файлы, если они существуют:
+Это не меняет права **уже созданных** файлов. Codex/человек может отдельно исправить только известные проблемные файлы, если они существуют:
 
 ```sh
 chmod u+rw "$HOME/Games/STALKER-CoC/gamedata/configs/axr_options.ltx" "$HOME/Games/STALKER-CoC/gamedata/configs/atmosfear_options.ltx"
@@ -117,7 +117,7 @@ Codex эту команду в игровых каталогах не выпол
 
 **Список этого дисплея получить из песочницы не удалось.** Первая проба через Python/ctypes завершилась exit 134. Отдельная C++ SDL-проба с SDL_SetMainReady завершилась exit 1: `SDL_Init: The video driver did not add any displays`, перед этим ошибки macOS hiservices / LaunchServices. Лог: `tools/engine_tests/sdl-display-probe.log`. Ни одного списка разрешений не выдумано. Игра в интерактивной сессии после установки патча сама запишет фактический список в `[CB_HIDPI] vid_mode`.
 
-Дополнительно человек/Claude может выполнить из обычного интерактивного Terminal, из корня проекта, без установки новых пакетов:
+Дополнительно человек/Codex может выполнить из обычного интерактивного Terminal, из корня проекта, без установки новых пакетов:
 
 ```sh
 c++ -std=c++17 -I/opt/homebrew/include/SDL2 tools/engine_tests/sdl_display_probe.cpp -L/opt/homebrew/lib -lSDL2 -o /tmp/cb_sdl_display_probe
@@ -181,7 +181,7 @@ vid_restart
 
 Headless `macos_focus_policy.cpp` использует реальный MacWindowPolicy.h: INPUT_FOCUS против SHOWN, minimized/hidden, flags из лога, Cmd+Tab, обычный Tab, отпускание подавленного сочетания и ранее зажатой клавиши. Он прошёл. Это тест политики, не интеграция Cocoa/SDL/игры. Итоговая инкрементальная Release arm64 сборка всех целей прошла с exit 0 (`tools/engine_tests/build-0008-complete.log`). Серия 0001,0003,0004,0005,0006,0008 побайтно восстановила из базовых временных файлов все 22 изменённых/новых исходника. git diff --check прошёл в обоих деревьях. Хеши отражены в BUILD_MANIFEST.json. После 0008 игровой прогон ещё не выполнялся.
 
-Claude: при закрытых CoC/CoP сохранить предыдущий bin и скопировать **весь согласованный комплект** `tools/xray-16/bin/arm64/Release/` в bin обеих игр. Codex туда не писал. Запустить CoC с `-hidpi_diag`, применить рекомендуемый режим, выйти из Options в главное меню, затем:
+Codex: при закрытых CoC/CoP сохранить предыдущий bin и скопировать **весь согласованный комплект** `tools/xray-16/bin/arm64/Release/` в bin обеих игр. Codex туда не писал. Запустить CoC с `-hidpi_diag`, применить рекомендуемый режим, выйти из Options в главное меню, затем:
 
 1. Cmd+Tab в Terminal/другое окно, печатать там 10–20 секунд. Игра не должна забирать фокус или обрабатывать этот ввод.
 2. Вернуться через Cmd+Tab и через Dock. Должен остаться прежний диалог, без самопроизвольного Options; мышь должна работать, обычный Tab и игровое движение — без залипания.
@@ -310,7 +310,7 @@ exclusive writer: mode=644 readable=1
 
 Подготовлены штатный профиль качества и opt-in macOS GL бюджет POINT-теней с сохранением освещения, по умолчанию -1 (без лимита). Первое предложение — r2_ls_squality 0.5, volumetric off, player shadow off, atlas пока 2048. Подробные команды, визуальные компромиссы, откат и сценарий сравнения: [SHADOW_PERFORMANCE.md](SHADOW_PERFORMANCE.md). Патч также ограничивает отдельную shadow map размером atlas, включая cached size. Смена atlas требует полного перезапуска, прежний совет использовать vid_restart для этого исправлен.
 
-0012 кумулятивный относительно e97301304, заменяет 0011/0010. Release arm64 собран; production policy с mock lights проверяет six-face grouping, downgrade, восстановление флагов/цвета, SPOT, ranking/hysteresis и atlas bounds. Render-diag/Use/порталы/права прошли. В играх новая оптимизация и достижение 50–60 FPS **не проверены**. Установка — весь Release в обе игры при закрытых процессах, делает Claude/человек; Codex не копировал.
+0012 кумулятивный относительно e97301304, заменяет 0011/0010. Release arm64 собран; production policy с mock lights проверяет six-face grouping, downgrade, восстановление флагов/цвета, SPOT, ranking/hysteresis и atlas bounds. Render-diag/Use/порталы/права прошли. В играх новая оптимизация и достижение 50–60 FPS **не проверены**. Установка — весь Release в обе игры при закрытых процессах, делает Codex/человек; Codex не копировал.
 
 ### Уточнение по FPS после опыта #85
 
