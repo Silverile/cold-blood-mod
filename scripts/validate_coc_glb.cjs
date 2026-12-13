@@ -7,7 +7,8 @@ async function main(root) {
     let count = 0;
     for (const dir of fs.readdirSync(root, {withFileTypes: true})) {
         if (!dir.isDirectory()) continue;
-        for (const suffix of ['.glb', '_collision.glb']) {
+        const suffixes = process.argv.includes('--visual-only') ? ['.glb'] : ['.glb', '_collision.glb'];
+        for (const suffix of suffixes) {
             const file = path.join(root, dir.name, dir.name + suffix);
             const report = await validator.validateBytes(fs.readFileSync(file), {
                 maxIssues: 200000, ignoredIssues: ['UNUSED_OBJECT']

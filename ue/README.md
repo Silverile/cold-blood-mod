@@ -38,4 +38,4 @@ F:\ColdBlood\Builds\PostStateTest.exe
 
 ## Карты
 
-Из предоставленного автором архива Maps.7z экспортированы 32 локации и служебная сцена. GLB хранятся локально в `F:\ColdBlood\Assets\CoC`. Для Кордона использовать `l01_escape\l01_escape.glb` и отдельно `l01_escape\l01_escape_collision.glb`. В UE эти файлы ещё не импортированы. Проверки и ограничения описаны в `docs/design/coc-maps.md` основного репозитория. Внешние исходники и производные карты хранить вне Git.
+Из предоставленных автором архивов Maps.7z и Textures.7z подготовлены 32 локации и служебная сцена. Для Кордона использовать `F:\ColdBlood\Assets\CoC-Textured\l01_escape\l01_escape.glb` и отдельно `F:\ColdBlood\Assets\CoC\l01_escape\l01_escape_collision.glb`. В UE эти файлы ещё не импортированы. Проверки и ограничения описаны в `docs/design/coc-maps.md` основного репозитория. Внешние исходники и производные карты хранить вне Git.

@@ -6,6 +6,7 @@
 #include <vector>
 #include <string>
 #include <stdexcept>
+#include <filesystem>
 bool _decompressLZ(unsigned char**, size_t*, void*, size_t, size_t);
 using Bytes = std::vector<unsigned char>;
 static uint32_t u32(const Bytes& b, size_t p) {
@@ -14,7 +15,10 @@ static uint32_t u32(const Bytes& b, size_t p) {
 }
 int main(int argc, char** argv) try {
     const bool list = argc == 3 && std::string(argv[1]) == "--list";
-    if (!list && argc != 5) throw std::runtime_error("usage: read_coc_db --list archive.db | xrCore.dll archive.db internal/path output");
+    const bool dds = argc == 5 && std::string(argv[3]) == "--dds";
+    if (!list && argc != 5) throw std::runtime_error("usage: read_coc_db --list archive.db | xrCore.dll archive.db internal/path output | xrCore.dll archive.db --dds directory");
+    if(dds) std::filesystem::create_directories(argv[4]);
+    HMODULE dll=nullptr;
     std::ifstream in(argv[2], std::ios::binary);
     if (!in) throw std::runtime_error("cannot open archive");
     in.seekg(0, std::ios::end);
@@ -45,24 +49,30 @@ int main(int argc, char** argv) try {
         std::string name(reinterpret_cast<char*>(table.data()+p+12),n-16);
         auto offset=u32(table,p+n-4); p+=n;
         if(list) { std::cout << name << '\t' << real << '\n'; continue; }
-        if(name!=wanted) continue;
+        if(dds) {
+            if(name.size()<4 || name.compare(name.size()-4,4,".dds")!=0) continue;
+        } else if(name!=wanted) continue;
         if(offset>b.size() || packed>b.size()-offset || real>256*1024*1024) throw std::runtime_error("invalid file bounds");
         Bytes out(real);
         if(real==packed) std::copy(b.begin()+offset,b.begin()+offset+real,out.begin());
         else {
             char full[MAX_PATH];
             if(!GetFullPathNameA(argv[1],MAX_PATH,full,nullptr)) throw std::runtime_error("invalid DLL path");
-            auto dll=LoadLibraryExA(full,nullptr,LOAD_WITH_ALTERED_SEARCH_PATH);
+            if(!dll) dll=LoadLibraryExA(full,nullptr,LOAD_WITH_ALTERED_SEARCH_PATH);
             if(!dll) throw std::runtime_error("cannot load xrCore.dll");
             using Decompress=size_t(*)(void*,size_t,const void*,size_t);
             auto decompress=reinterpret_cast<Decompress>(GetProcAddress(dll,"?rtc_decompress@@YA_KPEAX_KPEBX1@Z"));
             if(!decompress || decompress(out.data(),real,b.data()+offset,packed)!=real) throw std::runtime_error("decompression failed");
         }
-        std::ofstream file(argv[4],std::ios::binary);
+        // Keep archive names out of filesystem paths. Each table entry has a unique position.
+        std::filesystem::path target(argv[4]);
+        if(dds) target /= std::to_string(p)+".dds";
+        std::ofstream file(target,std::ios::binary);
         file.write(reinterpret_cast<char*>(out.data()),out.size());
         if(!file) throw std::runtime_error("cannot write output");
+        if(dds) { std::cout<<name<<'\t'<<p<<".dds\n"; continue; }
         std::cout<<name<<": "<<out.size()<<" bytes\n"; return 0;
     }
-    if(list) return 0;
+    if(list || dds) return 0;
     throw std::runtime_error("file not found");
 } catch(const std::exception& e) {std::cerr<<e.what()<<'\n';return 1;}
