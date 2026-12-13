@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Check generated CoC resources and run API-mocked Lua regressions with local LuaJIT."""
+import argparse
 import csv
 import ctypes
 import json
@@ -14,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / 'mod/gamedata/configs'
 
 
-def main():
+def main(lua_library=None):
     rows = list(csv.DictReader((ROOT / 'mod/text/slice01_ru.csv').open(encoding='utf-8-sig', newline='')))
     ids = [row['ID'] for row in rows]
     assert len(set(ids)) == len(ids), 'Duplicate source IDs'
@@ -74,8 +75,11 @@ def main():
     library = ROOT / 'tools/xray-16/bin/arm64/Release/xrLuaJIT.dylib'
     if sys.platform == 'win32':
         library = ROOT / 'tools/xray-16/bin/x64/Release/LuaJIT.dll'
-    if not library.exists():
-        raise SystemExit('Resources checked; Lua fixture NOT run: build local LuaJIT first')
+    if lua_library is not None:
+        library = lua_library.resolve()
+    if not library.is_file():
+        raise SystemExit(f'Resources checked; Lua fixture NOT run: missing {library}')
+    print(f'Lua library: {library}', flush=True)
     lib = ctypes.CDLL(str(library))
     lib.luaL_newstate.restype = ctypes.c_void_p
     lib.luaL_openlibs.argtypes = [ctypes.c_void_p]
@@ -102,4 +106,6 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--lua-library', type=Path, help='Путь к библиотеке с API Lua 5.1 для проверки среза')
+    main(parser.parse_args().lua_library)
