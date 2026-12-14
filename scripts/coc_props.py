@@ -9,7 +9,12 @@ from coc_textures import index_files, encode
 
 
 def parts(raw):
-    a = dict(chunks(raw))
+    a = {}
+    for tag, payload in chunks(raw):
+        a[tag] = payload
+        # У части файлов после скелета есть посторонние байты.
+        if tag == 9:
+            break
     check(a[1][0] == 4, 'OGF version')
     if 9 in a:
         for _, child in chunks(a[9]):
@@ -18,8 +23,12 @@ def parts(raw):
     tex = bytes(a[2]).split(b'\0')[0].decode('cp1251').lower()
     data = a[3]
     fmt, count = struct.unpack_from('<II', data)
-    check(fmt in (1, 0x12071980) and len(data) == 8+60*count, f'format {fmt}')
-    v = np.frombuffer(data, '<f4', offset=8).reshape(count, 15)
+    # Шаг, смещение позиции и UV для 1–4 костей в исходной позе.
+    fmt = {0x12071980: 1, 0x240e3300: 2}.get(fmt, fmt)
+    stride, pos, uv = {1:(60,0,48), 2:(64,4,56), 3:(70,6,62), 4:(76,8,68)}[fmt]
+    check(len(data) == 8+stride*count, f'format {fmt}')
+    v = np.ndarray((count,6), '<f4', data, 8+pos, (stride,4))
+    coords = np.ndarray((count,2), '<f4', data, 8+uv, (stride,4))
     p = v[:, :3] * [1, 1, -1]
     normal = v[:, 3:6] * [1, 1, -1]
     normal /= np.maximum(1e-8, np.linalg.norm(normal, axis=1, keepdims=True))
@@ -29,7 +38,7 @@ def parts(raw):
         check(start+tris*3 <= len(f), 'SWI')
         f = f[start:start+tris*3]
     check(f.max() < count, 'index')
-    yield tex, p, normal, v[:, 12:14], f.reshape(-1, 3)[:, ::-1]
+    yield tex, p, normal, coords, f.reshape(-1, 3)[:, ::-1]
 
 
 def export(name, data, files, out):

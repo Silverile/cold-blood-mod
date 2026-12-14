@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cold Blood · Каталог моделей</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#131718;color:#e8e7de;font:15px/1.5 system-ui;color-scheme:dark}
+main{width:min(1640px,94%);margin:auto;padding:32px 0}header,.bar,nav,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between}h1{font-size:clamp(26px,4vw,40px);margin:0;letter-spacing:-.04em}
+small,.tag{font:12px/1.5 Consolas,monospace;text-transform:uppercase;letter-spacing:.08em;color:#d0ba86}
+p,footer,#info{color:#a7b3b0}a{color:#e6cf9e}button,select,input{font:inherit;color:inherit;background:#22292b;border:1px solid #404749;border-radius:6px;padding:10px 13px;max-width:100%}
+button,select{cursor:pointer}button:disabled{opacity:.35;cursor:default}button:enabled:hover,button:focus-visible,select:hover{border-color:#d6b77d}
+.bar{margin:20px 0 12px}.bar input{flex:2 1 270px}select{flex:1 1 195px}
+nav{margin:18px 0;justify-content:flex-end}#info{margin-right:auto}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(224px,100%),1fr));gap:14px}
+.card{background:#202627;border:1px solid #30383a;padding:0;text-align:left;overflow:hidden;display:flex;flex-direction:column}
+img{display:block;width:100%;aspect-ratio:4/3;background:#272b2e;object-fit:contain}
+.card div{padding:12px;width:100%}b{display:block;overflow-wrap:anywhere;font:600 15px/1.3 Consolas,monospace;margin:5px 0}
+.card span{color:#adbbb7;font-size:13px}.warn{color:#f1ab7d!important}footer{margin-top:24px;justify-content:space-between}
+dialog{background:#1b2223;color:inherit;border:1px solid #4d5859;border-radius:10px;width:min(940px,94%);padding:20px;overflow-wrap:anywhere}
+dialog::backdrop{background:#070909d9}dialog section{display:grid;grid-template-columns:1.2fr 1fr;gap:20px;margin-top:16px}
+dialog p{margin:4px 0 12px}summary{cursor:pointer}#details{max-height:68vh;overflow:auto}#empty{text-align:center;padding:50px 0}
+@media(max-width:680px){dialog section{display:block}#details{max-height:none}#info{width:100%}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.card div{padding:8px}.card b{font-size:13px}.bar{gap:6px}}
+</style>
+<main>
+<header><div><small>Cold Blood &nbsp; / &nbsp; Call of Chernobyl</small><h1>Каталог моделей</h1></div><a href="models.csv" download>Скачать таблицу CSV ↓</a></header>
+<p id="stats"></p>
+<div class="bar"><input id="q" type="search" placeholder="Поиск по названию, пути, текстуре…" aria-label="Поиск">
+<select id="group" aria-label="Раздел"><option value="">Все разделы</option></select>
+<select id="src" aria-label="Источник"><option value="">Все источники</option><option>meshes.db0</option><option>meshes.db1</option><option value="GLB">Объекты карт</option><option value="missing">Нет текстуры</option></select>
+<select id="level" aria-label="Карта"><option value="">Все локации</option></select>
+<button id="clear">Сбросить</button></div>
+<nav><span id="info"></span><button class="prev">← Назад</button><span class="page"></span><button class="next">Далее →</button></nav>
+<div class="grid" id="grid"></div><p id="empty" hidden>Ничего не найдено. Попробуйте убрать один из фильтров.</p>
+<nav><button class="prev">← Назад</button><span class="page"></span><button class="next">Далее →</button></nav>
+<footer>Статические позы · Масштаб превью разный · Последний размер — высота<a href="all.jpg">Первая подборка из 116 моделей</a></footer>
+<p>Включены отдельные модели, варианты, фрагменты и повторяемые меши карт. Одинаковые меши карт с совпадающими текстурами объединены. Цельные участки уровня и оружейные модели не показаны. Материалы и прозрачность в игре могут отличаться.</p>
+</main>
+<dialog id="modal"><header><b id="title"></b><button id="close" aria-label="Закрыть">Закрыть ×</button></header>
+<section><img id="photo" alt=""><div id="details"></div></section></dialog>
+<script>
+const rows=/*RECORDS*/;
+const $=id=>document.getElementById(id), norm=s=>s.toLowerCase().replaceAll('ё','е'),
+  controls=['q','group','src','level'].map($), size=48;
+const priorities=['Мебель и быт','Тара и ящики','Предметы и припасы','Освещение','Транспорт'];
+const rank=a=>a.key.includes('mattress')?-1:priorities.includes(a.group)?priorities.indexOf(a.group):10;
+rows.sort((a,b)=>rank(a)-rank(b)||a.group.localeCompare(b.group,'ru')||a.key.localeCompare(b.key,'ru',{numeric:true}));
+let result=rows,page=0;
+const groups=new Map(), maps=new Set();
+for(const a of rows){
+ a.name=a.key.split('\\').pop().replace(/\.(dm|ogf)$/i,'');
+ a.search=norm([a.key,a.group,a.source,a.textures,a.maps,a.tags].join(' '));
+ groups.set(a.group,(groups.get(a.group)||0)+1);a.maps.forEach(m=>maps.add(m[0]));
+}
+for(const [g,n] of groups)$('group').add(new Option(g+' · '+n,g));
+for(const m of [...maps].sort())$('level').add(new Option(m,m));
+const meshCount=rows.filter(a=>a.source==='GLB').length;
+$('stats').textContent=rows.length+' карточек   ·   '+(rows.length-meshCount)+' из архивов   ·   '+meshCount+' с карт   ·   '+groups.size+' разделов';
+function add(node,tag,text,cls=''){
+ const e=document.createElement(tag);e.className=cls;e.textContent=text;node.append(e);return e;
+}
+function inspect(a){
+ $('title').textContent=a.name;$('photo').src=a.pic;$('photo').alt=a.name;
+ const d=$('details');d.replaceChildren();
+ function field(k,v){add(d,'small',k);add(d,'p',v)}
+ field(a.source+' · '+a.group,a.key);field('Габариты и геометрия',a.size+' см · '+a.triangles+' треуг.');
+ field('Текстуры',a.textures.join(' · '));
+ if(a.missing.length)add(d,'p','Серым показаны участки без DDS — '+a.missing.join(', '),'warn');
+ if(a.maps.length){
+  add(d,'small','Меши и число экземпляров');
+  for(const [loc,mesh,n] of a.maps)add(d,'p',loc+' / '+mesh+' × '+n);
+ }
+ $('modal').showModal();d.scrollTop=0;$('modal').scrollTop=0;
+}
+function draw(){
+ const start=page*size,grid=$('grid');grid.replaceChildren();
+ for(const a of result.slice(start,start+size)){
+  const card=add(grid,'button','','card');card.onclick=()=>inspect(a);card.title=a.key;
+  const img=add(card,'img','');img.loading='lazy';img.src=a.pic;img.alt=a.name;
+  const box=add(card,'div','');add(box,'small',a.group);add(box,'b',a.name);add(box,'span',a.size+' см');
+  if(a.missing.length)add(box,'span',' · без DDS','warn');
+ }
+ $('empty').hidden=!!result.length;
+ $('info').textContent=result.length?(start+1)+'–'+Math.min(start+size,result.length)+' из '+result.length:'Нет результатов';
+ document.querySelectorAll('.prev').forEach(e=>e.disabled=!page);
+ document.querySelectorAll('.next').forEach(e=>e.disabled=start+size>=result.length);
+ document.querySelectorAll('.page').forEach(e=>e.textContent=result.length?(page+1)+' / '+Math.ceil(result.length/size):'');
+}
+function filter(){
+ const [query,g,s,l]=controls.map(e=>e.value), words=norm(query).trim().split(/\s+/);
+ result=rows.filter(a=>(!g||a.group===g)&&(!s||(s==='missing'?a.missing.length:a.source===s))
+   &&(!l||a.maps.some(m=>m[0]===l))&&words.every(w=>a.search.includes(w)));
+ page=0;draw();
+}
+controls.forEach(e=>e.oninput=filter);
+$('clear').onclick=()=>{controls.forEach(e=>e.value='');filter()};
+$('close').onclick=()=>$('modal').close();
+document.querySelectorAll('.next,.prev').forEach(e=>e.onclick=()=>{
+ page+=e.classList.contains('next')?1:-1;draw();window.scrollTo(0,0);
+});
+filter();
+</script></html>

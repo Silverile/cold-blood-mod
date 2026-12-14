@@ -17,9 +17,9 @@ int main(int argc, char** argv) try {
     const bool list = argc == 3 && std::string(argv[1]) == "--list";
     const bool dds = argc == 5 && std::string(argv[3]) == "--dds";
     const bool props = argc == 5 && std::string(argv[3]) == "--props";
-    const bool batch = dds || props;
-    const std::string ext = props ? ".ogf" : ".dds";
-    if (!list && argc != 5) throw std::runtime_error("usage: read_coc_db --list archive.db | xrCore.dll archive.db internal/path output | xrCore.dll archive.db --dds directory | xrCore.dll archive.db --props directory");
+    const bool models = argc == 5 && std::string(argv[3]) == "--models";
+    const bool batch = dds || props || models;
+    if (!list && argc != 5) throw std::runtime_error("usage: read_coc_db --list archive.db | xrCore.dll archive.db internal/path output | xrCore.dll archive.db --dds directory | xrCore.dll archive.db --props directory | xrCore.dll archive.db --models directory");
     if(batch) std::filesystem::create_directories(argv[4]);
     HMODULE dll=nullptr;
     std::ifstream in(argv[2], std::ios::binary);
@@ -52,9 +52,15 @@ int main(int argc, char** argv) try {
         std::string name(reinterpret_cast<char*>(table.data()+p+12),n-16);
         auto offset=u32(table,p+n-4); p+=n;
         if(list) { std::cout << name << '\t' << real << '\n'; continue; }
+        std::string ext = dds ? ".dds" : ".ogf";
         if(batch) {
+            if(models) {
+                if(name.find("meshes\\")!=0 || name.find("weapons")!=std::string::npos ||
+                   name.find("grenadier")!=std::string::npos) continue;
+                if(name.size()>=3 && name.compare(name.size()-3,3,".dm")==0) ext=".dm";
+            }
             if(props && (name.find("meshes\\dynamics\\")!=0 || name.find("weapons")!=std::string::npos)) continue;
-            if(name.size()<4 || name.compare(name.size()-4,4,ext)!=0) continue;
+            if(name.size()<ext.size() || name.compare(name.size()-ext.size(),ext.size(),ext)!=0) continue;
         } else if(name!=wanted) continue;
         if(offset>b.size() || packed>b.size()-offset || real>256*1024*1024) throw std::runtime_error("invalid file bounds");
         Bytes out(real);

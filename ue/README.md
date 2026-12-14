@@ -95,6 +95,25 @@ $script = (Resolve-Path scripts/ue_village_detail.py).Path
 
 Ожидаются отметки `CB_DETAIL_INPUT 18 7` и `CB_DETAIL_READY`. Импортёр не заменяет сохранённый уровень. Результаты автоматической проверки находятся в `Saved`. Кадр `DetailCordonSmoke.png` снимается от лица персонажа. Для `Gable.png` и `Ruin.png` тест переключается на отдельную камеру.
 
+## Каталог моделей
+
+Локальная страница `F:\ColdBlood\Assets\Catalog\index.html` содержит поиск по имени, пути, материалам и русским ключевым словам. Рядом сохраняются models.csv и records.json. Для сборки нужны индексы meshes.db0.tsv и meshes.db1.tsv, извлечённые DDS с индексами, экспортированные GLB карт и зависимости из раздела BaseCordon.
+
+```powershell
+& scripts/build_coc_db_reader.ps1
+$r = 'F:\ColdBlood\References\TextureSources'
+foreach ($i in 0,1) {
+    & tools/engine_tests/read_coc_db.exe tools/xray-16/bin/x64/Release/xrCore.dll "$r\Textures\meshes.db$i" --models "$r\models$i" | Set-Content "$r\models$i.txt" -Encoding utf8
+    if ($LASTEXITCODE) { throw "meshes.db$i" }
+}
+$env:PYTHONPATH = 'F:\ColdBlood\Tools\renderlib'
+python scripts/coc_library.py $r F:\ColdBlood\Assets\CoC-Textured F:\ColdBlood\Assets\Catalog
+```
+
+Срез от 15 декабря 2026 года включает 1 376 OGF и 13 DM. Из 33 проверенных сцен 26 дали 3 292 записи повторяемой геометрии. После объединения по совпадению вершин, нормалей, UV, индексов и имён текстур осталось 1 455 карточек с карт. Архивные пути сохраняются раздельно даже при одинаковом превью. Исключены оружейные ресурсы, ряд боевых объектов и слитая геометрия уровней. Серым показаны участки без DDS у контейнера и двух вариантов камыша.
+
+Проверены декодирование всех изображений, поиск матраса, выбор Кордона, фильтр пропущенных текстур и последняя страница. Логику интерфейса проверили в Node с имитацией DOM. Прямой доступ к локальной вкладке заблокирован браузером. Для обновления только страницы и CSV добавить `--publish`. Модели и превью остаются вне Git.
+
 ## BaseCordon
 
 Текущий вариант описан в [журнале деревни](../docs/design/rookie-village.md#basecordon). Для первого создания требуется готовая AshCordon с обоими спусками. Повторный запуск скрипта обновляет объекты с зарезервированным префиксом `CoC_` в BaseCordon. Для каталога нужны NumPy, Pillow и ModernGL. Команды выполняются из корня репозитория после подготовки индексов DDS.

@@ -2,6 +2,7 @@
 from pathlib import Path
 import sys
 import html
+from functools import lru_cache
 import moderngl as gl
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
@@ -26,6 +27,15 @@ item_sleepbag dev_rukzak dev_conserv kitchen_krujka
 gaz_plita teapot_1 radiola priemnik_gorizont'''.split()
 
 
+@lru_cache(maxsize=32)
+def pixels(path):
+    if path is None:
+        return (1,1), bytes((160,160,160,255))
+    with Image.open(path) as im:
+        im.thumbnail((1024,1024))
+        return im.size, im.convert('RGBA').tobytes()
+
+
 class Renderer:
     def __init__(self):
         self.ctx = gl.create_standalone_context(require=330)
@@ -40,11 +50,14 @@ class Renderer:
             void main(){gl_Position=vec4(pos,1); tex=uv; n=normal;}
         """, fragment_shader="""#version 330
             uniform sampler2D diffuse;
+            uniform bool cutout;
             in vec2 tex;
             in vec3 n;
             out vec4 color;
             void main(){
-                vec3 rgb=texture(diffuse,tex).rgb;
+                vec4 albedo=texture(diffuse,tex);
+                if(cutout && albedo.a < .4) discard;
+                vec3 rgb=albedo.rgb;
                 float key=max(0.,dot(normalize(n),normalize(vec3(-.6,.9,-.45))));
                 color=vec4(rgb*(.76+.55*key),1.);
             }
@@ -64,10 +77,11 @@ class Renderer:
         bounds = xyz @ axes
         center = (bounds.max(0)+bounds.min(0))/2
         scale = np.array([.75,1,.32])
-        scale *= 1.77/max(np.ptp(bounds,axis=0)*scale)
+        scale *= 1.77/max(1e-6,max(np.ptp(bounds,axis=0)*scale))
         for tex,p,n,uv,f in data:
-            with Image.open(files[tex]) as im:
-                texture = self.ctx.texture(im.size,3,im.convert('RGB').tobytes())
+            size,raw = pixels(files.get(tex))
+            self.program['cutout'].value = tex.startswith('trees')
+            texture = self.ctx.texture(size,4,raw)
             texture.build_mipmaps()
             texture.use()
             vertices = np.column_stack(((p @ axes-center)*scale,n,uv))[f.ravel()]
@@ -130,7 +144,7 @@ input{padding:12px;width:50%;font:inherit}h2{color:#d2b88e;margin-top:36px}</sty
 let found=false;for(let a of s.querySelectorAll('article')){
 a.hidden=!(s.querySelector('h2').textContent+' '+a.title).toLowerCase().includes(q.trim().toLowerCase());
 found ||= !a.hidden} s.hidden=!found}}</script>"""
-    (out/'index.html').write_text(header+f' &nbsp; Всего в подборке — {count}'+''.join(sections),'utf8')
+    (out/'selection.html').write_text(header+f' &nbsp; Всего в подборке — {count}'+''.join(sections),'utf8')
     print(count)
 
 
