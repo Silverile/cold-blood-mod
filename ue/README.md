@@ -10,6 +10,8 @@
 
 ```powershell
 .\Build.ps1                # Только сборка
+.\Build.ps1 -ArtCordon     # Кордон с новыми материалами и освещением
+.\Build.ps1 -ArtCordonSmoke # Проверка и снимок Saved\ArtCordonSmoke.png
 .\Build.ps1 -Cordon        # Полный Кордон, старт в деревне новичков
 .\Build.ps1 -CordonSmoke   # Проверка камеры, ходьбы и коллизии
 .\Build.ps1 -Village       # Прогулка по участку Кордона, WASD и мышь
@@ -55,3 +57,19 @@ python scripts/cordon_pilot.py F:\ColdBlood\Assets --full
 ```
 
 Отметка импорта — `CB_CORDON_OK`. Карта хранится в `Content\LocalOnly\CBCordon\Cordon.umap`. Управление на обеих картах одинаковое. При движении мыши вверх камера поднимается. В проекте используется отрицательный коэффициент UE InputPitchScale и включён bEnableLegacyInputScales.
+
+## Визуальная версия ArtCordon
+
+На F уровень готов. Для повторной сборки в чистом проекте сначала создать Cordon. Затем из корня репозитория запустить команды ниже с теми же переменными `$editor` и `$project`. Для материалов нужен рендеринг. Первый сценарий создаёт отдельную карту, второй добавляет на неё объёмные доски и корректирует оттенки травы и камней. Существующую карту ArtCordon первый сценарий не перезаписывает.
+
+```powershell
+python scripts/cordon_surfaces.py
+python scripts/cordon_fence.py
+foreach ($name in 'ue_cordon_art', 'ue_cordon_fence') {
+    $script = (Resolve-Path "scripts/$name.py").Path
+    & $editor $project "-ExecutePythonScript=$script" -unattended -NoSplash -NoSound -NoP4 -NoLiveCoding -RenderOffscreen
+    if ($LASTEXITCODE -ne 0) { throw $name }
+}
+```
+
+Контрольные отметки в журнале редактора — `CB_SURFACES 144`, `CB_ART_READY`, `CB_FENCE_READY`. Геометрия и материалы сохраняются в `Content\LocalOnly\CBArtCordon`. Уровень ссылается на меши и текстуры исходного Cordon, обе папки нужны для работы.

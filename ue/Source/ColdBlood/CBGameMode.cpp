@@ -20,6 +20,7 @@ static bool IsOutdoorMap(const UWorld* World)
 {
     const FString Name = World->GetMapName();
     return Name == World->StreamingLevelsPrefix + TEXT("Village")
+        || Name == World->StreamingLevelsPrefix + TEXT("ArtCordon")
         || Name == World->StreamingLevelsPrefix + TEXT("Cordon");
 }
 
@@ -102,7 +103,7 @@ void ACBWalker::Tick(float DeltaSeconds)
                 UE_LOG(LogTemp, Display, TEXT("CB_WALK %s location=%s grounded=%d"),
                     Passed ? TEXT("PASS") : TEXT("FAIL"), *Location.ToString(), Grounded);
                 FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(
-                    FPaths::ProjectSavedDir() / (Cordon ? TEXT("CordonSmoke.png") : TEXT("VillageSmoke.png"))), false, false);
+                    FPaths::ProjectSavedDir() / (GetWorld()->GetMapName() + TEXT("Smoke.png"))), false, false);
             }
             if (Time > 8 && !FScreenshotRequest::IsScreenshotRequested()) FPlatformMisc::RequestExit(false);
         }

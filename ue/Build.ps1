@@ -4,7 +4,9 @@ param(
     [switch]$Village,
     [switch]$VillageSmoke,
     [switch]$Cordon,
-    [switch]$CordonSmoke
+    [switch]$CordonSmoke,
+    [switch]$ArtCordon,
+    [switch]$ArtCordonSmoke
 )
 $ErrorActionPreference = 'Stop'
 $project = Join-Path $PSScriptRoot 'ColdBlood.uproject'
@@ -15,13 +17,13 @@ if (!(Test-Path -LiteralPath $build) -or !(Test-Path -LiteralPath $editor)) {
 }
 & $build ColdBloodEditor Win64 Development "-Project=$project" -WaitMutex
 if ($LASTEXITCODE -ne 0) { throw "Editor build failed ($LASTEXITCODE)" }
-if ($Village -or $VillageSmoke -or $Cordon -or $CordonSmoke) {
-    $level = if ($Cordon -or $CordonSmoke) { 'Cordon' } else { 'Village' }
+if ($Village -or $VillageSmoke -or $Cordon -or $CordonSmoke -or $ArtCordon -or $ArtCordonSmoke) {
+    $level = if ($ArtCordon -or $ArtCordonSmoke) { 'ArtCordon' } elseif ($Cordon -or $CordonSmoke) { 'Cordon' } else { 'Village' }
     $map = "/Game/LocalOnly/CB$level/$level"
     if (!(Test-Path -LiteralPath "$PSScriptRoot\Content\LocalOnly\CB$level\$level.umap")) {
         throw 'Missing local map. Run scripts/ue_import_village.py in Unreal Editor first.'
     }
-    if ($VillageSmoke -or $CordonSmoke) {
+    if ($VillageSmoke -or $CordonSmoke -or $ArtCordonSmoke) {
         $cmd = Join-Path $EngineRoot 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
         $log = Join-Path $PSScriptRoot "Saved\${level}Smoke.log"
         $shot = Join-Path $PSScriptRoot "Saved\${level}Smoke.png"
