@@ -10,6 +10,8 @@
 
 ```powershell
 .\Build.ps1                # Только сборка
+.\Build.ps1 -Cordon        # Полный Кордон, старт в деревне новичков
+.\Build.ps1 -CordonSmoke   # Проверка камеры, ходьбы и коллизии
 .\Build.ps1 -Village       # Прогулка по участку Кордона, WASD и мышь
 .\Build.ps1 -VillageSmoke  # Автопроход, журнал и кадр в Saved
 .\Build.ps1 -Play          # Тест поста на Entry
@@ -35,7 +37,7 @@ F:\ColdBlood\Builds\PostStateTest.exe
 
 ## Карты
 
-Карта Village уже есть в рабочей копии на F. В Git локальные ресурсы не входят. Для чистой копии подготовить GLB по [инструкции](../docs/design/coc-maps.md), собрать проект и один раз запустить импорт из корня репозитория
+Карты Cordon и Village уже есть в рабочей копии на F. В Git локальные ресурсы не входят. Для чистой копии подготовить GLB по [инструкции](../docs/design/coc-maps.md), собрать проект и один раз запустить импорт из корня репозитория
 
 ```powershell
 $editor = 'F:\ColdBlood\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
@@ -44,4 +46,12 @@ $script = (Resolve-Path scripts/ue_import_village.py).Path
 & $editor $project "-ExecutePythonScript=$script" -unattended -NoSplash -NoSound -NoP4 -NoLiveCoding -NullRHI
 ```
 
-Проверить отметку `CB_VILLAGE_OK` в журнале редактора. Импортёр отказывается перезаписывать каталог с ресурсами. Полный Кордон остаётся в GLB.
+Проверить отметку `CB_VILLAGE_OK` в журнале редактора. Импортёр отказывается перезаписывать каталог с ресурсами.
+Для полного Кордона использовать те же переменные PowerShell и отдельный набор файлов. Запускать только для новой карты.
+
+```powershell
+python scripts/cordon_pilot.py F:\ColdBlood\Assets --full
+& $editor $project "-ExecutePythonScript=$script" -CBCordon -unattended -NoSplash -NoSound -NoP4 -NoLiveCoding -NullRHI
+```
+
+Отметка импорта — `CB_CORDON_OK`. Карта хранится в `Content\LocalOnly\CBCordon\Cordon.umap`. Управление на обеих картах одинаковое. При движении мыши вверх камера поднимается. В проекте используется отрицательный коэффициент UE InputPitchScale и включён bEnableLegacyInputScales.

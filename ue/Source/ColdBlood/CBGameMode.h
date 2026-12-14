@@ -16,6 +16,8 @@ public:
     virtual void Tick(float DeltaSeconds) override;
 private:
     bool bCaptured = false;
+    bool bLookPassed = false;
+    int32 LookStep = 0;
 };
 
 UCLASS()

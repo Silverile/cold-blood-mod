@@ -1,12 +1,15 @@
-"""Импорт пилотной площадки в отдельную карту через Unreal Editor -ExecutePythonScript."""
+"""Импорт деревни или полного Кордона (-CBCordon) через Unreal Editor."""
 import json
 import os
 from pathlib import Path
 import unreal as ue
 
-ROOT = '/Game/LocalOnly/CBVillage'
-LEVEL = ROOT + '/Village'
-SOURCE = Path(os.environ.get('CB_VILLAGE_SOURCE', r'F:\ColdBlood\Assets\Pilot\CBVillage'))
+FULL = '-CBCordon' in ue.SystemLibrary.get_command_line().split()
+NAME = 'Cordon' if FULL else 'Village'
+STEM = 'CB' + NAME
+ROOT = '/Game/LocalOnly/' + STEM
+LEVEL = ROOT + '/' + NAME
+SOURCE = Path(os.environ.get('CB_' + NAME.upper() + '_SOURCE', Path(r'F:\ColdBlood\Assets\Pilot') / STEM))
 ED = ue.EditorAssetLibrary
 ACTORS = ue.get_editor_subsystem(ue.EditorActorSubsystem)
 LEVELS = ue.get_editor_subsystem(ue.LevelEditorSubsystem)
@@ -38,6 +41,15 @@ def import_meshes(stem, group):
 
 
 def place(mesh, collision):
+    if collision or FULL:
+        # Упрощение отдельных секторов Nanite оставляет разрывы на стыках.
+        tools = ue.get_editor_subsystem(ue.StaticMeshEditorSubsystem)
+        settings = tools.get_nanite_settings(mesh)
+        if settings.enabled:
+            settings.enabled = False
+            tools.set_nanite_settings(mesh, settings, True)
+            if not collision:
+                require(ED.save_loaded_asset(mesh, only_if_is_dirty=False), 'Ошибка записи геометрии')
     if collision:
         body = mesh.get_editor_property('body_setup')
         require(body is not None, 'Не создано тело коллизии')
@@ -60,10 +72,14 @@ def main():
     require(not ED.does_asset_exist(LEVEL), 'Карта уже существует. Перезапись отключена.')
     require(not ED.does_directory_exist(ROOT) or not ED.list_assets(ROOT, recursive=True),
             'Папка импорта занята. Проверьте уже созданные материалы.')
-    for filename in ('CBVillage.glb', 'CBVillage_collision.glb'):
+    for filename in (STEM + '.glb', STEM + '_collision.glb'):
         require((SOURCE / filename).is_file(), 'Нет файла ' + filename)
-    visual = import_meshes('CBVillage', 'Visual')
-    collision = import_meshes('CBVillage_collision', 'Collision')
+    visual = import_meshes(STEM, 'Visual')
+    collision = import_meshes(STEM + '_collision', 'Collision')
+    if FULL:
+        report = json.loads((SOURCE / 'pilot.json').read_text(encoding='utf8'))
+        for meshes, suffix in ((visual, ''), (collision, '_collision')):
+            require(len(meshes) == report[STEM + suffix + '.glb']['meshes'], 'Неполный импорт ' + suffix)
     require(LEVELS.new_level(LEVEL), 'Не создан новый уровень')
     for mesh in visual:
         place(mesh, False)
@@ -74,7 +90,12 @@ def main():
         bounds.append([[origin.x,origin.y,origin.z], [ext.x,ext.y,ext.z]])
     for axis in (0, 1):
         size = max(c[axis]+e[axis] for c,e in bounds)-min(c[axis]-e[axis] for c,e in bounds)
-        require(5500 < size < 11000, f'Проверить масштаб оси {axis}, размер {size} см')
+        require((159900 < size < 160100) if FULL else (5500 < size < 11000),
+                f'Проверить масштаб оси {axis}, размер {size} см')
+    if FULL:
+        triangles = sum(mesh.get_num_triangles(0) for mesh in collision)
+        require(triangles == report[STEM + '_collision.glb']['triangles'],
+                f'Изменилось число треугольников коллизии, получено {triangles}')
     ACTORS.spawn_actor_from_class(ue.DirectionalLight, ue.Vector(0,0,1800),
                                   ue.Rotator(roll=0,pitch=-48,yaw=34))
     ACTORS.spawn_actor_from_class(ue.SkyAtmosphere, ue.Vector(0,0,0))
@@ -82,7 +103,7 @@ def main():
     require(LEVELS.save_current_level(), 'Ошибка сохранения уровня')
     report = dict(level=LEVEL, visual_meshes=len(visual), collision_meshes=len(collision),
                   collision_bounds_cm=bounds)
-    ue.log('CB_VILLAGE_OK ' + json.dumps(report))
+    ue.log('CB_' + NAME.upper() + '_OK ' + json.dumps(report))
 
 
 main()

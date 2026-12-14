@@ -16,9 +16,11 @@
 using ColdBlood::EPostStage;
 using ColdBlood::FPostState;
 
-static bool IsVillage(const UWorld* World)
+static bool IsOutdoorMap(const UWorld* World)
 {
-    return World->GetMapName() == World->StreamingLevelsPrefix + TEXT("Village");
+    const FString Name = World->GetMapName();
+    return Name == World->StreamingLevelsPrefix + TEXT("Village")
+        || Name == World->StreamingLevelsPrefix + TEXT("Cordon");
 }
 
 ACBWalker::ACBWalker()
@@ -40,15 +42,31 @@ void ACBWalker::Tick(float DeltaSeconds)
 
     float DX = 0, DY = 0;
     PC->GetInputMouseDelta(DX, DY);
+#if !UE_BUILD_SHIPPING
+    static const bool Smoke = FParse::Param(FCommandLine::Get(), TEXT("CBVillageSmoke"));
+    if (Smoke && GetWorld()->GetTimeSeconds() >= 2.5f && LookStep < 4)
+    {
+        const float Pitch = FRotator::NormalizeAxis(PC->GetControlRotation().Pitch);
+        if (LookStep == 0) DY = 10;
+        if (LookStep == 1) { bLookPassed = Pitch > 0; DY = -20; }
+        if (LookStep == 2) { bLookPassed &= Pitch < 0; DY = 10; }
+        if (LookStep == 3)
+        {
+            bLookPassed &= FMath::Abs(Pitch) < 0.1f;
+            UE_LOG(LogTemp, Display, TEXT("CB_LOOK %s"), bLookPassed ? TEXT("PASS") : TEXT("FAIL"));
+        }
+        ++LookStep;
+    }
+#endif
     AddControllerYawInput(DX * 0.3f);
-    AddControllerPitchInput(DY * 0.3f);
+    // MouseY положителен при движении вверх, стандартный InputPitchScale UE отрицателен.
+    AddControllerPitchInput(-DY * 0.3f);
     AddMovementInput(GetActorForwardVector(), PC->IsInputKeyDown(EKeys::W) - PC->IsInputKeyDown(EKeys::S));
     AddMovementInput(GetActorRightVector(), PC->IsInputKeyDown(EKeys::D) - PC->IsInputKeyDown(EKeys::A));
 
-    if (IsVillage(GetWorld()))
+    if (IsOutdoorMap(GetWorld()))
     {
 #if !UE_BUILD_SHIPPING
-        static const bool Smoke = FParse::Param(FCommandLine::Get(), TEXT("CBVillageSmoke"));
         if (Smoke)
         {
             const float Time = GetWorld()->GetTimeSeconds();
@@ -58,11 +76,33 @@ void ACBWalker::Tick(float DeltaSeconds)
                 bCaptured = true;
                 const FVector Location = GetActorLocation();
                 const bool Grounded = GetCharacterMovement()->IsMovingOnGround();
-                const bool Passed = Grounded && Location.Y > 400 && FMath::Abs(Location.Z) < 250;
+                const bool Cordon = GetWorld()->GetMapName().EndsWith(TEXT("Cordon"));
+                int32 Mismatches = 0;
+                if (Cordon)
+                {
+                    // Сверка вертикальных лучей с исходным CFORM, шаг 200 м.
+                    for (int32 X = -2; X <= 2; ++X)
+                    {
+                        for (int32 Y = -2; Y <= 2; ++Y)
+                        {
+                            const FVector Top(X * 20000, Y * 20000, 20000);
+                            const bool Hit = GetWorld()->LineTraceTestByChannel(Top, Top - FVector(0, 0, 30000), ECC_Visibility);
+                            const bool Expected = X >= 0 || (X == -1 && Y == -2);
+                            if (Hit != Expected)
+                            {
+                                ++Mismatches;
+                                UE_LOG(LogTemp, Warning, TEXT("CB_CORDON mismatch at %s"), *Top.ToString());
+                            }
+                        }
+                    }
+                    UE_LOG(LogTemp, Display, TEXT("CB_CORDON matched=%d/25"), 25 - Mismatches);
+                }
+                const bool Passed = bLookPassed && Mismatches == 0 && Grounded
+                    && Location.Y > 400 && FMath::Abs(Location.Z) < 250;
                 UE_LOG(LogTemp, Display, TEXT("CB_WALK %s location=%s grounded=%d"),
                     Passed ? TEXT("PASS") : TEXT("FAIL"), *Location.ToString(), Grounded);
                 FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(
-                    FPaths::ProjectSavedDir() / TEXT("VillageSmoke.png")), false, false);
+                    FPaths::ProjectSavedDir() / (Cordon ? TEXT("CordonSmoke.png") : TEXT("VillageSmoke.png"))), false, false);
             }
             if (Time > 8 && !FScreenshotRequest::IsScreenshotRequested()) FPlatformMisc::RequestExit(false);
         }
@@ -95,9 +135,9 @@ ACBGameMode::ACBGameMode()
 void ACBGameMode::RestartPlayer(AController* NewPlayer)
 {
     // Уровень Entry не обязан содержать PlayerStart.
-    const bool Village = IsVillage(GetWorld());
+    const bool Outdoor = IsOutdoorMap(GetWorld());
     RestartPlayerAtTransform(NewPlayer, FTransform(
-        FRotator(0, Village ? 90 : 0, 0), FVector(0, 0, Village ? 120 : 10)));
+        FRotator(0, Outdoor ? 90 : 0, 0), FVector(0, 0, Outdoor ? 120 : 10)));
 }
 
 AActor* ACBGameMode::Block(FVector Position, FVector Dimensions)
@@ -114,7 +154,7 @@ AActor* ACBGameMode::Block(FVector Position, FVector Dimensions)
 
 void ACBGameMode::StartPlay()
 {
-    if (IsVillage(GetWorld()))
+    if (IsOutdoorMap(GetWorld()))
     {
         Super::StartPlay();
         return;
@@ -151,7 +191,7 @@ void ACBPostHUD::DrawHUD()
     Super::DrawHUD();
     const auto* Mode = GetWorld()->GetAuthGameMode<ACBGameMode>();
     const APawn* Pawn = PlayerOwner ? PlayerOwner->GetPawn() : nullptr;
-    if (!Canvas || !Mode || !Pawn || IsVillage(GetWorld())) return;
+    if (!Canvas || !Mode || !Pawn || IsOutdoorMap(GetWorld())) return;
     const FVector P = Pawn->GetActorLocation();
     FString Hint;
     switch (Mode->Post.Stage)
