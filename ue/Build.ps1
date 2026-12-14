@@ -6,7 +6,9 @@ param(
     [switch]$Cordon,
     [switch]$CordonSmoke,
     [switch]$ArtCordon,
-    [switch]$ArtCordonSmoke
+    [switch]$ArtCordonSmoke,
+    [switch]$DetailCordon,
+    [switch]$DetailCordonSmoke
 )
 $ErrorActionPreference = 'Stop'
 $project = Join-Path $PSScriptRoot 'ColdBlood.uproject'
@@ -17,25 +19,47 @@ if (!(Test-Path -LiteralPath $build) -or !(Test-Path -LiteralPath $editor)) {
 }
 & $build ColdBloodEditor Win64 Development "-Project=$project" -WaitMutex
 if ($LASTEXITCODE -ne 0) { throw "Editor build failed ($LASTEXITCODE)" }
-if ($Village -or $VillageSmoke -or $Cordon -or $CordonSmoke -or $ArtCordon -or $ArtCordonSmoke) {
-    $level = if ($ArtCordon -or $ArtCordonSmoke) { 'ArtCordon' } elseif ($Cordon -or $CordonSmoke) { 'Cordon' } else { 'Village' }
+$detail = $DetailCordon -or $DetailCordonSmoke
+if ($Village -or $VillageSmoke -or $Cordon -or $CordonSmoke -or $ArtCordon -or $ArtCordonSmoke -or $detail) {
+    $lighting = @()
+    if ($detail) {
+        $level = 'DetailCordon'
+        $lighting = @(
+            "-ini:Engine:[/Script/Engine.RendererSettings]:r.GenerateMeshDistanceFields=True,[/Script/Engine.RendererSettings]:r.DynamicGlobalIlluminationMethod=1,[/Script/Engine.RendererSettings]:r.ReflectionMethod=1",
+            "-ExecCmds=r.Streaming.PoolSize 2560"
+        )
+    } elseif ($ArtCordon -or $ArtCordonSmoke) {
+        $level = 'ArtCordon'
+    } elseif ($Cordon -or $CordonSmoke) {
+        $level = 'Cordon'
+    } else {
+        $level = 'Village'
+    }
     $map = "/Game/LocalOnly/CB$level/$level"
     if (!(Test-Path -LiteralPath "$PSScriptRoot\Content\LocalOnly\CB$level\$level.umap")) {
         throw 'Missing local map. Run scripts/ue_import_village.py in Unreal Editor first.'
     }
-    if ($VillageSmoke -or $CordonSmoke -or $ArtCordonSmoke) {
+    if ($VillageSmoke -or $CordonSmoke -or $ArtCordonSmoke -or $DetailCordonSmoke) {
         $cmd = Join-Path $EngineRoot 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
         $log = Join-Path $PSScriptRoot "Saved\${level}Smoke.log"
         $shot = Join-Path $PSScriptRoot "Saved\${level}Smoke.png"
         $start = [DateTime]::UtcNow
-        & $cmd $project $map -game -CBVillageSmoke -unattended -NoSplash -NoSound -NoP4 -RenderOffscreen -windowed -ResX=1280 -ResY=720 "-abslog=$log"
+        & $cmd $project $map -game -CBVillageSmoke -unattended -NoSplash -NoSound -NoP4 -RenderOffscreen -windowed -ResX=1280 -ResY=720 "-abslog=$log" @lighting
         if ($LASTEXITCODE -ne 0 -or !(Select-String -LiteralPath $log -SimpleMatch 'CB_WALK PASS' -Quiet) -or
             !(Test-Path -LiteralPath $shot) -or (Get-Item -LiteralPath $shot).LastWriteTimeUtc -lt $start) {
             throw "$level walk failed. See $log"
         }
+        if ($DetailCordonSmoke) {
+            foreach ($view in 'Gable', 'Ruin') {
+                $file = Join-Path $PSScriptRoot "Saved\$view.png"
+                if (!(Test-Path -LiteralPath $file) -or (Get-Item -LiteralPath $file).LastWriteTimeUtc -lt $start) {
+                    throw "Missing inspection frame $view. See $log"
+                }
+            }
+        }
         Write-Output "$level walk passed. Screenshot: $shot"
     } else {
-        & $editor $project $map -game -windowed -ResX=1280 -ResY=720
+        & $editor $project $map -game -windowed -ResX=1280 -ResY=720 @lighting
     }
 } elseif ($Play) {
     & $editor $project -game -windowed -ResX=1280 -ResY=720 -log

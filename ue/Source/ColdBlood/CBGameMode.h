@@ -18,6 +18,9 @@ private:
     bool bCaptured = false;
     bool bLookPassed = false;
     int32 LookStep = 0;
+    int32 InspectionStep = 0;
+    UPROPERTY()
+    TObjectPtr<class ACameraActor> InspectionCamera;
 };
 
 UCLASS()

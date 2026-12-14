@@ -1,5 +1,6 @@
 #include "CBGameMode.h"
 #include "Camera/CameraComponent.h"
+#include "Camera/CameraActor.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Canvas.h"
 #include "Engine/DirectionalLight.h"
@@ -21,6 +22,7 @@ static bool IsOutdoorMap(const UWorld* World)
     const FString Name = World->GetMapName();
     return Name == World->StreamingLevelsPrefix + TEXT("Village")
         || Name == World->StreamingLevelsPrefix + TEXT("ArtCordon")
+        || Name == World->StreamingLevelsPrefix + TEXT("DetailCordon")
         || Name == World->StreamingLevelsPrefix + TEXT("Cordon");
 }
 
@@ -105,7 +107,40 @@ void ACBWalker::Tick(float DeltaSeconds)
                 FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(
                     FPaths::ProjectSavedDir() / (GetWorld()->GetMapName() + TEXT("Smoke.png"))), false, false);
             }
-            if (Time > 8 && !FScreenshotRequest::IsScreenshotRequested()) FPlatformMisc::RequestExit(false);
+            const bool Detail = GetWorld()->GetMapName() == TEXT("DetailCordon");
+            if (Detail && !FScreenshotRequest::IsScreenshotRequested())
+            {
+                if (Time >= 6 && !InspectionCamera)
+                {
+                    InspectionCamera = GetWorld()->SpawnActor<ACameraActor>(
+                        FVector(-210, 1150, 315), FRotator(0, 132, 0));
+                    if (InspectionCamera)
+                    {
+                        InspectionCamera->GetCameraComponent()->SetFieldOfView(63);
+                        PC->SetViewTarget(InspectionCamera);
+                    }
+                }
+                else if (InspectionCamera && Time >= 8 && InspectionStep == 0)
+                {
+                    FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(
+                        FPaths::ProjectSavedDir() / TEXT("Gable.png")), false, false);
+                    ++InspectionStep;
+                }
+                else if (InspectionCamera && Time >= 9 && InspectionStep == 1)
+                {
+                    InspectionCamera->SetActorLocationAndRotation(
+                        FVector(495, 1090, 330), FRotator(0, 71, 0));
+                    ++InspectionStep;
+                }
+                else if (InspectionCamera && Time >= 11 && InspectionStep == 2)
+                {
+                    FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(
+                        FPaths::ProjectSavedDir() / TEXT("Ruin.png")), false, false);
+                    ++InspectionStep;
+                }
+            }
+            if (Time > (Detail ? 13 : 8) && !FScreenshotRequest::IsScreenshotRequested())
+                FPlatformMisc::RequestExit(false);
         }
 #endif
         return;

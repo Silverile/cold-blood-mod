@@ -10,6 +10,8 @@
 
 ```powershell
 .\Build.ps1                # Только сборка
+.\Build.ps1 -DetailCordon  # Два обновлённых дома, берёзы и Lumen
+.\Build.ps1 -DetailCordonSmoke # Проход и три контрольных ракурса
 .\Build.ps1 -ArtCordon     # Кордон с новыми материалами и освещением
 .\Build.ps1 -ArtCordonSmoke # Проверка и снимок Saved\ArtCordonSmoke.png
 .\Build.ps1 -Cordon        # Полный Кордон, старт в деревне новичков
@@ -73,3 +75,18 @@ foreach ($name in 'ue_cordon_art', 'ue_cordon_fence') {
 ```
 
 Контрольные отметки в журнале редактора — `CB_SURFACES 144`, `CB_ART_READY`, `CB_FENCE_READY`. Геометрия и материалы сохраняются в `Content\LocalOnly\CBArtCordon`. Уровень ссылается на меши и текстуры исходного Cordon, обе папки нужны для работы.
+
+## DetailCordon
+
+На F карта уже подготовлена. Запускать через `-DetailCordon`. Этот режим передаёт движку настройки Lumen и генерации полей расстояний через командную строку. При прямом открытии карты в редакторе настройки света могут отличаться. Первая загрузка требует времени на подготовку шейдеров.
+
+Для чистой сборки сначала создать ArtCordon и добавить ограды. Из корня репозитория запустить команды ниже с теми же переменными `$editor` и `$project`. Для генерации нужны NumPy и Pillow. Карта зависит от предыдущих папок Cordon и ArtCordon.
+
+```powershell
+python scripts/village_pbr.py
+python scripts/village_models.py
+$script = (Resolve-Path scripts/ue_village_detail.py).Path
+& $editor $project "-ExecutePythonScript=$script" -unattended -NoSplash -NoSound -NoP4 -NoLiveCoding -RenderOffscreen
+```
+
+Ожидаются отметки `CB_DETAIL_INPUT 18 7` и `CB_DETAIL_READY`. Импортёр не заменяет сохранённый уровень. Результаты автоматической проверки находятся в `Saved`. Кадр `DetailCordonSmoke.png` снимается от лица персонажа. Для `Gable.png` и `Ruin.png` тест переключается на отдельную камеру.
