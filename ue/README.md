@@ -10,6 +10,8 @@
 
 ```powershell
 .\Build.ps1                # Только сборка
+.\Build.ps1 -AshCordon     # Деревня новичков, старт у бочки между двумя спусками
+.\Build.ps1 -AshCordonSmoke # Проход, два спуска и пять снимков
 .\Build.ps1 -DetailCordon  # Два обновлённых дома, берёзы и Lumen
 .\Build.ps1 -DetailCordonSmoke # Проход и три контрольных ракурса
 .\Build.ps1 -ArtCordon     # Кордон с новыми материалами и освещением
@@ -90,3 +92,20 @@ $script = (Resolve-Path scripts/ue_village_detail.py).Path
 ```
 
 Ожидаются отметки `CB_DETAIL_INPUT 18 7` и `CB_DETAIL_READY`. Импортёр не заменяет сохранённый уровень. Результаты автоматической проверки находятся в `Saved`. Кадр `DetailCordonSmoke.png` снимается от лица персонажа. Для `Gable.png` и `Ruin.png` тест переключается на отдельную камеру.
+
+## AshCordon
+
+Для [деревни новичков](../docs/design/rookie-village.md) использовать `-AshCordon`. Уровень в рабочей копии готов. Базовые карты и их ресурсы сохранить. При подготовке с нуля сначала создать DetailCordon. Затем из корня репозитория запустить команды ниже с прежними переменными `$editor` и `$project`.
+
+```powershell
+python scripts/village_pbr.py --ash
+python scripts/ash_camp.py
+python scripts/ash_beds.py
+foreach ($name in 'ue_ash_camp', 'ue_ash_beds') {
+    $script = (Resolve-Path "scripts/$name.py").Path
+    & $editor $project "-ExecutePythonScript=$script" -unattended -NoSplash -NoSound -NoP4 -NoLiveCoding -RenderOffscreen
+    if ($LASTEXITCODE -ne 0) { throw $name }
+}
+```
+
+Проверить отметки `CB_ASH_READY` и `CB_BEDS_READY`. Карта находится в `Content\LocalOnly\CBAshCordon`. Автопроверка сохраняет в Saved кадр от первого лица AshCordonSmoke.png и виды с отладочной камеры Camp.png, AshRuin.png, Refuge.png и RadioRoom.png. Входы проверяются раздельно, персонаж переносится на площадку перед каждым порогом и идёт вниз с помощью штатного компонента движения.

@@ -23,6 +23,7 @@ static bool IsOutdoorMap(const UWorld* World)
     return Name == World->StreamingLevelsPrefix + TEXT("Village")
         || Name == World->StreamingLevelsPrefix + TEXT("ArtCordon")
         || Name == World->StreamingLevelsPrefix + TEXT("DetailCordon")
+        || Name == World->StreamingLevelsPrefix + TEXT("AshCordon")
         || Name == World->StreamingLevelsPrefix + TEXT("Cordon");
 }
 
@@ -73,7 +74,8 @@ void ACBWalker::Tick(float DeltaSeconds)
         if (Smoke)
         {
             const float Time = GetWorld()->GetTimeSeconds();
-            if (Time >= 1 && Time < 2) AddMovementInput(GetActorForwardVector());
+            const bool Ash = GetWorld()->GetMapName() == TEXT("AshCordon");
+            if (Time >= 1 && Time < (Ash ? 1.32f : 2.f)) AddMovementInput(GetActorForwardVector());
             if (Time >= 5 && !bCaptured)
             {
                 bCaptured = true;
@@ -100,46 +102,82 @@ void ACBWalker::Tick(float DeltaSeconds)
                     }
                     UE_LOG(LogTemp, Display, TEXT("CB_CORDON matched=%d/25"), 25 - Mismatches);
                 }
+                const bool Moved = Ash ? (Location.Y < 650 && Location.Y > 455) : Location.Y > 400;
                 const bool Passed = bLookPassed && Mismatches == 0 && Grounded
-                    && Location.Y > 400 && FMath::Abs(Location.Z) < 250;
+                    && Moved && FMath::Abs(Location.Z) < 250;
                 UE_LOG(LogTemp, Display, TEXT("CB_WALK %s location=%s grounded=%d"),
                     Passed ? TEXT("PASS") : TEXT("FAIL"), *Location.ToString(), Grounded);
                 FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(
                     FPaths::ProjectSavedDir() / (GetWorld()->GetMapName() + TEXT("Smoke.png"))), false, false);
             }
-            const bool Detail = GetWorld()->GetMapName() == TEXT("DetailCordon");
+            const bool Detail = Ash || GetWorld()->GetMapName() == TEXT("DetailCordon");
             if (Detail && !FScreenshotRequest::IsScreenshotRequested())
             {
                 if (Time >= 6 && !InspectionCamera)
                 {
                     InspectionCamera = GetWorld()->SpawnActor<ACameraActor>(
-                        FVector(-210, 1150, 315), FRotator(0, 132, 0));
+                        Ash ? FVector(62, 641, 121) : FVector(-210, 1150, 315),
+                        Ash ? FRotator(-5, -63, 0) : FRotator(0, 132, 0));
                     if (InspectionCamera)
                     {
-                        InspectionCamera->GetCameraComponent()->SetFieldOfView(63);
+                        InspectionCamera->GetCameraComponent()->SetFieldOfView(Ash ? 85 : 63);
                         PC->SetViewTarget(InspectionCamera);
                     }
                 }
                 else if (InspectionCamera && Time >= 8 && InspectionStep == 0)
                 {
                     FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(
-                        FPaths::ProjectSavedDir() / TEXT("Gable.png")), false, false);
+                        FPaths::ProjectSavedDir() / (Ash ? TEXT("Camp.png") : TEXT("Gable.png"))), false, false);
                     ++InspectionStep;
                 }
                 else if (InspectionCamera && Time >= 9 && InspectionStep == 1)
                 {
                     InspectionCamera->SetActorLocationAndRotation(
-                        FVector(495, 1090, 330), FRotator(0, 71, 0));
+                        Ash ? FVector(0, 535, 126) : FVector(495, 1090, 330),
+                        Ash ? FRotator(0, 90, 0) : FRotator(0, 71, 0));
                     ++InspectionStep;
                 }
                 else if (InspectionCamera && Time >= 11 && InspectionStep == 2)
                 {
                     FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(
-                        FPaths::ProjectSavedDir() / TEXT("Ruin.png")), false, false);
+                        FPaths::ProjectSavedDir() / (Ash ? TEXT("AshRuin.png") : TEXT("Ruin.png"))), false, false);
                     ++InspectionStep;
                 }
             }
-            if (Time > (Detail ? 13 : 8) && !FScreenshotRequest::IsScreenshotRequested())
+            // После съёмки отдельно проходим каждый спуск с его верхней площадки.
+            if (Ash && Time >= 12 && InspectionStep >= 3 && InspectionStep < 7)
+            {
+                const bool Left = InspectionStep < 5;
+                const float Elapsed = Time - (Left ? 12.f : 14.5f);
+                if (Elapsed >= 0 && (InspectionStep == 3 || InspectionStep == 5))
+                {
+                    if (InspectionCamera)
+                    {
+                        InspectionCamera->GetCameraComponent()->SetFieldOfView(94);
+                        InspectionCamera->SetActorLocationAndRotation(
+                            Left ? FVector(-2360, 1455, 147) : FVector(-322, -1225, -189),
+                            Left ? FRotator(-24, 112, 0) : FRotator(-16, -86, 0));
+                    }
+                    GetCharacterMovement()->StopMovementImmediately();
+                    SetActorLocation(Left ? FVector(-134, 30, 104) : FVector(768, -278, 100),
+                        false, nullptr, ETeleportType::TeleportPhysics);
+                    ++InspectionStep;
+                }
+                if (Elapsed >= .2f && Elapsed < 1.65f)
+                    AddMovementInput(FVector(0, -1, 0));
+                if (Elapsed >= 2.1f)
+                {
+                    const FVector P = GetActorLocation();
+                    const bool Passed = P.Y < (Left ? -530 : -760) && P.Z < -110 && P.Z > -320
+                        && GetCharacterMovement()->IsMovingOnGround();
+                    UE_LOG(LogTemp, Display, TEXT("CB_CELLAR %s %s location=%s"),
+                        Left ? TEXT("LEFT") : TEXT("RIGHT"), Passed ? TEXT("PASS") : TEXT("FAIL"), *P.ToString());
+                    FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(
+                        FPaths::ProjectSavedDir() / (Left ? TEXT("Refuge.png") : TEXT("RadioRoom.png"))), false, false);
+                    ++InspectionStep;
+                }
+            }
+            if (Time > (Ash ? 18 : Detail ? 13 : 8) && !FScreenshotRequest::IsScreenshotRequested())
                 FPlatformMisc::RequestExit(false);
         }
 #endif
@@ -172,6 +210,11 @@ void ACBGameMode::RestartPlayer(AController* NewPlayer)
 {
     // Уровень Entry не обязан содержать PlayerStart.
     const bool Outdoor = IsOutdoorMap(GetWorld());
+    if (GetWorld()->GetMapName() == TEXT("AshCordon"))
+    {
+        RestartPlayerAtTransform(NewPlayer, FTransform(FRotator(0, -90, 0), FVector(315, 740, 65)));
+        return;
+    }
     RestartPlayerAtTransform(NewPlayer, FTransform(
         FRotator(0, Outdoor ? 90 : 0, 0), FVector(0, 0, Outdoor ? 120 : 10)));
 }

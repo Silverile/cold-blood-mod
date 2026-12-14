@@ -17,12 +17,12 @@ def save(asset):
         raise RuntimeError(asset.get_name())
 
 
-def inputs():
-    folder = ROOT+'/Inputs'
+def inputs(root=ROOT, source=SOURCE, model='CBDetails', counts=(18,7)):
+    folder = root+'/Inputs'
     tasks = []
-    for path in sorted(SOURCE.glob('*.png'))+[SOURCE/'CBDetails.glb']:
+    for path in sorted(source.glob('*.png'))+[source/(model+'.glb')]:
         if ED.does_asset_exist(folder+'/'+path.stem) or (
-                path.suffix=='.glb' and ED.does_directory_exist(folder+'/CBDetails')):
+                path.suffix=='.glb' and ED.does_directory_exist(folder+'/'+model)):
             continue
         task = u.AssetImportTask()
         task.filename = str(path)
@@ -53,16 +53,16 @@ def inputs():
                 save(obj)
             textures[name] = obj
     u.log(f'CB_DETAIL_INPUT {len(textures)} {len(meshes)}')
-    if len(meshes)!=7 or len(textures)!=18:
+    if (len(textures),len(meshes))!=counts:
         raise RuntimeError(str([m.get_name() for m in meshes])+str(list(textures)))
     return textures, meshes
 
 
-def material(key, textures):
+def material(key, textures, root=ROOT):
     name = 'M_CB_'+key
-    path = ROOT+'/PBR/'+name
+    path = root+'/PBR/'+name
     m = (ED.load_asset(path) if ED.does_asset_exist(path) else
-         TOOLS.create_asset(name,ROOT+'/PBR',u.Material,u.MaterialFactoryNew()))
+         TOOLS.create_asset(name,root+'/PBR',u.Material,u.MaterialFactoryNew()))
     ML.delete_all_material_expressions(m)
     m.set_editor_property('two_sided',True)
     if key == 'Bark':
@@ -140,17 +140,18 @@ def environment(shaders):
     u.log('CB_BARK '+str(bark))
 
 
-if ED.does_asset_exist(MAP):
-    raise RuntimeError('Карта уже существует')
-textures, meshes = inputs()
-shaders = {k:material(k,textures) for k in ('Bark','Birch','Sill','Oak','Oxide','Slate')}
-if not LEVEL.load_level('/Game/LocalOnly/CBArtCordon/ArtCordon'):
-    raise RuntimeError('ArtCordon')
-environment(shaders)
-for mesh in meshes:
-    mount(mesh,shaders)
-trunks()
-world = u.get_editor_subsystem(u.UnrealEditorSubsystem).get_editor_world()
-if not u.EditorLoadingAndSavingUtils.save_map(world,MAP):
-    raise RuntimeError(MAP)
-u.log('CB_DETAIL_READY')
+if __name__ == '__main__':
+    if ED.does_asset_exist(MAP):
+        raise RuntimeError('Карта уже существует')
+    textures, meshes = inputs()
+    shaders = {k:material(k,textures) for k in ('Bark','Birch','Sill','Oak','Oxide','Slate')}
+    if not LEVEL.load_level('/Game/LocalOnly/CBArtCordon/ArtCordon'):
+        raise RuntimeError('ArtCordon')
+    environment(shaders)
+    for mesh in meshes:
+        mount(mesh,shaders)
+    trunks()
+    world = u.get_editor_subsystem(u.UnrealEditorSubsystem).get_editor_world()
+    if not u.EditorLoadingAndSavingUtils.save_map(world,MAP):
+        raise RuntimeError(MAP)
+    u.log('CB_DETAIL_READY')
