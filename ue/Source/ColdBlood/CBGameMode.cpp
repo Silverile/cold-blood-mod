@@ -9,10 +9,17 @@
 #include "GameFramework/Controller.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "UnrealClient.h"
 #include "UObject/ConstructorHelpers.h"
 
 using ColdBlood::EPostStage;
 using ColdBlood::FPostState;
+
+static bool IsVillage(const UWorld* World)
+{
+    return World->GetMapName() == World->StreamingLevelsPrefix + TEXT("Village");
+}
 
 ACBWalker::ACBWalker()
 {
@@ -38,6 +45,30 @@ void ACBWalker::Tick(float DeltaSeconds)
     AddMovementInput(GetActorForwardVector(), PC->IsInputKeyDown(EKeys::W) - PC->IsInputKeyDown(EKeys::S));
     AddMovementInput(GetActorRightVector(), PC->IsInputKeyDown(EKeys::D) - PC->IsInputKeyDown(EKeys::A));
 
+    if (IsVillage(GetWorld()))
+    {
+#if !UE_BUILD_SHIPPING
+        static const bool Smoke = FParse::Param(FCommandLine::Get(), TEXT("CBVillageSmoke"));
+        if (Smoke)
+        {
+            const float Time = GetWorld()->GetTimeSeconds();
+            if (Time >= 1 && Time < 2) AddMovementInput(GetActorForwardVector());
+            if (Time >= 5 && !bCaptured)
+            {
+                bCaptured = true;
+                const FVector Location = GetActorLocation();
+                const bool Grounded = GetCharacterMovement()->IsMovingOnGround();
+                const bool Passed = Grounded && Location.Y > 400 && FMath::Abs(Location.Z) < 250;
+                UE_LOG(LogTemp, Display, TEXT("CB_WALK %s location=%s grounded=%d"),
+                    Passed ? TEXT("PASS") : TEXT("FAIL"), *Location.ToString(), Grounded);
+                FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(
+                    FPaths::ProjectSavedDir() / TEXT("VillageSmoke.png")), false, false);
+            }
+            if (Time > 8 && !FScreenshotRequest::IsScreenshotRequested()) FPlatformMisc::RequestExit(false);
+        }
+#endif
+        return;
+    }
     const FVector P = GetActorLocation();
     auto& Post = Mode->Post;
     Post.Update(P.X, P.Y);
@@ -64,7 +95,9 @@ ACBGameMode::ACBGameMode()
 void ACBGameMode::RestartPlayer(AController* NewPlayer)
 {
     // Уровень Entry не обязан содержать PlayerStart.
-    RestartPlayerAtTransform(NewPlayer, FTransform(FRotator::ZeroRotator, FVector(0, 0, 10)));
+    const bool Village = IsVillage(GetWorld());
+    RestartPlayerAtTransform(NewPlayer, FTransform(
+        FRotator(0, Village ? 90 : 0, 0), FVector(0, 0, Village ? 120 : 10)));
 }
 
 AActor* ACBGameMode::Block(FVector Position, FVector Dimensions)
@@ -81,6 +114,11 @@ AActor* ACBGameMode::Block(FVector Position, FVector Dimensions)
 
 void ACBGameMode::StartPlay()
 {
+    if (IsVillage(GetWorld()))
+    {
+        Super::StartPlay();
+        return;
+    }
     // Координаты в сантиметрах. Пол ниже точки появления на пустой карте Entry.
     constexpr int X = FPostState::GateX;
     Block({900, 0, -120}, {3200, 1400, 40});
@@ -113,7 +151,7 @@ void ACBPostHUD::DrawHUD()
     Super::DrawHUD();
     const auto* Mode = GetWorld()->GetAuthGameMode<ACBGameMode>();
     const APawn* Pawn = PlayerOwner ? PlayerOwner->GetPawn() : nullptr;
-    if (!Canvas || !Mode || !Pawn) return;
+    if (!Canvas || !Mode || !Pawn || IsVillage(GetWorld())) return;
     const FVector P = Pawn->GetActorLocation();
     FString Hint;
     switch (Mode->Post.Stage)

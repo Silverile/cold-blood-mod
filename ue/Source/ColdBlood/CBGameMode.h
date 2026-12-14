@@ -14,6 +14,8 @@ class ACBWalker : public ACharacter
 public:
     ACBWalker();
     virtual void Tick(float DeltaSeconds) override;
+private:
+    bool bCaptured = false;
 };
 
 UCLASS()

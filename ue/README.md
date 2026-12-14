@@ -1,24 +1,21 @@
 # Cold Blood — собственный проект UE5
 
-Техническая цель — пройти короткий маршрут от первого лица, проверить отказ, повторный ответ и открытие ворот. Рабочая версия UE 5.6 выбрана для первой сборки. В проекте нет зависимостей от CoC или STALKERonUE.
+## Сборка и запуск на 14 декабря 2026 года
 
-## Состояние на 13 декабря 2026 года
+Рабочая копия — `F:\ColdBlood\Project\ColdBlood-UE59`. Старую копию 5.6 сохранили отдельно. Исходники в `ue/` и рабочую копию сверять вручную. Не копировать в Git созданные редактором настройки с локальными ключами.
 
-Создан исходный проект C++ для Windows. Логика поста проверена отдельным тестом MSVC. Редактор UE и UnrealBuildTool на машине не найдены. Сборка игрового модуля, ввод, коллизии, свет, кириллица и прохождение в Unreal ещё не проверены.
+Проверена сборка ColdBloodEditor Win64 Development с UE 5.9.0 из `F:\ColdBlood\UE_5.9`, Visual Studio 2022 Build Tools, MSVC 14.44 и .NET Framework 4.8 SDK. Без последнего компонента сборка прерывалась на SwarmInterface. Для другого пути движка указать `-EngineRoot`.
 
-В репозитории исходники находятся в `ue/`. На диске F подготовлена отдельная копия для сборки в `F:\ColdBlood\Project\ColdBlood`. Перед следующей сборкой сверять изменения в обеих папках. Автоматической синхронизации нет.
-
-## Запуск
-
-Установить [UE 5.6 через Epic Games Launcher](https://dev.epicgames.com/documentation/en-us/unreal-engine/install-unreal-engine?application_version=5.6) в `F:\ColdBlood\Engines\UE_5.6`. Для C++ сверить [компоненты Visual Studio](https://dev.epicgames.com/documentation/en-us/unreal-engine/setting-up-visual-studio-development-environment-for-cplusplus-projects-in-unreal-engine?application_version=5.6).
-
-В PowerShell из каталога с файлом проекта выполнить
+В PowerShell из рабочей копии выполнить одну из команд
 
 ```powershell
-.\Build.ps1 -Play
+.\Build.ps1                # Только сборка
+.\Build.ps1 -Village       # Прогулка по участку Кордона, WASD и мышь
+.\Build.ps1 -VillageSmoke  # Автопроход, журнал и кадр в Saved
+.\Build.ps1 -Play          # Тест поста на Entry
 ```
 
-Сценарий собирает ColdBloodEditor Win64 Development и запускает игру через редактор. Для другого пути установки передать `-EngineRoot`. Для сборки без запуска убрать `-Play`.
+## Пост на Entry
 
 Тестовый пост строится при старте игры из стандартных кубов на пустой карте Entry. В открытом редакторе геометрия появляется только после запуска Play. Временный пароль и планировка служат для проверки механики. В основной сценарий они не включены.
 
@@ -38,4 +35,13 @@ F:\ColdBlood\Builds\PostStateTest.exe
 
 ## Карты
 
-Из предоставленных автором архивов Maps.7z и Textures.7z подготовлены 32 локации и служебная сцена. Для Кордона использовать `F:\ColdBlood\Assets\CoC-Textured\l01_escape\l01_escape.glb` и отдельно `F:\ColdBlood\Assets\CoC\l01_escape\l01_escape_collision.glb`. В UE эти файлы ещё не импортированы. Проверки и ограничения описаны в `docs/design/coc-maps.md` основного репозитория. Внешние исходники и производные карты хранить вне Git.
+Карта Village уже есть в рабочей копии на F. В Git локальные ресурсы не входят. Для чистой копии подготовить GLB по [инструкции](../docs/design/coc-maps.md), собрать проект и один раз запустить импорт из корня репозитория
+
+```powershell
+$editor = 'F:\ColdBlood\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
+$project = 'F:\ColdBlood\Project\ColdBlood-UE59\ColdBlood.uproject'
+$script = (Resolve-Path scripts/ue_import_village.py).Path
+& $editor $project "-ExecutePythonScript=$script" -unattended -NoSplash -NoSound -NoP4 -NoLiveCoding -NullRHI
+```
+
+Проверить отметку `CB_VILLAGE_OK` в журнале редактора. Импортёр отказывается перезаписывать каталог с ресурсами. Полный Кордон остаётся в GLB.

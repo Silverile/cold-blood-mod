@@ -1,9 +1,29 @@
 {
-    "FileVersion": 3,
-    "EngineAssociation": "5.6",
-    "Category": "Games",
-    "Description": "Cold Blood",
-    "Modules": [
-        { "Name": "ColdBlood", "Type": "Runtime", "LoadingPhase": "Default" }
-    ]
+  "FileVersion": 3,
+  "EngineAssociation": "5.9",
+  "Category": "Games",
+  "Description": "Cold Blood",
+  "Modules": [
+    {
+      "Name": "ColdBlood",
+      "Type": "Runtime",
+      "LoadingPhase": "Default"
+    }
+  ],
+  "Plugins": [
+    {
+      "Enabled": true,
+      "Name": "PythonScriptPlugin",
+      "TargetAllowList": [
+        "Editor"
+      ]
+    },
+    {
+      "Enabled": true,
+      "Name": "EditorScriptingUtilities",
+      "TargetAllowList": [
+        "Editor"
+      ]
+    }
+  ]
 }
