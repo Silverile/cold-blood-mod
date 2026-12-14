@@ -77,7 +77,7 @@ for a in ACTORS.get_all_level_actors():
             if not ACTORS.destroy_actor(a):
                 raise RuntimeError(label)
 for i, (key, x, y, z, angle) in enumerate(PLACEMENT):
-    # У открытых ящиков плоское дно служит столешницей.
+    # РЈ РѕС‚РєСЂС‹С‚С‹С… СЏС‰РёРєРѕРІ РїР»РѕСЃРєРѕРµ РґРЅРѕ СЃР»СѓР¶РёС‚ СЃС‚РѕР»РµС€РЅРёС†РµР№.
     inverted = key == 'box_wood_02'
     if inverted:
         z += 50.3
