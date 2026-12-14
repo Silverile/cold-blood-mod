@@ -9,6 +9,8 @@ param(
     [switch]$ArtCordonSmoke,
     [switch]$DetailCordon,
     [switch]$DetailCordonSmoke,
+    [switch]$BaseCordon,
+    [switch]$BaseCordonSmoke,
     [switch]$AshCordon,
     [switch]$AshCordonSmoke
 )
@@ -21,12 +23,12 @@ if (!(Test-Path -LiteralPath $build) -or !(Test-Path -LiteralPath $editor)) {
 }
 & $build ColdBloodEditor Win64 Development "-Project=$project" -WaitMutex
 if ($LASTEXITCODE -ne 0) { throw "Editor build failed ($LASTEXITCODE)" }
-$ash = $AshCordon -or $AshCordonSmoke
+$ash = $BaseCordon -or $AshCordon -or $AshCordonSmoke -or $BaseCordonSmoke
 $detail = $DetailCordon -or $DetailCordonSmoke -or $ash
 if ($Village -or $VillageSmoke -or $Cordon -or $CordonSmoke -or $ArtCordon -or $ArtCordonSmoke -or $detail) {
     $lighting = @()
     if ($detail) {
-        $level = if ($ash) { 'AshCordon' } else { 'DetailCordon' }
+        $level = if ($BaseCordon -or $BaseCordonSmoke) { 'BaseCordon' } elseif ($ash) { 'AshCordon' } else { 'DetailCordon' }
         $lighting = @(
             "-ini:Engine:[/Script/Engine.RendererSettings]:r.GenerateMeshDistanceFields=True,[/Script/Engine.RendererSettings]:r.DynamicGlobalIlluminationMethod=1,[/Script/Engine.RendererSettings]:r.ReflectionMethod=1",
             "-ExecCmds=r.Streaming.PoolSize 2560"
@@ -42,7 +44,7 @@ if ($Village -or $VillageSmoke -or $Cordon -or $CordonSmoke -or $ArtCordon -or $
     if (!(Test-Path -LiteralPath "$PSScriptRoot\Content\LocalOnly\CB$level\$level.umap")) {
         throw 'Missing local map. Run scripts/ue_import_village.py in Unreal Editor first.'
     }
-    if ($VillageSmoke -or $CordonSmoke -or $ArtCordonSmoke -or $DetailCordonSmoke -or $AshCordonSmoke) {
+    if ($VillageSmoke -or $CordonSmoke -or $ArtCordonSmoke -or $DetailCordonSmoke -or $AshCordonSmoke -or $BaseCordonSmoke) {
         $cmd = Join-Path $EngineRoot 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
         $log = Join-Path $PSScriptRoot "Saved\${level}Smoke.log"
         $shot = Join-Path $PSScriptRoot "Saved\${level}Smoke.png"
@@ -52,8 +54,8 @@ if ($Village -or $VillageSmoke -or $Cordon -or $CordonSmoke -or $ArtCordon -or $
             !(Test-Path -LiteralPath $shot) -or (Get-Item -LiteralPath $shot).LastWriteTimeUtc -lt $start) {
             throw "$level walk failed. See $log"
         }
-        if ($DetailCordonSmoke -or $AshCordonSmoke) {
-            if ($AshCordonSmoke) {
+        if ($DetailCordonSmoke -or $AshCordonSmoke -or $BaseCordonSmoke) {
+            if ($AshCordonSmoke -or $BaseCordonSmoke) {
                 foreach ($side in 'LEFT', 'RIGHT') {
                     if (!(Select-String -LiteralPath $log -SimpleMatch "CB_CELLAR $side PASS" -Quiet)) {
                         throw "Cellar $side failed. See $log"

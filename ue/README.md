@@ -1,6 +1,6 @@
 # Cold Blood — собственный проект UE5
 
-## Сборка и запуск на 14 декабря 2026 года
+## Сборка и запуск на 15 декабря 2026 года
 
 Рабочая копия — `F:\ColdBlood\Project\ColdBlood-UE59`. Старую копию 5.6 сохранили отдельно. Исходники в `ue/` и рабочую копию сверять вручную. Не копировать в Git созданные редактором настройки с локальными ключами.
 
@@ -10,7 +10,9 @@
 
 ```powershell
 .\Build.ps1                # Только сборка
-.\Build.ps1 -AshCordon     # Деревня новичков, старт у бочки между двумя спусками
+.\Build.ps1 -BaseCordon    # Текущая деревня с исходными предметами CoC
+.\Build.ps1 -BaseCordonSmoke # Проход, два спуска и пять снимков
+.\Build.ps1 -AshCordon     # Предыдущий вариант деревни
 .\Build.ps1 -AshCordonSmoke # Проход, два спуска и пять снимков
 .\Build.ps1 -DetailCordon  # Два обновлённых дома, берёзы и Lumen
 .\Build.ps1 -DetailCordonSmoke # Проход и три контрольных ракурса
@@ -92,6 +94,26 @@ $script = (Resolve-Path scripts/ue_village_detail.py).Path
 ```
 
 Ожидаются отметки `CB_DETAIL_INPUT 18 7` и `CB_DETAIL_READY`. Импортёр не заменяет сохранённый уровень. Результаты автоматической проверки находятся в `Saved`. Кадр `DetailCordonSmoke.png` снимается от лица персонажа. Для `Gable.png` и `Ruin.png` тест переключается на отдельную камеру.
+
+## BaseCordon
+
+Текущий вариант описан в [журнале деревни](../docs/design/rookie-village.md#basecordon). Для первого создания требуется готовая AshCordon с обоими спусками. Повторный запуск скрипта обновляет объекты с зарезервированным префиксом `CoC_` в BaseCordon. Для каталога нужны NumPy, Pillow и ModernGL. Команды выполняются из корня репозитория после подготовки индексов DDS.
+
+```powershell
+& scripts/build_coc_db_reader.ps1
+$r = 'F:\ColdBlood\References\TextureSources'
+foreach ($i in 0,1) {
+    & tools/engine_tests/read_coc_db.exe tools/xray-16/bin/x64/Release/xrCore.dll "$r\Textures\meshes.db$i" --props "$r\props$i" | Set-Content "$r\props$i.txt" -Encoding utf8
+}
+$env:PYTHONPATH = 'F:\ColdBlood\Tools\renderlib'
+python scripts/coc_catalog.py $r F:\ColdBlood\Assets\Catalog
+python scripts/coc_props.py $r F:\ColdBlood\Assets\Pilot\Props taburet_village taburet_wood_01 dev_guitar dev_conserv item_sleepbag kitchen_krujka box_wood_02 stul_wood_01 dev_rukzak dev_bred kitchen_kastrula kitchen_miska
+$editor = 'F:\ColdBlood\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
+$project = 'F:\ColdBlood\Project\ColdBlood-UE59\ColdBlood.uproject'
+& $editor $project "-ExecutePythonScript=$((Resolve-Path scripts/ue_base_cordon.py).Path)" -unattended -NoSound -NoP4 -RenderOffscreen
+```
+
+Проверить отметку `CB_BASE_READY 17`. Варианты с общими именами кадров перезаписывают дополнительные снимки друг друга.
 
 ## AshCordon
 

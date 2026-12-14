@@ -16,8 +16,11 @@ static uint32_t u32(const Bytes& b, size_t p) {
 int main(int argc, char** argv) try {
     const bool list = argc == 3 && std::string(argv[1]) == "--list";
     const bool dds = argc == 5 && std::string(argv[3]) == "--dds";
-    if (!list && argc != 5) throw std::runtime_error("usage: read_coc_db --list archive.db | xrCore.dll archive.db internal/path output | xrCore.dll archive.db --dds directory");
-    if(dds) std::filesystem::create_directories(argv[4]);
+    const bool props = argc == 5 && std::string(argv[3]) == "--props";
+    const bool batch = dds || props;
+    const std::string ext = props ? ".ogf" : ".dds";
+    if (!list && argc != 5) throw std::runtime_error("usage: read_coc_db --list archive.db | xrCore.dll archive.db internal/path output | xrCore.dll archive.db --dds directory | xrCore.dll archive.db --props directory");
+    if(batch) std::filesystem::create_directories(argv[4]);
     HMODULE dll=nullptr;
     std::ifstream in(argv[2], std::ios::binary);
     if (!in) throw std::runtime_error("cannot open archive");
@@ -49,8 +52,9 @@ int main(int argc, char** argv) try {
         std::string name(reinterpret_cast<char*>(table.data()+p+12),n-16);
         auto offset=u32(table,p+n-4); p+=n;
         if(list) { std::cout << name << '\t' << real << '\n'; continue; }
-        if(dds) {
-            if(name.size()<4 || name.compare(name.size()-4,4,".dds")!=0) continue;
+        if(batch) {
+            if(props && (name.find("meshes\\dynamics\\")!=0 || name.find("weapons")!=std::string::npos)) continue;
+            if(name.size()<4 || name.compare(name.size()-4,4,ext)!=0) continue;
         } else if(name!=wanted) continue;
         if(offset>b.size() || packed>b.size()-offset || real>256*1024*1024) throw std::runtime_error("invalid file bounds");
         Bytes out(real);
@@ -66,13 +70,13 @@ int main(int argc, char** argv) try {
         }
         // Keep archive names out of filesystem paths. Each table entry has a unique position.
         std::filesystem::path target(argv[4]);
-        if(dds) target /= std::to_string(p)+".dds";
+        if(batch) target /= std::to_string(p)+ext;
         std::ofstream file(target,std::ios::binary);
         file.write(reinterpret_cast<char*>(out.data()),out.size());
         if(!file) throw std::runtime_error("cannot write output");
-        if(dds) { std::cout<<name<<'\t'<<p<<".dds\n"; continue; }
+        if(batch) { std::cout<<name<<'\t'<<p<<ext<<"\n"; continue; }
         std::cout<<name<<": "<<out.size()<<" bytes\n"; return 0;
     }
-    if(list || dds) return 0;
+    if(list || batch) return 0;
     throw std::runtime_error("file not found");
 } catch(const std::exception& e) {std::cerr<<e.what()<<'\n';return 1;}

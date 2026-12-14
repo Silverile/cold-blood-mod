@@ -17,13 +17,20 @@
 using ColdBlood::EPostStage;
 using ColdBlood::FPostState;
 
+static bool IsCampMap(const UWorld* World)
+{
+    const FString Name = World->GetMapName();
+    return Name == World->StreamingLevelsPrefix + TEXT("AshCordon")
+        || Name == World->StreamingLevelsPrefix + TEXT("BaseCordon");
+}
+
 static bool IsOutdoorMap(const UWorld* World)
 {
     const FString Name = World->GetMapName();
     return Name == World->StreamingLevelsPrefix + TEXT("Village")
         || Name == World->StreamingLevelsPrefix + TEXT("ArtCordon")
         || Name == World->StreamingLevelsPrefix + TEXT("DetailCordon")
-        || Name == World->StreamingLevelsPrefix + TEXT("AshCordon")
+        || IsCampMap(World)
         || Name == World->StreamingLevelsPrefix + TEXT("Cordon");
 }
 
@@ -74,7 +81,7 @@ void ACBWalker::Tick(float DeltaSeconds)
         if (Smoke)
         {
             const float Time = GetWorld()->GetTimeSeconds();
-            const bool Ash = GetWorld()->GetMapName() == TEXT("AshCordon");
+            const bool Ash = IsCampMap(GetWorld());
             if (Time >= 1 && Time < (Ash ? 1.32f : 2.f)) AddMovementInput(GetActorForwardVector());
             if (Time >= 5 && !bCaptured)
             {
@@ -210,7 +217,7 @@ void ACBGameMode::RestartPlayer(AController* NewPlayer)
 {
     // Уровень Entry не обязан содержать PlayerStart.
     const bool Outdoor = IsOutdoorMap(GetWorld());
-    if (GetWorld()->GetMapName() == TEXT("AshCordon"))
+    if (IsCampMap(GetWorld()))
     {
         RestartPlayerAtTransform(NewPlayer, FTransform(FRotator(0, -90, 0), FVector(315, 740, 65)));
         return;
