@@ -167,3 +167,25 @@ foreach ($name in 'ue_ash_camp', 'ue_ash_beds') {
 ```
 
 Проверить отметки `CB_ASH_READY` и `CB_BEDS_READY`. Карта находится в `Content\LocalOnly\CBAshCordon`. Автопроверка сохраняет в Saved кадр от первого лица AshCordonSmoke.png и виды с отладочной камеры Camp.png, AshRuin.png, Refuge.png и RadioRoom.png. Входы проверяются раздельно, персонаж переносится на площадку перед каждым порогом и идёт вниз с помощью штатного компонента движения.
+
+## LivedCordon
+
+Сначала собрать CupCordon и синхронизировать код и Build.ps1 с рабочей копией. Команды из корня репозитория для локального индекса CoC и установленного UE 5.9.
+
+```powershell
+$t = 'F:\ColdBlood\Project\ColdBlood-UE59'
+$editor = 'F:\ColdBlood\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
+$env:PYTHONPATH = 'F:\ColdBlood\Tools\renderlib'
+$models = python scripts/rookie_gallery.py --models
+if ($LASTEXITCODE) { throw 'Проверить ведомость' }
+python scripts/coc_props.py F:\ColdBlood\References\TextureSources F:\ColdBlood\Assets\Pilot\Lived @models
+if ($LASTEXITCODE) { throw 'Ошибка экспорта' }
+$script = (Resolve-Path scripts/ue_rookie_dressing.py).Path
+& $editor "$t\ColdBlood.uproject" "-ExecutePythonScript=$script" -unattended -NoSplash -NoSound -NoP4 -NoLiveCoding -RenderOffscreen
+if ($LASTEXITCODE) { throw 'Ошибка импорта' }
+& "$t\Build.ps1" -LivedCordonSmoke
+& "$t\Build.ps1" -RookieTour
+python scripts/rookie_gallery.py
+```
+
+Проверить `CB_LIVED_READY 64 18` и `CB_TOUR frames=18`. Галерея хранится в `F:\ColdBlood\Assets\Village`. Для прогулки запустить `& "$t\Build.ps1" -LivedCordon`. Повторный импорт в LivedCordon пересоздаёт объекты с метками RookieProp_ и RookieView_, обновляет координаты из MOVES и использует уже импортированные меши. Для смены материалов нужен отдельный проход.

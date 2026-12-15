@@ -9,6 +9,7 @@
 #include "Engine/RectLight.h"
 #include "Components/RectLightComponent.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
@@ -24,7 +25,8 @@ static bool IsCampMap(const UWorld* World)
     const FString Name = World->GetMapName();
     return Name == World->StreamingLevelsPrefix + TEXT("AshCordon")
         || Name == World->StreamingLevelsPrefix + TEXT("BaseCordon")
-        || Name == World->StreamingLevelsPrefix + TEXT("CupCordon");
+        || Name == World->StreamingLevelsPrefix + TEXT("CupCordon")
+        || Name == World->StreamingLevelsPrefix + TEXT("LivedCordon");
 }
 
 static bool IsOutdoorMap(const UWorld* World)
@@ -58,6 +60,38 @@ void ACBWalker::Tick(float DeltaSeconds)
     PC->GetInputMouseDelta(DX, DY);
 #if !UE_BUILD_SHIPPING
     static const bool Smoke = FParse::Param(FCommandLine::Get(), TEXT("CBVillageSmoke"));
+    static const bool Tour = FParse::Param(FCommandLine::Get(), TEXT("CBRookieTour"));
+    if (Tour && GetWorld()->GetMapName().EndsWith(TEXT("LivedCordon")))
+    {
+        const float Time = GetWorld()->GetTimeSeconds();
+        if (Time < 2.f + 1.15f * InspectionStep || FScreenshotRequest::IsScreenshotRequested()) return;
+        if (InspectionStep % 2 == 0)
+        {
+            const FName Tag(*FString::Printf(TEXT("Rookie%02d"), InspectionStep / 2));
+            InspectionCamera = nullptr;
+            for (TActorIterator<ACameraActor> It(GetWorld()); It; ++It)
+            {
+                if (!It->ActorHasTag(Tag)) continue;
+                InspectionCamera = *It;
+                break;
+            }
+            if (!InspectionCamera)
+            {
+                UE_LOG(LogTemp, Display, TEXT("CB_TOUR frames=%d"), InspectionStep / 2);
+                FPlatformMisc::RequestExit(false);
+                return;
+            }
+            PC->SetViewTarget(InspectionCamera);
+        }
+        else
+        {
+            const FString File = FString::Printf(TEXT("Rookie%02d.png"), InspectionStep / 2);
+            FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(
+                FPaths::ProjectSavedDir() / File), false, false);
+        }
+        ++InspectionStep;
+        return;
+    }
     static const bool Review = FParse::Param(FCommandLine::Get(), TEXT("CBCupReview"));
     if (Review && IsCampMap(GetWorld()))
     {
