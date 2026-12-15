@@ -17,6 +17,8 @@ param(
     [switch]$LivedCordonSmoke,
     [switch]$HearthCordon,
     [switch]$HearthCordonSmoke,
+    [switch]$KitCordon,
+    [switch]$KitCordonSmoke,
     [switch]$RookieTour,
     [switch]$AshCordon,
     [switch]$AshCordonSmoke
@@ -31,14 +33,15 @@ if (!(Test-Path -LiteralPath $build) -or !(Test-Path -LiteralPath $editor)) {
 & $build ColdBloodEditor Win64 Development "-Project=$project" -WaitMutex
 if ($LASTEXITCODE -ne 0) { throw "Editor build failed ($LASTEXITCODE)" }
 $cup = $CupCordon -or $CupCordonSmoke
-$hearth = $HearthCordon -or $HearthCordonSmoke
+$kit = $KitCordon -or $KitCordonSmoke
+$hearth = $kit -or $HearthCordon -or $HearthCordonSmoke
 $lived = $hearth -or $LivedCordon -or $LivedCordonSmoke -or $RookieTour
 $ash = $BaseCordon -or $AshCordon -or $AshCordonSmoke -or $BaseCordonSmoke -or $cup -or $lived
 $detail = $DetailCordon -or $DetailCordonSmoke -or $ash
 if ($Village -or $VillageSmoke -or $Cordon -or $CordonSmoke -or $ArtCordon -or $ArtCordonSmoke -or $detail) {
     $lighting = @()
     if ($detail) {
-        $level = if ($hearth) { 'HearthCordon' } elseif ($lived) { 'LivedCordon' } elseif ($cup) { 'CupCordon' } elseif ($BaseCordon -or $BaseCordonSmoke) { 'BaseCordon' } elseif ($ash) { 'AshCordon' } else { 'DetailCordon' }
+        $level = if ($kit) { 'KitCordon' } elseif ($hearth) { 'HearthCordon' } elseif ($lived) { 'LivedCordon' } elseif ($cup) { 'CupCordon' } elseif ($BaseCordon -or $BaseCordonSmoke) { 'BaseCordon' } elseif ($ash) { 'AshCordon' } else { 'DetailCordon' }
         $lighting = @(
             "-ini:Engine:[/Script/Engine.RendererSettings]:r.GenerateMeshDistanceFields=True,[/Script/Engine.RendererSettings]:r.DynamicGlobalIlluminationMethod=1,[/Script/Engine.RendererSettings]:r.ReflectionMethod=1",
             "-ExecCmds=r.Streaming.PoolSize 2560"
@@ -55,7 +58,7 @@ if ($Village -or $VillageSmoke -or $Cordon -or $CordonSmoke -or $ArtCordon -or $
         throw 'Missing local map. Run scripts/ue_import_village.py in Unreal Editor first.'
     }
     if ($RookieTour) {
-        $prefix = if ($hearth) { 'Hearth' } else { 'Rookie' }
+        $prefix = if ($kit) { 'Kit' } elseif ($hearth) { 'Hearth' } else { 'Rookie' }
         $cmd = Join-Path $EngineRoot 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
         $log = "$PSScriptRoot\Saved\${prefix}Tour.log"
         $start = [DateTime]::UtcNow
@@ -67,7 +70,7 @@ if ($Village -or $VillageSmoke -or $Cordon -or $CordonSmoke -or $ArtCordon -or $
             if ($file.LastWriteTimeUtc -lt $start) {throw "Stale $file"}
         }
         Write-Output $frames.Line
-    } elseif ($VillageSmoke -or $CordonSmoke -or $ArtCordonSmoke -or $DetailCordonSmoke -or $AshCordonSmoke -or $BaseCordonSmoke -or $CupCordonSmoke -or $LivedCordonSmoke -or $HearthCordonSmoke) {
+    } elseif ($VillageSmoke -or $CordonSmoke -or $ArtCordonSmoke -or $DetailCordonSmoke -or $AshCordonSmoke -or $BaseCordonSmoke -or $CupCordonSmoke -or $LivedCordonSmoke -or $HearthCordonSmoke -or $KitCordonSmoke) {
         $cmd = Join-Path $EngineRoot 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
         $log = Join-Path $PSScriptRoot "Saved\${level}Smoke.log"
         $shot = Join-Path $PSScriptRoot "Saved\${level}Smoke.png"
@@ -77,8 +80,8 @@ if ($Village -or $VillageSmoke -or $Cordon -or $CordonSmoke -or $ArtCordon -or $
             !(Test-Path -LiteralPath $shot) -or (Get-Item -LiteralPath $shot).LastWriteTimeUtc -lt $start) {
             throw "$level walk failed. See $log"
         }
-        if ($DetailCordonSmoke -or $AshCordonSmoke -or $BaseCordonSmoke -or $CupCordonSmoke -or $LivedCordonSmoke -or $HearthCordonSmoke) {
-            if ($AshCordonSmoke -or $BaseCordonSmoke -or $CupCordonSmoke -or $LivedCordonSmoke -or $HearthCordonSmoke) {
+        if ($DetailCordonSmoke -or $AshCordonSmoke -or $BaseCordonSmoke -or $CupCordonSmoke -or $LivedCordonSmoke -or $HearthCordonSmoke -or $KitCordonSmoke) {
+            if ($AshCordonSmoke -or $BaseCordonSmoke -or $CupCordonSmoke -or $LivedCordonSmoke -or $HearthCordonSmoke -or $KitCordonSmoke) {
                 foreach ($side in 'LEFT', 'RIGHT') {
                     if (!(Select-String -LiteralPath $log -SimpleMatch "CB_CELLAR $side PASS" -Quiet)) {
                         throw "Cellar $side failed. See $log"

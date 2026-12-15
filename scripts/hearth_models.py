@@ -7,7 +7,8 @@ from hearth_materials import OUT, unit
 
 
 class Model:
-    def __init__(self,key):
+    def __init__(self,key,out=OUT):
+        self.out = out
         self.key = key
         self.data = defaultdict(list)
         self.rng = np.random.default_rng(sum(map(ord,key)))
@@ -96,7 +97,7 @@ class Model:
         total = 0
         for mat,parts in self.data.items():
             def tex(kind):
-                raw = (OUT/f'{mat}_{kind}.png').read_bytes()
+                raw = (self.out/f'{mat}_{kind}.png').read_bytes()
                 i = scene.add('images',dict(name=f'T_{mat}_{kind}',mimeType='image/png',bufferView=scene.view(raw)))
                 return dict(index=scene.add('textures',dict(source=i)))
             bc,orm,n = map(tex,['BC','ORM','N'])
@@ -119,7 +120,7 @@ class Model:
                          TEXCOORD_0=scene.attr(values[:,6:8]),TANGENT=scene.attr(values[:,8:]))
             prim.append(dict(attributes=attrs,indices=scene.attr(faces.ravel()),material=scene.add('materials',material)))
         scene.node(scene.add('meshes',dict(name=self.key,primitives=prim)),self.key)
-        scene.save(OUT/(self.key+'.glb'))
+        scene.save(self.out/(self.key+'.glb'))
         print(self.key,total,flush=True)
 
 

@@ -4,13 +4,33 @@ import hashlib
 from pathlib import Path
 import unreal as u
 
+KIT = '-CBKit' in u.SystemLibrary.get_command_line().split()
 SOURCE = Path(r'F:\ColdBlood\Assets\Remaster\Cordon\Hearth')
 ROOT = '/Game/LocalOnly/CBHearthCordon'
 MAP = ROOT+'/HearthCordon'
+BASE = '/Game/LocalOnly/CBLivedCordon/LivedCordon'
+TAG = 'CB_HEARTH'
+if KIT:
+    BASE = MAP
+    SOURCE = SOURCE.parent/'Kit'
+    ROOT = '/Game/LocalOnly/CBKitCordon'
+    MAP = ROOT+'/KitCordon'
+    TAG = 'CB_KIT'
 ED = u.EditorAssetLibrary
 ACTORS = u.get_editor_subsystem(u.EditorActorSubsystem)
 LEVEL = u.get_editor_subsystem(u.LevelEditorSubsystem)
 SUB = u.get_editor_subsystem(u.StaticMeshEditorSubsystem)
+
+# Абсолютные отметки опор в см. Повторный запуск не накапливает смещение.
+KIT_Z = {
+    'CoC_04_dev_guitar':42.29, 'CoC_08_dev_bred':37.23, 'CoC_09_dev_conserv':37.29,
+    'CoC_11_item_sleepbag':-19.85, 'CoC_12_dev_rukzak':-19.87,
+    'RookieProp_01_02_dev_drink_stalker':37.29,
+    'RookieProp_03_08_dev_conserv':-268.61, 'RookieProp_03_09_dev_conserv':-268.61,
+    'RookieProp_03_10_dev_drink_stalker':-268.61, 'RookieProp_03_11_dev_bred':-268.67,
+    'RookieProp_05_19_dev_kolbasa':79.82, 'RookieProp_06_27_dev_rukzak':33.68,
+    'RookieProp_08_37_dev_rukzak':-18.66, 'RookieProp_08_41_item_sleepbag':-10.37,
+}
 
 
 def load(src):
@@ -37,7 +57,7 @@ def load(src):
             tex = u.MaterialEditingLibrary.get_material_instance_texture_parameter_value(mat,param)
             if not tex or tex.get_editor_property('srgb') != (param=='BaseColorTexture'):
                 raise RuntimeError(f'{key} {mat} {param} {tex}')
-        u.log(f'CB_HEARTH_SLOT {key} {mat.get_name()}')
+        u.log(f'{TAG}_SLOT {key} {mat.get_name()}')
     mesh.get_editor_property('body_setup').set_editor_property(
         'collision_trace_flag',u.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
     if not ED.save_loaded_asset(mesh,only_if_is_dirty=False):
@@ -50,10 +70,10 @@ def stage():
     views, = [ast.literal_eval(node.value) for node in ast.parse(source).body
               if isinstance(node,ast.Assign) and node.targets[0].id=='VIEWS']
     meshes = {p.stem:load(p) for p in sorted(SOURCE.glob('*.glb'))}
-    if len(meshes)!=18:
+    if len(meshes)!=(12 if KIT else 18):
         raise RuntimeError(str(meshes))
     refresh = ED.does_asset_exist(MAP)
-    if not LEVEL.load_level(MAP if refresh else '/Game/LocalOnly/CBLivedCordon/LivedCordon'):
+    if not LEVEL.load_level(MAP if refresh else BASE):
         raise RuntimeError('Нет уровня')
     changed = []
     cameras = set()
@@ -79,6 +99,9 @@ def stage():
         key = label.split('_',3 if label.startswith('RookieProp_') else 2)[-1]
         if key not in meshes:
             continue
+        if KIT and label in KIT_Z:
+            p = actor.get_actor_location()
+            actor.set_actor_location(u.Vector(p.x,p.y,KIT_Z[label]),False,True)
         if key=='mattress02' and actor.get_actor_location().y>1600:
             key += '_blue'
         if label=='CoC_10_kitchen_miska':
@@ -93,13 +116,13 @@ def stage():
         if c.get_editor_property('static_mesh')!=mesh or profile!=c.get_collision_profile_name():
             raise RuntimeError(label)
         changed.append(key)
-        u.log(f'CB_HEARTH_ACTOR {label} {key} {actor.get_actor_location()}')
-    if set(changed)!=set(meshes) or cameras!=set(range(18)) or len(changed)!=34:
+        u.log(f'{TAG}_ACTOR {label} {key} {actor.get_actor_location()}')
+    if set(changed)!=set(meshes) or cameras!=set(range(18)) or len(changed)!=(23 if KIT else 34):
         raise RuntimeError(str(changed))
     world = u.get_editor_subsystem(u.UnrealEditorSubsystem).get_editor_world()
     if not (LEVEL.save_current_level() if refresh else u.EditorLoadingAndSavingUtils.save_map(world,MAP)):
         raise RuntimeError(MAP)
-    u.log(f'CB_HEARTH_READY {len(changed)} {len(cameras)}')
+    u.log(f'{TAG}_READY {len(changed)} {len(cameras)}')
 
 
 stage()

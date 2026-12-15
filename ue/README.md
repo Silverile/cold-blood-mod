@@ -211,3 +211,25 @@ python scripts/hearth_gallery.py
 ```
 
 Контрольные сообщения — `CB_HEARTH_READY 34 18` и `CB_TOUR frames=18`. Прогулка — `& "$t\Build.ps1" -HearthCordon`. Уровень хранится в Content\LocalOnly\CBHearthCordon. При первом запуске импортёр копирует LivedCordon, при повторном обновляет модели по хешу GLB на отдельной карте. Файлы Hearth00–17 не перезаписывают Rookie00–17. Сравнение использует исходные кадры из Assets\Village и новые из Saved.
+
+## KitCordon
+
+[Сравнение с HearthCordon](file:///F:/ColdBlood/Assets/Remaster/Cordon/Kit/Review/index.html). Нужны собранная карта HearthCordon, её локальные материалы и галерея из предыдущего раздела. Генератор этикеток использует локальный шрифт Arial Bold в Windows. После синхронизации кода и сборки редактора выполнить из корня репозитория.
+
+```powershell
+$t = 'F:\ColdBlood\Project\ColdBlood-UE59'
+$editor = 'F:\ColdBlood\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
+$env:PYTHONPATH = 'F:\ColdBlood\Tools\renderlib'
+foreach ($name in 'kit_materials','kit_models') {
+    python "scripts/$name.py"
+    if ($LASTEXITCODE) { throw $name }
+}
+$script = (Resolve-Path scripts/ue_hearth.py).Path
+& $editor "$t\ColdBlood.uproject" "-ExecutePythonScript=$script" -CBKit -unattended -NoSplash -NoSound -NoP4 -NoLiveCoding -RenderOffscreen
+if ($LASTEXITCODE) { throw 'Проверить импорт KitCordon' }
+& "$t\Build.ps1" -KitCordon -RookieTour
+python scripts/hearth_gallery.py --kit
+& "$t\Build.ps1" -KitCordonSmoke
+```
+
+Контрольные сообщения — `CB_KIT_READY 23 18` и `CB_TOUR frames=18`. Прогулка — `& "$t\Build.ps1" -KitCordon`. Отдельная карта в Content\LocalOnly\CBKitCordon. Команда с -CBKit при повторном запуске обновляет только эту карту. Высоты опор заданы в KIT_Z. Кадры Kit00–17 сравниваются с Hearth00–17, исходные изображения остаются без изменений.
