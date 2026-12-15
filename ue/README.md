@@ -255,3 +255,25 @@ python scripts/hearth_gallery.py --house
 ```
 
 Контрольные сообщения — `CB_HOUSE_READY 76 18` при проверке прежних камер и `CB_TOUR frames=21` после съёмки. Для прогулки запустить `& "$t\Build.ps1" -HouseCordon`. Уровень хранится в Content\LocalOnly\CBHouseCordon. Повторный запуск -CBHouse обновляет его материалы и пересоздаёт объекты HouseDetail_ и HouseView_. Новые меши загружаются по хешу GLB. Для воспроизведения нужны исходные локальные данные CoC и та же нумерация слотов в CBCordon.glb.
+
+## Дворы деревни новичков · YardCordon
+
+Нужны локальный HouseCordon, CBCordon.glb из Pilot, материалы Hearth, Kit и House, Python с NumPy, Pillow и SciPy. Из корня репозитория после синхронизации и сборки C++ в рабочей копии выполнить
+
+```powershell
+$t = 'F:\ColdBlood\Project\ColdBlood-UE59'
+$editor = 'F:\ColdBlood\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
+$env:PYTHONPATH = 'F:\ColdBlood\Tools\renderlib'
+foreach ($name in 'yard_materials','yard_models') {
+    python "scripts/$name.py"
+    if ($LASTEXITCODE) { throw $name }
+}
+$script = (Resolve-Path scripts/ue_hearth.py).Path
+& $editor "$t\ColdBlood.uproject" "-ExecutePythonScript=$script" -CBYard -unattended -NoSplash -NoSound -NoP4 -NoLiveCoding -RenderOffscreen
+if ($LASTEXITCODE) { throw 'Проверить импорт YardCordon' }
+& "$t\Build.ps1" -YardCordon -RookieTour
+python scripts/hearth_gallery.py --yard
+& "$t\Build.ps1" -YardCordonSmoke
+```
+
+При первом импорте создаётся копия HouseCordon. Повторный запуск обновляет материал грунта и четыре объекта YardDetail_ в YardCordon. Контроль импорта — `CB_YARD_READY 4 21`. Если изменились пути в ROUTES, пересобрать и материал, и модели, иначе травяные кочки останутся на прежних местах. Галерея использует 21 исходный PNG из House\Review. Для прогулки запустить `& "$t\Build.ps1" -YardCordon`.

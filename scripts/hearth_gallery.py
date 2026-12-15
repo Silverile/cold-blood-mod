@@ -12,31 +12,37 @@ ORDER = [10,11,16,2,3,7,6,9,8,1,15,0,17,4,12,13,14,5]
 
 KIT = '--kit' in sys.argv
 HOUSE = '--house' in sys.argv
-if HOUSE:
+YARD = '--yard' in sys.argv
+if YARD:
+    ORDER = [14,0,17,13,12,20,1,15,2,18,3,4,5,6,7,8,9,10,11,16,19]
+elif HOUSE:
     ORDER = [17,13,14,2,3,16,9,10,11,8,6,7,12,0,1,15,4,5]
 elif KIT:
     ORDER = [15,1,7,9,8,2,11,4,0,3,6,10,12,13,14,16,17,5]
 
 
 def gallery():
-    old,new = ("Kit","House") if HOUSE else ('Hearth','Kit') if KIT else ('Rookie','Hearth')
-    assert sorted(ORDER)==sorted(i for i,*_ in SHOTS)
+    old,new = ('House','Yard') if YARD else ("Kit","House") if HOUSE else ('Hearth','Kit') if KIT else ('Rookie','Hearth')
+    assert sorted(ORDER)==(list(range(21)) if YARD else sorted(i for i,*_ in SHOTS))
     log = (SAVED/f'{new}Tour.log').read_text('utf8', errors='replace')
     more = ['Шифер над кухней','Дверь у очага','Дом с улицы'] if HOUSE else []
     if re.findall(r'CB_TOUR frames=(\d+)',log)!=[str(len(ORDER)+len(more))]:
         raise ValueError('Нужно дождаться всех камер')
-    dest = (OUT.parent/'House' if HOUSE else OUT.parent/'Kit' if KIT else OUT)/'Review'
+    dest = (OUT.parent/new if YARD or HOUSE or KIT else OUT)/'Review'
     dest.mkdir(exist_ok=True,parents=True)
     titles = {i:title for i,title,_ in SHOTS}
-    if HOUSE:
+    if HOUSE or YARD:
         titles.update({17:'Фасад от бочки',13:'Западный дом',14:'Кровля с улицы',
                        2:'Обвал стены',3:'Дверь у печи',16:'Окна ночлега',9:'Рамы мастерской',
                        10:'Пол у лежанки',11:'Комната смены',8:'Окно наставников',
                        6:'Кухня',7:'Стена у стола',12:'Дом у дороги',0:'Перед двором',
                        1:'Вид на сарай',15:'Ящик у огня',4:'Подвал с запасами',5:'Подвал связи'})
+    if YARD:
+        titles.update({14:'Главная улица',0:'Перед бочкой',17:'Двор у огня',13:'Западная тропа',
+                       12:'Двор у дороги',18:'Кровля',19:'Проём у печи',20:'Калитка',15:'Ящик с гитарой'})
     nav = []
     for i in ORDER:
-        for folder,prefix in [(OUT.parent/'Kit/Review' if HOUSE else OUT/'Review' if KIT else BEFORE,old),(SAVED,new)]:
+        for folder,prefix in [(OUT.parent/old/'Review' if YARD or HOUSE else OUT/'Review' if KIT else BEFORE,old),(SAVED,new)]:
             src = folder/f'{prefix}{i:02}.png'
             with Image.open(src) as im:
                 assert im.size==(1440,900)
@@ -80,7 +86,7 @@ $('#zoom').onclick=()=>$('#zoom').setAttribute('aria-pressed',$('#view').classLi
 function select(n){
  index=(n+buttons.length)%buttons.length;
  const b=buttons[index],id=b.dataset.num;
- $('#view').style.setProperty('--focus',focus[Number(id)]);
+ $('#view').style.setProperty('--focus',focus[Number(id)]||'50% 50%');
  $('#old').src=$('#left').href='OLD_PREFIX'+id+'.png';
  $('#new').src=$('#right').href='NEW_PREFIX'+id+'.png';
  $('#title').textContent=b.textContent;
@@ -114,6 +120,10 @@ select(0);
         page = re.sub(r'const focus=.*?;',"""const focus=['72% 5%','88% 12%','37% 29%','12% 35%',
         '50% 50%','50% 50%','25% 80%','41% 14%','81% 10%','40% 14%','68% 80%','76% 10%',
         '83% 32%','45% 21%','91% 5%','50% 50%','70% 22%','30% 0%'];""",page)
+    if YARD:
+        page = page.replace('Деревня новичков','Дворы деревни новичков').replace(
+            'Подвал связи и дальние планы оставлены для контроля.',
+            'Слева HouseCordon, справа YardCordon. Интерьеры оставлены для контроля.')
     (dest/'index.html').write_text(page.replace('BUTTONS',''.join(nav)),'utf8')
     print(dest/'index.html')
 

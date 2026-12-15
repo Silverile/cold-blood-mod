@@ -29,7 +29,8 @@ static bool IsCampMap(const UWorld* World)
         || Name == World->StreamingLevelsPrefix + TEXT("LivedCordon")
         || Name == World->StreamingLevelsPrefix + TEXT("HearthCordon")
         || Name == World->StreamingLevelsPrefix + TEXT("KitCordon")
-        || Name == World->StreamingLevelsPrefix + TEXT("HouseCordon");
+        || Name == World->StreamingLevelsPrefix + TEXT("HouseCordon")
+        || Name == World->StreamingLevelsPrefix + TEXT("YardCordon");
 }
 
 static bool IsOutdoorMap(const UWorld* World)
@@ -67,7 +68,8 @@ void ACBWalker::Tick(float DeltaSeconds)
     const bool Hearth = Tour && GetWorld()->GetMapName().EndsWith(TEXT("HearthCordon"));
     const bool Kit = Tour && GetWorld()->GetMapName().EndsWith(TEXT("KitCordon"));
     const bool House = Tour && GetWorld()->GetMapName().EndsWith(TEXT("HouseCordon"));
-    if (Tour && (House || Kit || Hearth || GetWorld()->GetMapName().EndsWith(TEXT("LivedCordon"))))
+    const bool Yard = Tour && GetWorld()->GetMapName().EndsWith(TEXT("YardCordon"));
+    if (Tour && (Yard || House || Kit || Hearth || GetWorld()->GetMapName().EndsWith(TEXT("LivedCordon"))))
     {
         const float Time = GetWorld()->GetTimeSeconds();
         if (Time < 2.f + 1.15f * InspectionStep || FScreenshotRequest::IsScreenshotRequested()) return;
@@ -91,7 +93,7 @@ void ACBWalker::Tick(float DeltaSeconds)
         }
         else
         {
-            const FString File = FString::Printf(TEXT("%s%02d.png"), House ? TEXT("House") : Kit ? TEXT("Kit") : Hearth ? TEXT("Hearth") : TEXT("Rookie"), InspectionStep / 2);
+            const FString File = FString::Printf(TEXT("%s%02d.png"), Yard ? TEXT("Yard") : House ? TEXT("House") : Kit ? TEXT("Kit") : Hearth ? TEXT("Hearth") : TEXT("Rookie"), InspectionStep / 2);
             FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(
                 FPaths::ProjectSavedDir() / File), false, false);
         }

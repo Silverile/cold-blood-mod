@@ -7,6 +7,7 @@ from hearth_materials import OUT, unit
 
 
 class Model:
+    two_sided = ()
     def __init__(self,key,out=OUT):
         self.out = out
         self.key = key
@@ -103,6 +104,8 @@ class Model:
             bc,orm,n = map(tex,['BC','ORM','N'])
             pbr = dict(baseColorTexture=bc,metallicRoughnessTexture=orm)
             material = dict(name='M_'+mat,pbrMetallicRoughness=pbr,normalTexture=n,occlusionTexture=orm)
+            if mat in self.two_sided:
+                material['doubleSided'] = True
             if mat=='Glass':
                 material.update(alphaMode='BLEND',doubleSided=True)
                 pbr.update(baseColorFactor=[.17,.145,.14,.29])

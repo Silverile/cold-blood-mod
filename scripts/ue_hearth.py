@@ -6,6 +6,7 @@ import unreal as u
 
 KIT = '-CBKit' in u.SystemLibrary.get_command_line().split()
 HOUSE = '-CBHouse' in u.SystemLibrary.get_command_line().split()
+YARD = '-CBYard' in u.SystemLibrary.get_command_line().split()
 SOURCE = Path(r'F:\ColdBlood\Assets\Remaster\Cordon\Hearth')
 ROOT = '/Game/LocalOnly/CBHearthCordon'
 MAP = ROOT+'/HearthCordon'
@@ -23,6 +24,12 @@ if HOUSE:
     ROOT = '/Game/LocalOnly/CBHouseCordon'
     MAP = ROOT+'/HouseCordon'
     TAG = 'CB_HOUSE'
+if YARD:
+    BASE = '/Game/LocalOnly/CBHouseCordon/HouseCordon'
+    SOURCE = SOURCE.parent/'Yard'
+    ROOT = '/Game/LocalOnly/CBYardCordon'
+    MAP = ROOT+'/YardCordon'
+    TAG = 'CB_YARD'
 ED = u.EditorAssetLibrary
 ACTORS = u.get_editor_subsystem(u.EditorActorSubsystem)
 LEVEL = u.get_editor_subsystem(u.LevelEditorSubsystem)
@@ -77,7 +84,12 @@ def stage():
     views, = [ast.literal_eval(node.value) for node in ast.parse(source).body
               if isinstance(node,ast.Assign) and node.targets[0].id=='VIEWS']
     meshes = {p.stem:load(p) for p in sorted(SOURCE.glob('*.glb'))}
-    if len(meshes)!=(2 if HOUSE else 12 if KIT else 18):
+    if YARD:
+        source = Path(__file__).with_name('ue_house_surfaces.py').read_text('utf8')
+        extra, = [ast.literal_eval(node.value) for node in ast.walk(ast.parse(source))
+                  if isinstance(node,ast.Assign) and getattr(node.targets[0],'id',None)=='views']
+        views = list(views)+extra
+    if len(meshes)!=(4 if YARD else 2 if HOUSE else 12 if KIT else 18):
         raise RuntimeError(str(meshes))
     refresh = ED.does_asset_exist(MAP)
     if not LEVEL.load_level(MAP if refresh else BASE):
@@ -86,7 +98,7 @@ def stage():
     cameras = set()
     for actor in ACTORS.get_all_level_actors():
         label = actor.get_actor_label()
-        if label.startswith('RookieView_'):
+        if label.startswith('RookieView_') or (YARD and label.startswith('HouseView_')):
             i = int(label.split('_')[-1])
             pos,target,fov,bias = views[i]
             component = actor.get_component_by_class(u.CameraComponent)
@@ -124,13 +136,16 @@ def stage():
             raise RuntimeError(label)
         changed.append(key)
         u.log(f'{TAG}_ACTOR {label} {key} {actor.get_actor_location()}')
-    if cameras!=set(range(18)):
+    if cameras!=set(range(len(views))):
         raise RuntimeError(str(cameras))
-    if HOUSE:
+    if HOUSE or YARD:
         import sys
         sys.path.insert(0,str(Path(__file__).parent))
         try:
-            from ue_house_surfaces import apply
+            if YARD:
+                from ue_yard import apply
+            else:
+                from ue_house_surfaces import apply
             changed = apply(ROOT,SOURCE,meshes,ACTORS)
         finally:
             sys.path.pop(0)
