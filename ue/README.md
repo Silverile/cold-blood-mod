@@ -233,3 +233,25 @@ python scripts/hearth_gallery.py --kit
 ```
 
 Контрольные сообщения — `CB_KIT_READY 23 18` и `CB_TOUR frames=18`. Прогулка — `& "$t\Build.ps1" -KitCordon`. Отдельная карта в Content\LocalOnly\CBKitCordon. Команда с -CBKit при повторном запуске обновляет только эту карту. Высоты опор заданы в KIT_Z. Кадры Kit00–17 сравниваются с Hearth00–17, исходные изображения остаются без изменений.
+
+## HouseCordon
+
+[Сравнение с KitCordon](file:///F:/ColdBlood/Assets/Remaster/Cordon/House/Review/index.html). Сначала нужны исходный CBCordon.glb из Assets\Pilot\CBCordon, материалы HearthCordon, уровень и галерея KitCordon. Синхронизировать код, включая Build.ps1, и собрать редактор. Команды из корня репозитория.
+
+```powershell
+$t = 'F:\ColdBlood\Project\ColdBlood-UE59'
+$editor = 'F:\ColdBlood\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
+$env:PYTHONPATH = 'F:\ColdBlood\Tools\renderlib'
+foreach ($name in 'house_materials','house_models') {
+    python "scripts/$name.py"
+    if ($LASTEXITCODE) { throw $name }
+}
+$script = (Resolve-Path scripts/ue_hearth.py).Path
+& $editor "$t\ColdBlood.uproject" "-ExecutePythonScript=$script" -CBHouse -unattended -NoSplash -NoSound -NoP4 -NoLiveCoding -RenderOffscreen
+if ($LASTEXITCODE) { throw 'Проверить импорт HouseCordon' }
+& "$t\Build.ps1" -HouseCordon -RookieTour
+python scripts/hearth_gallery.py --house
+& "$t\Build.ps1" -HouseCordonSmoke
+```
+
+Контрольные сообщения — `CB_HOUSE_READY 76 18` при проверке прежних камер и `CB_TOUR frames=21` после съёмки. Для прогулки запустить `& "$t\Build.ps1" -HouseCordon`. Уровень хранится в Content\LocalOnly\CBHouseCordon. Повторный запуск -CBHouse обновляет его материалы и пересоздаёт объекты HouseDetail_ и HouseView_. Новые меши загружаются по хешу GLB. Для воспроизведения нужны исходные локальные данные CoC и та же нумерация слотов в CBCordon.glb.

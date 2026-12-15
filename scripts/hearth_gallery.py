@@ -11,22 +11,32 @@ ORDER = [10,11,16,2,3,7,6,9,8,1,15,0,17,4,12,13,14,5]
 
 
 KIT = '--kit' in sys.argv
-if KIT:
+HOUSE = '--house' in sys.argv
+if HOUSE:
+    ORDER = [17,13,14,2,3,16,9,10,11,8,6,7,12,0,1,15,4,5]
+elif KIT:
     ORDER = [15,1,7,9,8,2,11,4,0,3,6,10,12,13,14,16,17,5]
 
 
 def gallery():
-    old,new = ('Hearth','Kit') if KIT else ('Rookie','Hearth')
+    old,new = ("Kit","House") if HOUSE else ('Hearth','Kit') if KIT else ('Rookie','Hearth')
     assert sorted(ORDER)==sorted(i for i,*_ in SHOTS)
     log = (SAVED/f'{new}Tour.log').read_text('utf8', errors='replace')
-    if re.findall(r'CB_TOUR frames=(\d+)',log)!=[str(len(ORDER))]:
+    more = ['Шифер над кухней','Дверь у очага','Дом с улицы'] if HOUSE else []
+    if re.findall(r'CB_TOUR frames=(\d+)',log)!=[str(len(ORDER)+len(more))]:
         raise ValueError('Нужно дождаться всех камер')
-    dest = (OUT.parent/'Kit' if KIT else OUT)/'Review'
+    dest = (OUT.parent/'House' if HOUSE else OUT.parent/'Kit' if KIT else OUT)/'Review'
     dest.mkdir(exist_ok=True,parents=True)
     titles = {i:title for i,title,_ in SHOTS}
+    if HOUSE:
+        titles.update({17:'Фасад от бочки',13:'Западный дом',14:'Кровля с улицы',
+                       2:'Обвал стены',3:'Дверь у печи',16:'Окна ночлега',9:'Рамы мастерской',
+                       10:'Пол у лежанки',11:'Комната смены',8:'Окно наставников',
+                       6:'Кухня',7:'Стена у стола',12:'Дом у дороги',0:'Перед двором',
+                       1:'Вид на сарай',15:'Ящик у огня',4:'Подвал с запасами',5:'Подвал связи'})
     nav = []
     for i in ORDER:
-        for folder,prefix in [(OUT/'Review' if KIT else BEFORE,old),(SAVED,new)]:
+        for folder,prefix in [(OUT.parent/'Kit/Review' if HOUSE else OUT/'Review' if KIT else BEFORE,old),(SAVED,new)]:
             src = folder/f'{prefix}{i:02}.png'
             with Image.open(src) as im:
                 assert im.size==(1440,900)
@@ -85,6 +95,25 @@ $('#prev').onclick=()=>select(index-1);$('#next').onclick=()=>select(index+1);
 select(0);
 </script></html>"""
     page = page.replace('OLD_PREFIX',old).replace('NEW_PREFIX',new)
+    if HOUSE:
+        extras = []
+        for i,caption in enumerate(more,18):
+            file = f'House{i}.png'
+            with Image.open(SAVED/file) as im:
+                assert im.size==(1440,900)
+                im.verify()
+            copyfile(SAVED/file,dest/file)
+            assert (dest/file).read_bytes()==(SAVED/file).read_bytes()
+            extras.append(f'<a href="{file}"><img src="{file}" alt="{caption}">{caption}</a>')
+        page = page.replace('</html>','<h2>Дополнительные ракурсы</h2>'
+                            '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px">'
+                            +''.join(extras)+'</div></html>')
+        page = page.replace('Деревня новичков','Дома деревни новичков').replace(
+            'Подвал связи и дальние планы оставлены для контроля.',
+            'Слева KitCordon, справа HouseCordon. Оба подвала оставлены для контроля.')
+        page = re.sub(r'const focus=.*?;',"""const focus=['72% 5%','88% 12%','37% 29%','12% 35%',
+        '50% 50%','50% 50%','25% 80%','41% 14%','81% 10%','40% 14%','68% 80%','76% 10%',
+        '83% 32%','45% 21%','91% 5%','50% 50%','70% 22%','30% 0%'];""",page)
     (dest/'index.html').write_text(page.replace('BUTTONS',''.join(nav)),'utf8')
     print(dest/'index.html')
 

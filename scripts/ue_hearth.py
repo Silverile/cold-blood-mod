@@ -5,6 +5,7 @@ from pathlib import Path
 import unreal as u
 
 KIT = '-CBKit' in u.SystemLibrary.get_command_line().split()
+HOUSE = '-CBHouse' in u.SystemLibrary.get_command_line().split()
 SOURCE = Path(r'F:\ColdBlood\Assets\Remaster\Cordon\Hearth')
 ROOT = '/Game/LocalOnly/CBHearthCordon'
 MAP = ROOT+'/HearthCordon'
@@ -16,6 +17,12 @@ if KIT:
     ROOT = '/Game/LocalOnly/CBKitCordon'
     MAP = ROOT+'/KitCordon'
     TAG = 'CB_KIT'
+if HOUSE:
+    BASE = '/Game/LocalOnly/CBKitCordon/KitCordon'
+    SOURCE = SOURCE.parent/'House'
+    ROOT = '/Game/LocalOnly/CBHouseCordon'
+    MAP = ROOT+'/HouseCordon'
+    TAG = 'CB_HOUSE'
 ED = u.EditorAssetLibrary
 ACTORS = u.get_editor_subsystem(u.EditorActorSubsystem)
 LEVEL = u.get_editor_subsystem(u.LevelEditorSubsystem)
@@ -70,7 +77,7 @@ def stage():
     views, = [ast.literal_eval(node.value) for node in ast.parse(source).body
               if isinstance(node,ast.Assign) and node.targets[0].id=='VIEWS']
     meshes = {p.stem:load(p) for p in sorted(SOURCE.glob('*.glb'))}
-    if len(meshes)!=(12 if KIT else 18):
+    if len(meshes)!=(2 if HOUSE else 12 if KIT else 18):
         raise RuntimeError(str(meshes))
     refresh = ED.does_asset_exist(MAP)
     if not LEVEL.load_level(MAP if refresh else BASE):
@@ -117,7 +124,17 @@ def stage():
             raise RuntimeError(label)
         changed.append(key)
         u.log(f'{TAG}_ACTOR {label} {key} {actor.get_actor_location()}')
-    if set(changed)!=set(meshes) or cameras!=set(range(18)) or len(changed)!=(23 if KIT else 34):
+    if cameras!=set(range(18)):
+        raise RuntimeError(str(cameras))
+    if HOUSE:
+        import sys
+        sys.path.insert(0,str(Path(__file__).parent))
+        try:
+            from ue_house_surfaces import apply
+            changed = apply(ROOT,SOURCE,meshes,ACTORS)
+        finally:
+            sys.path.pop(0)
+    elif set(changed)!=set(meshes) or len(changed)!=(23 if KIT else 34):
         raise RuntimeError(str(changed))
     world = u.get_editor_subsystem(u.UnrealEditorSubsystem).get_editor_world()
     if not (LEVEL.save_current_level() if refresh else u.EditorLoadingAndSavingUtils.save_map(world,MAP)):
