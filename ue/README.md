@@ -189,3 +189,25 @@ python scripts/rookie_gallery.py
 ```
 
 Проверить `CB_LIVED_READY 64 18` и `CB_TOUR frames=18`. Галерея хранится в `F:\ColdBlood\Assets\Village`. Для прогулки запустить `& "$t\Build.ps1" -LivedCordon`. Повторный импорт в LivedCordon пересоздаёт объекты с метками RookieProp_ и RookieView_, обновляет координаты из MOVES и использует уже импортированные меши. Для смены материалов нужен отдельный проход.
+
+## HearthCordon
+
+[Сравнение с LivedCordon](file:///F:/ColdBlood/Assets/Remaster/Cordon/Hearth/Review/index.html). Исходная карта и галерея из раздела выше должны быть на месте. Сначала синхронизировать код и Build.ps1 с рабочей копией и собрать редактор. Для генераторов нужны NumPy, Pillow и SciPy.
+
+```powershell
+$t = 'F:\ColdBlood\Project\ColdBlood-UE59'
+$editor = 'F:\ColdBlood\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
+$env:PYTHONPATH = 'F:\ColdBlood\Tools\renderlib'
+foreach ($name in 'hearth_materials','hearth_models') {
+    python "scripts/$name.py"
+    if ($LASTEXITCODE) { throw $name }
+}
+$script = (Resolve-Path scripts/ue_hearth.py).Path
+& $editor "$t\ColdBlood.uproject" "-ExecutePythonScript=$script" -unattended -NoSplash -NoSound -NoP4 -NoLiveCoding -RenderOffscreen
+if ($LASTEXITCODE) { throw 'Проверить импорт HearthCordon' }
+& "$t\Build.ps1" -HearthCordon -RookieTour
+python scripts/hearth_gallery.py
+& "$t\Build.ps1" -HearthCordonSmoke
+```
+
+Контрольные сообщения — `CB_HEARTH_READY 34 18` и `CB_TOUR frames=18`. Прогулка — `& "$t\Build.ps1" -HearthCordon`. Уровень хранится в Content\LocalOnly\CBHearthCordon. При первом запуске импортёр копирует LivedCordon, при повторном обновляет модели по хешу GLB на отдельной карте. Файлы Hearth00–17 не перезаписывают Rookie00–17. Сравнение использует исходные кадры из Assets\Village и новые из Saved.
