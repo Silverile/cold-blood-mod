@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cold Blood · Кружка в UE5</title>
+<style>
+*{box-sizing:border-box}body{margin:2vh auto;padding:0 12px;width:min(100%,1080px);background:#16191a;color:#eee9de;font:15px system-ui}
+header,nav,footer{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+h1{font-size:clamp(20px,3vw,28px)}button{border:1px solid #474d4d;color:inherit;background:#262c2d;border-radius:4px;padding:8px 12px;cursor:pointer;font:inherit}
+button.active{color:#16191a;background:#d7bc87}figure{position:relative;margin:10px auto 0;max-width:96vh;aspect-ratio:4/3;--cut:36%}
+img{position:absolute;width:100%;height:100%;inset:0}#old{clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+i{position:absolute;left:var(--cut);height:100%;border-left:2px solid #ebdbbc}
+input{cursor:ew-resize;position:absolute;inset:0;margin:0;width:100%;height:100%;opacity:0}
+input:focus-visible{opacity:.7}p{color:#a7afad}a{color:#e1c38f}
+footer{max-width:96vh;margin:12px auto}
+</style>
+<header><h1>Cold Blood · Кордон</h1>
+<nav><button>У костра</button><button>Крупный план</button><button>Со стороны ручки</button></nav></header>
+<figure><img id="new" alt="Эмалированная кружка"><img id="old" alt="Оригинал CoC"><i></i>
+<input type="range" min="0" max="100" value="36" aria-label="Граница сравнения"></figure>
+<footer><button id="left">Оригинал</button><span>Перетяните границу</span><button id="right">Новая модель</button></footer>
+<p id="note"></p>
+<p>Кадры Unreal Engine 5.9 · 1600 × 1200 · <a href="CupEnamel.glb">Модель с материалом</a> ·
+<a href="T_Cup_BC.png">Цвет</a> · <a href="T_Cup_N.png">Нормали</a> · <a href="T_Cup_ORM.png">ORM</a></p>
+<script>
+const $=s=>document.querySelector(s),buttons=document.querySelectorAll('nav button');
+function view(i){
+ $('#old').src='BaseCordon_Cup'+i+'.png'; $('#new').src='CupCordon_Cup'+i+'.png';
+ buttons.forEach((b,j)=>b.classList.toggle('active',i===j));
+ $('#note').textContent=i?'Съёмка с дополнительным рассеянным светом.':'Освещение лагеря без дополнительных источников.';
+}
+function split(v){$('figure').style.setProperty('--cut',v+'%');$('input').value=v}
+buttons.forEach((b,i)=>b.onclick=()=>view(i));$('input').oninput=e=>split(e.target.value);
+$('#left').onclick=()=>split(100);$('#right').onclick=()=>split(0);view(1);
+</script></html>

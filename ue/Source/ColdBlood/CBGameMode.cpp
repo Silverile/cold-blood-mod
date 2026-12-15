@@ -6,6 +6,8 @@
 #include "Engine/DirectionalLight.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
+#include "Engine/RectLight.h"
+#include "Components/RectLightComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/PlayerController.h"
@@ -21,7 +23,8 @@ static bool IsCampMap(const UWorld* World)
 {
     const FString Name = World->GetMapName();
     return Name == World->StreamingLevelsPrefix + TEXT("AshCordon")
-        || Name == World->StreamingLevelsPrefix + TEXT("BaseCordon");
+        || Name == World->StreamingLevelsPrefix + TEXT("BaseCordon")
+        || Name == World->StreamingLevelsPrefix + TEXT("CupCordon");
 }
 
 static bool IsOutdoorMap(const UWorld* World)
@@ -55,6 +58,67 @@ void ACBWalker::Tick(float DeltaSeconds)
     PC->GetInputMouseDelta(DX, DY);
 #if !UE_BUILD_SHIPPING
     static const bool Smoke = FParse::Param(FCommandLine::Get(), TEXT("CBVillageSmoke"));
+    static const bool Review = FParse::Param(FCommandLine::Get(), TEXT("CBCupReview"));
+    if (Review && IsCampMap(GetWorld()))
+    {
+        const float Time = GetWorld()->GetTimeSeconds();
+        const FVector Center(484,48,44.5);
+        if (!InspectionCamera)
+        {
+            InspectionCamera = GetWorld()->SpawnActor<ACameraActor>();
+            if (!InspectionCamera) return;
+            PC->SetViewTarget(InspectionCamera);
+            auto* Camera = InspectionCamera->GetCameraComponent();
+            Camera->bConstrainAspectRatio = false;
+            auto& PP = Camera->PostProcessSettings;
+            PP.bOverride_DepthOfFieldFstop = true;
+            PP.DepthOfFieldFstop = 12;
+            PP.bOverride_AutoExposureBias = true;
+            PP.AutoExposureBias = 1.f;
+            PP.bOverride_DepthOfFieldFocalDistance = true;
+            PP.bOverride_MotionBlurAmount = true;
+            PP.MotionBlurAmount = 0;
+        }
+        if (InspectionStep < 6 && Time > 1.f + InspectionStep * 1.65f)
+        {
+            const int32 Index = InspectionStep / 2;
+            if (InspectionStep % 2 == 0)
+            {
+                const FVector Offsets[] = {{57,-58,17}, {44,-9,13}, {-41,7,23}};
+                const float Fov[] = {43, 46, 46};
+                const FVector D = Offsets[Index];
+                InspectionCamera->SetActorLocationAndRotation(Center+D, (-D).Rotation());
+                auto* Camera = InspectionCamera->GetCameraComponent();
+                Camera->SetFieldOfView(Fov[Index]);
+                Camera->PostProcessSettings.DepthOfFieldFocalDistance = D.Size()-4;
+                if (Index > 0)
+                {
+                    // Два макрокадра с дополнительным рассеянным светом.
+                    const FVector L(Index == 1 ? 28 : -28, 38, 22);
+                    if (auto* Light = GetWorld()->SpawnActor<ARectLight>(Center+L, (-L).Rotation()))
+                    {
+                        auto* Rect = Light->FindComponentByClass<URectLightComponent>();
+                        if (!Rect) return;
+                        Rect->SetMobility(EComponentMobility::Movable);
+                        Rect->SetSourceWidth(24);
+                        Rect->SetSourceHeight(46);
+                        Rect->SetAttenuationRadius(120);
+                        Rect->SetIntensity(20.f);
+                    }
+                }
+            }
+            else
+            {
+                const FString Filename = FString::Printf(TEXT("%s_Cup%d.png"), *GetWorld()->GetMapName(), Index);
+                FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(
+                    FPaths::ProjectSavedDir() / Filename), false, false);
+            }
+            ++InspectionStep;
+        }
+        if (InspectionStep == 6 && !FScreenshotRequest::IsScreenshotRequested())
+            FPlatformMisc::RequestExit(false);
+        return;
+    }
     if (Smoke && GetWorld()->GetTimeSeconds() >= 2.5f && LookStep < 4)
     {
         const float Pitch = FRotator::NormalizeAxis(PC->GetControlRotation().Pitch);

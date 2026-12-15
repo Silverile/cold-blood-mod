@@ -114,6 +114,23 @@ python scripts/coc_library.py $r F:\ColdBlood\Assets\CoC-Textured F:\ColdBlood\A
 
 Проверены декодирование всех изображений, поиск матраса, выбор Кордона, фильтр пропущенных текстур и последняя страница. Логику интерфейса проверили в Node с имитацией DOM. Прямой доступ к локальной вкладке заблокирован браузером. Для обновления только страницы и CSV добавить `--publish`. Модели и превью остаются вне Git.
 
+## CupCordon
+
+Для просмотра новой кружки в рабочей копии выполнить `.\Build.ps1 -CupCordon`. Уровень создан из BaseCordon. При обновлении меняются только две кружки в CupCordon. Для проверки ходьбы и подвалов использовать `-CupCordonSmoke`. [Сравнение в UE](file:///F:/ColdBlood/Assets/Remaster/Cordon/Cup/PBR/index.html) открывается локально.
+
+Для повторной сборки нужны исходный OGF из индекса props0, локальный образец эмали Ivory.png в папке Cup, Pillow, NumPy, SciPy и ModernGL. Запуск из корня репозитория после синхронизации исходников ue и сборки редактора. Исходная текстура, GLB и снимки остаются на диске F.
+
+```powershell
+$t = 'F:\ColdBlood\Project\ColdBlood-UE59'
+$cup = 'F:\ColdBlood\Assets\Remaster\Cordon\Cup'
+$env:PYTHONPATH = 'F:\ColdBlood\Tools\renderlib'
+python scripts/cup_pbr.py
+& 'F:\ColdBlood\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe' "$t\ColdBlood.uproject" "-ExecutePythonScript=$((Resolve-Path scripts/ue_cup_pbr.py).Path)" -unattended -NoSound -NoP4 -RenderOffscreen
+& "$t\CupReview.ps1" BaseCordon
+& "$t\CupReview.ps1" CupCordon
+Copy-Item scripts/cup_review.html "$cup\PBR\index.html"
+```
+
 ## BaseCordon
 
 Текущий вариант описан в [журнале деревни](../docs/design/rookie-village.md#basecordon). Для первого создания требуется готовая AshCordon с обоими спусками. Повторный запуск скрипта обновляет объекты с зарезервированным префиксом `CoC_` в BaseCordon. Для каталога нужны NumPy, Pillow и ModernGL. Команды выполняются из корня репозитория после подготовки индексов DDS.
