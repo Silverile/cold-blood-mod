@@ -12,7 +12,8 @@ ORDER = [10,11,16,2,3,7,6,9,8,1,15,0,17,4,12,13,14,5]
 
 KIT = '--kit' in sys.argv
 HOUSE = '--house' in sys.argv
-YARD = '--yard' in sys.argv
+WIND = '--wind' in sys.argv
+YARD = WIND or '--yard' in sys.argv
 if YARD:
     ORDER = [14,0,17,13,12,20,1,15,2,18,3,4,5,6,7,8,9,10,11,16,19]
 elif HOUSE:
@@ -22,7 +23,7 @@ elif KIT:
 
 
 def gallery():
-    old,new = ('House','Yard') if YARD else ("Kit","House") if HOUSE else ('Hearth','Kit') if KIT else ('Rookie','Hearth')
+    old,new = ('Yard','Wind') if WIND else ('House','Yard') if YARD else ("Kit","House") if HOUSE else ('Hearth','Kit') if KIT else ('Rookie','Hearth')
     assert sorted(ORDER)==(list(range(21)) if YARD else sorted(i for i,*_ in SHOTS))
     log = (SAVED/f'{new}Tour.log').read_text('utf8', errors='replace')
     more = ['Шифер над кухней','Дверь у очага','Дом с улицы'] if HOUSE else []
@@ -124,6 +125,10 @@ select(0);
         page = page.replace('Деревня новичков','Дворы деревни новичков').replace(
             'Подвал связи и дальние планы оставлены для контроля.',
             'Слева HouseCordon, справа YardCordon. Интерьеры оставлены для контроля.')
+    if WIND:
+        page = page.replace('Дворы деревни новичков','Ветер в деревне новичков').replace(
+            'Слева HouseCordon, справа YardCordon.', 'Слева YardCordon, справа WindCordon.').replace(
+            '<nav>', '<p><a href="Wind.mp4">Ветер в движении · 12 секунд ↗</a></p><nav>')
     (dest/'index.html').write_text(page.replace('BUTTONS',''.join(nav)),'utf8')
     print(dest/'index.html')
 

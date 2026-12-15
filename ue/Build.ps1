@@ -21,6 +21,9 @@ param(
     [switch]$KitCordonSmoke,
     [switch]$HouseCordon,
     [switch]$HouseCordonSmoke,
+    [switch]$WindCordon,
+    [switch]$WindCordonSmoke,
+    [switch]$WindClip,
     [switch]$YardCordon,
     [switch]$YardCordonSmoke,
     [switch]$RookieTour,
@@ -37,8 +40,9 @@ if (!(Test-Path -LiteralPath $build) -or !(Test-Path -LiteralPath $editor)) {
 & $build ColdBloodEditor Win64 Development "-Project=$project" -WaitMutex
 if ($LASTEXITCODE -ne 0) { throw "Editor build failed ($LASTEXITCODE)" }
 $cup = $CupCordon -or $CupCordonSmoke
-$campSmoke = $AshCordonSmoke -or $BaseCordonSmoke -or $CupCordonSmoke -or $LivedCordonSmoke -or $HearthCordonSmoke -or $KitCordonSmoke -or $HouseCordonSmoke -or $YardCordonSmoke
-$yard = $YardCordon -or $YardCordonSmoke
+$campSmoke = $AshCordonSmoke -or $BaseCordonSmoke -or $CupCordonSmoke -or $LivedCordonSmoke -or $HearthCordonSmoke -or $KitCordonSmoke -or $HouseCordonSmoke -or $YardCordonSmoke -or $WindCordonSmoke
+$wind = $WindCordon -or $WindCordonSmoke -or $WindClip
+$yard = $wind -or $YardCordon -or $YardCordonSmoke
 $house = $yard -or $HouseCordon -or $HouseCordonSmoke
 $kit = $house -or $KitCordon -or $KitCordonSmoke
 $hearth = $kit -or $HearthCordon -or $HearthCordonSmoke
@@ -48,7 +52,7 @@ $detail = $DetailCordon -or $DetailCordonSmoke -or $ash
 if ($Village -or $VillageSmoke -or $Cordon -or $CordonSmoke -or $ArtCordon -or $ArtCordonSmoke -or $detail) {
     $lighting = @()
     if ($detail) {
-        $level = if ($yard) { 'YardCordon' } elseif ($house) { 'HouseCordon' } elseif ($kit) { 'KitCordon' } elseif ($hearth) { 'HearthCordon' } elseif ($lived) { 'LivedCordon' } elseif ($cup) { 'CupCordon' } elseif ($BaseCordon -or $BaseCordonSmoke) { 'BaseCordon' } elseif ($ash) { 'AshCordon' } else { 'DetailCordon' }
+        $level = if ($wind) { 'WindCordon' } elseif ($yard) { 'YardCordon' } elseif ($house) { 'HouseCordon' } elseif ($kit) { 'KitCordon' } elseif ($hearth) { 'HearthCordon' } elseif ($lived) { 'LivedCordon' } elseif ($cup) { 'CupCordon' } elseif ($BaseCordon -or $BaseCordonSmoke) { 'BaseCordon' } elseif ($ash) { 'AshCordon' } else { 'DetailCordon' }
         $lighting = @(
             "-ini:Engine:[/Script/Engine.RendererSettings]:r.GenerateMeshDistanceFields=True,[/Script/Engine.RendererSettings]:r.DynamicGlobalIlluminationMethod=1,[/Script/Engine.RendererSettings]:r.ReflectionMethod=1",
             "-ExecCmds=r.Streaming.PoolSize 2560"
@@ -64,8 +68,13 @@ if ($Village -or $VillageSmoke -or $Cordon -or $CordonSmoke -or $ArtCordon -or $
     if (!(Test-Path -LiteralPath "$PSScriptRoot\Content\LocalOnly\CB$level\$level.umap")) {
         throw 'Missing local map. Run scripts/ue_import_village.py in Unreal Editor first.'
     }
-    if ($RookieTour) {
-        $prefix = if ($yard) { 'Yard' } elseif ($house) { 'House' } elseif ($kit) { 'Kit' } elseif ($hearth) { 'Hearth' } else { 'Rookie' }
+    if ($WindClip) {
+        $cmd = Join-Path $EngineRoot 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
+        $log = "$PSScriptRoot\Saved\WindClip.log"
+        & $cmd $project $map -game -CBWindClip -usefixedtimestep -fps=24 -unattended -NoSplash -NoSound -NoP4 -RenderOffscreen -windowed -ResX=1280 -ResY=800 "-abslog=$log" @lighting
+        if ($LASTEXITCODE -or !(Select-String -Path $log -Pattern 'CB_WIND frames=288' -Quiet)) { throw 'Incomplete wind clip' }
+    } elseif ($RookieTour) {
+        $prefix = if ($wind) { 'Wind' } elseif ($yard) { 'Yard' } elseif ($house) { 'House' } elseif ($kit) { 'Kit' } elseif ($hearth) { 'Hearth' } else { 'Rookie' }
         $cmd = Join-Path $EngineRoot 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
         $log = "$PSScriptRoot\Saved\${prefix}Tour.log"
         $start = [DateTime]::UtcNow

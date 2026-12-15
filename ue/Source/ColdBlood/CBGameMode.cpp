@@ -30,7 +30,8 @@ static bool IsCampMap(const UWorld* World)
         || Name == World->StreamingLevelsPrefix + TEXT("HearthCordon")
         || Name == World->StreamingLevelsPrefix + TEXT("KitCordon")
         || Name == World->StreamingLevelsPrefix + TEXT("HouseCordon")
-        || Name == World->StreamingLevelsPrefix + TEXT("YardCordon");
+        || Name == World->StreamingLevelsPrefix + TEXT("YardCordon")
+        || Name == World->StreamingLevelsPrefix + TEXT("WindCordon");
 }
 
 static bool IsOutdoorMap(const UWorld* World)
@@ -69,7 +70,39 @@ void ACBWalker::Tick(float DeltaSeconds)
     const bool Kit = Tour && GetWorld()->GetMapName().EndsWith(TEXT("KitCordon"));
     const bool House = Tour && GetWorld()->GetMapName().EndsWith(TEXT("HouseCordon"));
     const bool Yard = Tour && GetWorld()->GetMapName().EndsWith(TEXT("YardCordon"));
-    if (Tour && (Yard || House || Kit || Hearth || GetWorld()->GetMapName().EndsWith(TEXT("LivedCordon"))))
+    const bool Wind = GetWorld()->GetMapName().EndsWith(TEXT("WindCordon"));
+    static const bool Clip = FParse::Param(FCommandLine::Get(), TEXT("CBWindClip"));
+    if (Wind && Clip)
+    {
+        constexpr int32 Cameras[] = {14, 13, 17};
+        if (FScreenshotRequest::IsScreenshotRequested()) return;
+        const int32 Shot = InspectionStep / 144;
+        const int32 Frame = InspectionStep % 144;
+        if (Shot == UE_ARRAY_COUNT(Cameras))
+        {
+            UE_LOG(LogTemp, Display, TEXT("CB_WIND frames=288 dt=%f"), DeltaSeconds);
+            FPlatformMisc::RequestExit(false);
+            return;
+        }
+        if (Frame == 0)
+        {
+            const FName Tag(*FString::Printf(TEXT("Rookie%02d"), Cameras[Shot]));
+            InspectionCamera = nullptr;
+            for (TActorIterator<ACameraActor> It(GetWorld()); It; ++It)
+                if (It->ActorHasTag(Tag)) { InspectionCamera = *It; break; }
+            if (!InspectionCamera) { FPlatformMisc::RequestExit(false); return; }
+            PC->SetViewTarget(InspectionCamera);
+        }
+        if (Frame >= 48)
+        {
+            const FString File = FString::Printf(TEXT("WindClip/%04d.png"), Shot*96 + Frame-48);
+            FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(
+                FPaths::ProjectSavedDir() / File), false, false);
+        }
+        ++InspectionStep;
+        return;
+    }
+    if (Tour && (Wind || Yard || House || Kit || Hearth || GetWorld()->GetMapName().EndsWith(TEXT("LivedCordon"))))
     {
         const float Time = GetWorld()->GetTimeSeconds();
         if (Time < 2.f + 1.15f * InspectionStep || FScreenshotRequest::IsScreenshotRequested()) return;
@@ -93,7 +126,7 @@ void ACBWalker::Tick(float DeltaSeconds)
         }
         else
         {
-            const FString File = FString::Printf(TEXT("%s%02d.png"), Yard ? TEXT("Yard") : House ? TEXT("House") : Kit ? TEXT("Kit") : Hearth ? TEXT("Hearth") : TEXT("Rookie"), InspectionStep / 2);
+            const FString File = FString::Printf(TEXT("%s%02d.png"), Wind ? TEXT("Wind") : Yard ? TEXT("Yard") : House ? TEXT("House") : Kit ? TEXT("Kit") : Hearth ? TEXT("Hearth") : TEXT("Rookie"), InspectionStep / 2);
             FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(
                 FPaths::ProjectSavedDir() / File), false, false);
         }

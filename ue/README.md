@@ -277,3 +277,26 @@ python scripts/hearth_gallery.py --yard
 ```
 
 При первом импорте создаётся копия HouseCordon. Повторный запуск обновляет материал грунта и четыре объекта YardDetail_ в YardCordon. Контроль импорта — `CB_YARD_READY 4 21`. Если изменились пути в ROUTES, пересобрать и материал, и модели, иначе травяные кочки останутся на прежних местах. Галерея использует 21 исходный PNG из House\Review. Для прогулки запустить `& "$t\Build.ps1" -YardCordon`.
+
+## Деревья и ветер · WindCordon
+
+Нужны локальные YardCordon, CBCordon.glb, текстуры Yard, предыдущая галерея Yard и те же зависимости Python. Для ролика нужен FFmpeg с libx264 из PATH или пакет imageio-ffmpeg в F:\ColdBlood\Builds\windtools. После синхронизации C++ и Build.ps1 с рабочей копией выполнить из корня репозитория
+
+```powershell
+$t = 'F:\ColdBlood\Project\ColdBlood-UE59'
+$editor = 'F:\ColdBlood\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
+$env:PYTHONPATH = 'F:\ColdBlood\Tools\renderlib'
+& "$t\Build.ps1"
+python scripts/wind_models.py
+if ($LASTEXITCODE) { throw 'Проверить геометрию' }
+$script = (Resolve-Path scripts/ue_hearth.py).Path
+& $editor "$t\ColdBlood.uproject" "-ExecutePythonScript=$script" -CBWind -unattended -NoSplash -NoSound -NoP4 -NoLiveCoding -RenderOffscreen
+if ($LASTEXITCODE) { throw 'Проверить импорт WindCordon' }
+& "$t\Build.ps1" -WindCordon -RookieTour
+& "$t\Build.ps1" -WindClip
+python scripts/wind_movie.py
+python scripts/hearth_gallery.py --wind
+& "$t\Build.ps1" -WindCordonSmoke
+```
+
+Прогулка — `& "$t\Build.ps1" -WindCordon`. Первый импорт создаёт отдельную карту на основе YardCordon. Повторный импорт пересоздаёт WindDetail_ и обновляет материалы M_Gale_. В режиме -WindClip камеры 14, 13 и 17 снимают по 96 кадров после 48 кадров прогрева. Снимки хранятся в Saved\WindClip. Видео и галерея находятся в F:\ColdBlood\Assets\Remaster\Cordon\Wind\Review.

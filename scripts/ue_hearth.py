@@ -6,7 +6,8 @@ import unreal as u
 
 KIT = '-CBKit' in u.SystemLibrary.get_command_line().split()
 HOUSE = '-CBHouse' in u.SystemLibrary.get_command_line().split()
-YARD = '-CBYard' in u.SystemLibrary.get_command_line().split()
+WIND = '-CBWind' in u.SystemLibrary.get_command_line().split()
+YARD = WIND or '-CBYard' in u.SystemLibrary.get_command_line().split()
 SOURCE = Path(r'F:\ColdBlood\Assets\Remaster\Cordon\Hearth')
 ROOT = '/Game/LocalOnly/CBHearthCordon'
 MAP = ROOT+'/HearthCordon'
@@ -30,6 +31,12 @@ if YARD:
     ROOT = '/Game/LocalOnly/CBYardCordon'
     MAP = ROOT+'/YardCordon'
     TAG = 'CB_YARD'
+if WIND:
+    BASE = MAP
+    SOURCE = SOURCE.parent/'Wind'
+    ROOT = '/Game/LocalOnly/CBWindCordon'
+    MAP = ROOT+'/WindCordon'
+    TAG = 'CB_WIND'
 ED = u.EditorAssetLibrary
 ACTORS = u.get_editor_subsystem(u.EditorActorSubsystem)
 LEVEL = u.get_editor_subsystem(u.LevelEditorSubsystem)
@@ -89,7 +96,7 @@ def stage():
         extra, = [ast.literal_eval(node.value) for node in ast.walk(ast.parse(source))
                   if isinstance(node,ast.Assign) and getattr(node.targets[0],'id',None)=='views']
         views = list(views)+extra
-    if len(meshes)!=(4 if YARD else 2 if HOUSE else 12 if KIT else 18):
+    if len(meshes)!=(2 if WIND else 4 if YARD else 2 if HOUSE else 12 if KIT else 18):
         raise RuntimeError(str(meshes))
     refresh = ED.does_asset_exist(MAP)
     if not LEVEL.load_level(MAP if refresh else BASE):
@@ -142,7 +149,9 @@ def stage():
         import sys
         sys.path.insert(0,str(Path(__file__).parent))
         try:
-            if YARD:
+            if WIND:
+                from ue_wind import apply
+            elif YARD:
                 from ue_yard import apply
             else:
                 from ue_house_surfaces import apply
